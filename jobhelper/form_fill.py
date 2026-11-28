@@ -191,13 +191,13 @@ _SEEN = r"""
   }
   // another box lies over its middle. Its own label (a floating label), words its own component draws over it (a list's
   // "Select..."), and a fixed or sticky bar (a header the page scrolls under) are no cover; a label of another field or a big
-  // block of words is. Asked only where a person can see the middle now: not when it is off the screen, or scrolled out of its sheet.
-  function covered(el, r) {
+  // block of words is. Asked only where a person can see the middle now (null: off the screen, or scrolled out of its sheet).
+  function coverHere(el, r) {
     var doc = el.ownerDocument, view = doc.defaultView, cx = r.left + r.width / 2, cy = r.top + r.height / 2, chain = [], q;
-    if (cx < 0 || cy < 0 || cx >= view.innerWidth || cy >= view.innerHeight) return false;
+    if (cx < 0 || cy < 0 || cx >= view.innerWidth || cy >= view.innerHeight) return null;
     for (q = up(el); q && q.nodeType === 1 && q.ownerDocument === doc; q = up(q)) {
       var s = view.getComputedStyle(q), b = q.getBoundingClientRect();
-      if ((s.overflowX !== 'visible' || s.overflowY !== 'visible') && (cx < b.left || cx >= b.right || cy < b.top || cy >= b.bottom)) return false;
+      if ((s.overflowX !== 'visible' || s.overflowY !== 'visible') && (cx < b.left || cx >= b.right || cy < b.top || cy >= b.bottom)) return null;
       chain.push(q);
     }
     var root = el.getRootNode(), hit = root.elementFromPoint ? root.elementFromPoint(cx, cy) : null, tag = hit ? hit.closest('label') : null;
@@ -206,6 +206,20 @@ _SEEN = r"""
     if ((!tag || !tag.control) && overlay(el, hit, r)) return false;
     for (q = hit; q && q.nodeType === 1 && q.ownerDocument === doc && chain.indexOf(q) < 0; q = up(q)) if (/fixed|sticky/.test(view.getComputedStyle(q).position)) return false;
     return true;
+  }
+  // a box out of the window or of its sheet is scrolled to the middle for the asking, and every scroll is put back at once (no frame
+  // is drawn in between): a box below the window is never "not covered" unasked. A box no scroll brings into sight is covered.
+  function covered(el, r) {
+    var view = el.ownerDocument.defaultView, said = coverHere(el, r), kept = [];
+    if (said !== null || !view.innerWidth || !view.innerHeight) return !!said;     // a page that is not drawn has no window to ask in
+    for (var q = up(el); q && q.nodeType === 1; q = up(q)) kept.push([q, q.scrollLeft, q.scrollTop]);
+    try {
+      el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+      said = coverHere(el, el.getBoundingClientRect());
+    } finally {
+      kept.forEach(function (k) { if (k[0].scrollLeft !== k[1] || k[0].scrollTop !== k[2]) k[0].scrollTo({left: k[1], top: k[2], behavior: 'instant'}); });
+    }
+    return said !== false;
   }
   function trap(el) {
     var doc = el.ownerDocument, view = doc.defaultView, page = doc.scrollingElement || doc.documentElement, top = view.getComputedStyle(doc.documentElement);

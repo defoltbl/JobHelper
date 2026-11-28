@@ -69,7 +69,7 @@ def test_thank_you_draft_and_marking_it_sent():
     assert d["body"].startswith("Dear Jana,\n\nThank you for the call about the QA Engineer position.")
     assert "at Acme s.r.o.\n" in d["body"] and d["body"].endswith("Kind regards,\nAlex Novak") and "—" not in d["body"]
     plain = planner.thanks_draft(job)
-    assert plain["body"].startswith("Dear Acme s.r.o team,") and plain["body"].endswith("[Your name]")
+    assert plain["body"].startswith("Dear Acme s.r.o. team,") and plain["body"].endswith("[Your name]")
     planner.mark_thanked(job, TODAY)
     assert job["thanked_for"] == "2026-10-07" and job["notes"].startswith("[2026-10-07] Sent a thank-you note.")
     assert planner.thanks_due(job, TODAY) is False

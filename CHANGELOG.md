@@ -5,6 +5,11 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
+## Unreleased
+
+- **Follow-up and thank-you emails:** a company name that ends in a stop, such as "Tailspin Toys s.r.o.", is now written whole in the greeting, and a sentence that ends with the name still gets only one stop. The assistant also says such a name whole, with one stop, when it opens a job or offers to fill in its form. Before, the greeting cut the stop ("Dear Tailspin Toys s.r.o hiring team").
+- **Filling in forms:** a box that another element covers is now left out also when it is below the edge of the window. Before, in a small browser window the assistant could fill such a box, which a person cannot see.
+
 ## 1.3.0 – 27 November 2026
 
 - **Cover letters:** a skill that your CV names only in its skills part, placed in the letter at one former employer, now gives the "work at an employer where your CV does not show it" line. Learning ("at Fabrikam I learned about Docker", "picked up the basics"), a language and a soft skill are no misplaced work. Before, such a skill passed the check.

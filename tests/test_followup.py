@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from jobhelper import followup, store
+from jobhelper import followup, planner, store
 
 TODAY = date(2026, 10, 20)
 
@@ -99,9 +99,31 @@ def test_draft_names_role_company_date_and_sender():
     d = followup.draft(job, "Alex Novak")
     assert d["subject"] == "Follow-up on my application: QA Engineer"
     assert "QA Engineer position on 6 October 2026" in d["body"]
-    assert d["body"].startswith("Dear ESET Research s.r.o hiring team,")
+    assert d["body"].startswith("Dear ESET Research s.r.o. hiring team,")
     assert d["body"].rstrip().endswith("Kind regards,\nAlex Novak")
     assert ".." not in d["body"]
+
+
+# A company name keeps its own final stop inside a sentence and gets no second one at a sentence end (hands-on F1:
+# 1.3.0 cut the stop everywhere and greeted "Dear Tailspin Toys s.r.o hiring team").
+NAMES = [("Tailspin Toys s.r.o.", "Tailspin Toys s.r.o."), ("Contoso a.s.", "Contoso a.s."),
+         ("Fabrikam Inc.", "Fabrikam Inc."), ("Litware Ltd", "Litware Ltd."), ("Northwind GmbH", "Northwind GmbH.")]
+
+
+@pytest.mark.parametrize("company, at_end", NAMES)
+def test_follow_up_keeps_the_whole_company_name(company, at_end):
+    body = followup.draft(_job() | {"company": company}, "Alex Novak")["body"]
+    assert body.startswith(f"Dear {company} hiring team,\n")
+    assert f"in joining {at_end}\n" in body and ".." not in body
+
+
+@pytest.mark.parametrize("company, at_end", NAMES)
+def test_thank_you_and_saved_notes_keep_the_whole_company_name(company, at_end):
+    job = _job(status="interview", event={"date": "2026-10-07", "kind": "call"}) | {"company": company}
+    body = planner.thanks_draft(job, "Alex Novak")["body"]
+    assert body.startswith(f"Dear {company} team,\n")
+    assert f"the work at {at_end}\n" in body and ".." not in body
+    assert planner.CompanyNotes.saved(company) == f"Saved for {at_end}"
 
 
 def test_draft_follows_the_writing_rules():
