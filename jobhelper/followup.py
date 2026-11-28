@@ -15,7 +15,7 @@ from datetime import date, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
 
-from . import store
+from . import store, textfmt
 
 DEFAULT_DAYS = 10
 STALE_DAYS = 45          # longer silence than this: a follow-up no longer makes sense
@@ -94,13 +94,13 @@ def candidate_name(profile: dict[str, Any] | None, cv_file: str = "") -> str:
 def draft(job: dict[str, Any], name: str = "", today: date | None = None) -> dict[str, str]:
     """A short, polite follow-up for the user to send themselves."""
     role = (job.get("title") or "the role").strip()
-    company = (job.get("company") or "your company").strip().rstrip(".")      # "s.r.o." must not end a sentence twice
+    company = (job.get("company") or "your company").strip()          # whole: "s.r.o." keeps its stop
     applied = _day(job.get("date_applied", ""))
     when = f" on {applied.day} {applied.strftime('%B %Y')}" if applied else " recently"
     body = (
         f"Dear {company} hiring team,\n\n"
         f"I applied for the {role} position{when} and wanted to follow up on my application. "
-        f"I am still very interested in the role and in joining {company}.\n\n"
+        + textfmt.sentence(f"I am still very interested in the role and in joining {company}") + "\n\n"
         "Could you let me know whether there is an update on the process, or if I can provide "
         "any further information? I am available for a call at a time that suits you.\n\n"
         "Thank you for your time.\n\n"

@@ -25,7 +25,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 view = QWebEngineView()
 view.page().settings().setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls, False)
-view.resize(760, 1500)
+view.resize(int(sys.argv[2]), int(sys.argv[3]))
 view.show()
 script = sys.stdin.read()
 def done(result):
@@ -38,9 +38,9 @@ sys.exit(app.exec())
 """
 
 
-def _drawn(page, script):
-    """What the script answers on a page drawn in a 760 x 1500 window (there typing arrives too: execCommand works)."""
-    done = subprocess.run([sys.executable, "-c", _DRAWN, str(FIXTURES / "forms" / page)], input=script,
+def _drawn(page, script, size=(760, 1500)):
+    """What the script answers on a page drawn in a window of this size (there typing arrives too: execCommand works)."""
+    done = subprocess.run([sys.executable, "-c", _DRAWN, str(FIXTURES / "forms" / page), *map(str, size)], input=script,
                           capture_output=True, text=True, timeout=120, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
     assert "Traceback" not in done.stderr, done.stderr[-1500:]       # the runner itself is broken: that is a failure, not a skip
     if done.returncode != 0:
@@ -48,9 +48,9 @@ def _drawn(page, script):
     return json.loads(done.stdout)
 
 
-def _read_drawn(page, before=""):
+def _read_drawn(page, before="", size=(760, 1500)):
     """The fields READ reports on a drawn page; `before` runs in the same task, just before READ."""
-    return {f["id"] for f in form_fill.read_answer(_drawn(page, before + "\n" + form_fill.READ))["fields"]}
+    return {f["id"] for f in form_fill.read_answer(_drawn(page, before + "\n" + form_fill.READ, size))["fields"]}
 
 
 REAL = {"fn", "ln", "em", "city", "pc", "st", "w1", "w2", "w5", "w6", "wc", "tool"}
@@ -81,6 +81,37 @@ def test_area_traps_that_need_a_window_are_left_out_where_the_page_is_drawn():
     ids = _read_drawn("hidden_boxes.html")
     assert REAL <= ids, REAL - ids
     assert ids & TRAPS == set(), "no trap is even reported"
+
+
+SHORT = (1024, 768)                 # hph, the covered phone box, is below this window while the page is at its top
+
+
+def test_area_a_covered_box_below_a_short_window_is_left_out():
+    """Hands-on T1: a box below the window counted as not covered, so in a 1024 x 768 window READ reported the covered phone box
+    that a taller window left out. The box is scrolled to the middle for the asking, and the page is put back where it was."""
+    ids = _read_drawn("hidden_boxes.html", size=SHORT)
+    assert REAL <= ids, REAL - ids
+    assert ids & TRAPS == set(), "no trap is even reported"
+    assert _drawn("hidden_boxes.html", form_fill.READ + "; String(scrollX) + ',' + String(scrollY)", SHORT) == "0,0"
+
+
+# the cover comes only after READ: FILL asks again before it writes, the same way
+COVER_LATER = """(function () {
+  var cover = document.querySelector('#hph + span'); cover.style.display = 'none';
+  var hph = JSON.parse(__READ__).fields.filter(function (f) { return f.id === 'hph'; })[0];
+  cover.style.display = '';
+  var fill = __FILL__;
+  return JSON.stringify({read: !!hph, done: JSON.parse(fill([{n: hph ? hph.n : -1, value: '555 0100', check: false}], location.href, false)).done,
+                         value: document.getElementById('hph').value, top: scrollY});
+})()"""
+
+
+def test_area_a_box_covered_after_read_below_a_short_window_is_not_written():
+    """Hands-on T1: FILL asked READ's sight rule again before it wrote, but a box below the window counted as not covered there
+    too, so a phone box covered after READ was written."""
+    fill = form_fill.FILL.removesuffix("(__ITEMS__, __URL__, __TYPED__)")
+    out = json.loads(_drawn("hidden_boxes.html", COVER_LATER.replace("__READ__", form_fill.READ).replace("__FILL__", fill), SHORT))
+    assert out == {"read": True, "done": [], "value": "", "top": 0}, out
 
 
 def test_area_a_right_to_left_page_scrolled_to_its_left_end_keeps_its_fields():

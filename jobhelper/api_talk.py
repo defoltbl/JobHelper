@@ -198,7 +198,7 @@ class TalkService:
             return {"ok": True, "action": "page", "page": "details" if name == "my_details" else "answers", "say": say or "Here it is."}
         if name == "open":
             return {"ok": True, "action": "open", "job_id": job["id"], "what": args["what"],
-                    "say": say or f"Opening {job.get('title', '')} at {job.get('company', '')}."}
+                    "say": say or textfmt.sentence(f"Opening {job.get('title', '')} at {job.get('company', '')}")}
         if name == "practice":
             return self.assistant_practice(job["id"])
         if name == "company_brief":
@@ -700,7 +700,8 @@ class TalkService:
         seen.add(url)
         self._noticed = seen
         return {"ok": True, "job_id": job["id"], "job": f"{job.get('title', '')} at {job.get('company', '')}", "url": url,
-                "say": f"This looks like the form for {job.get('title', '')} at {job.get('company', '')}. Tap me and I fill it in."}
+                "say": textfmt.sentence(f"This looks like the form for {job.get('title', '')} at {job.get('company', '')}")
+                + " Tap me and I fill it in."}
 
     # ── the facts a review or a choice is checked against ───────
     def facts(self, job) -> str:

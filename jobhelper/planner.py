@@ -357,14 +357,14 @@ def thanks_due(job: dict[str, Any], today: date | None = None, now: datetime | N
 def thanks_draft(job: dict[str, Any], name: str = "", contact: str = "") -> dict[str, str]:
     """A short thank-you for the user to send themselves (plain code, no Claude)."""
     role = (job.get("title") or "the role").strip()
-    company = (job.get("company") or "your company").strip().rstrip(".")
+    company = (job.get("company") or "your company").strip()          # whole: "s.r.o." keeps its stop
     e = job.get("event") or {}
     first = re.split(r"[,(\-–]", contact or "")[0].strip().split(" ")[0] if (contact or "").strip() else ""
     what = "call" if e.get("kind") == "call" else "interview"
     body = (
         f"Dear {first or company + ' team'},\n\n"
         f"Thank you for the {what} about the {role} position. I enjoyed our conversation and learning more "
-        f"about the team and the work at {company}.\n\n"
+        + textfmt.sentence(f"about the team and the work at {company}") + "\n\n"
         "The role sounds like a very good match for what I want to do next, and I would be glad to continue "
         "in the process. If you need anything else from me, please let me know.\n\n"
         "Kind regards,\n"

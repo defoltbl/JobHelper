@@ -1717,6 +1717,24 @@ def test_the_briefing_is_worked_out_from_your_data_without_claude(isolate, monke
     assert filled is not None and api.assistant_fill("fresh")["ok"] and store.find(store.load_jobs(), "fresh")["form_filled"] == today.isoformat()
 
 
+@pytest.mark.parametrize("company, said", [("Tailspin Toys s.r.o.", "Opening Junior Analyst at Tailspin Toys s.r.o."),
+                                           ("Contoso", "Opening Junior Analyst at Contoso.")])
+def test_opening_a_job_names_the_company_whole_with_one_stop(isolate, monkeypatch, company, said):
+    store.save_jobs([_job(company=company)])
+    _decision(monkeypatch, "", {"name": "open", "args": {"job": "nw1", "what": "job"}})
+    assert ui_api.Api().assistant_talk("open that job")["say"] == said
+
+
+@pytest.mark.parametrize("company, said", [("Tailspin Toys s.r.o.", "This looks like the form for Junior Analyst at Tailspin Toys s.r.o. Tap me"),
+                                           ("Contoso", "This looks like the form for Junior Analyst at Contoso. Tap me")])
+def test_a_noticed_form_names_the_company_whole_with_one_stop(isolate, monkeypatch, company, said):
+    store.save_jobs([_job(company=company)])
+    api = ui_api.Api()
+    assert api.assistant_set_watch(True)["ok"]
+    monkeypatch.setattr(chrome, "active_tab", lambda: {"url": _job()["url"], "title": f"Junior Analyst - {company}"})
+    monkeypatch.setattr(chrome, "run", lambda script: json.dumps({"url": _job()["url"], "fields": 6, "first": "a|b", "empty": 5}))
+    assert api.assistant_notice()["say"] == said + " and I fill it in."
+
 def test_noticing_a_form_is_off_until_you_turn_it_on_and_offers_each_page_once(isolate, monkeypatch):
     store.save_jobs([_job()])
     api = ui_api.Api()
