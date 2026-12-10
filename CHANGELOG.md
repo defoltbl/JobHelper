@@ -9,6 +9,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 
 - **Follow-up and thank-you emails:** a company name that ends in a stop, such as "Tailspin Toys s.r.o.", is now written whole in the greeting, and a sentence that ends with the name still gets only one stop. The assistant also says such a name whole, with one stop, when it opens a job or offers to fill in its form. Before, the greeting cut the stop ("Dear Tailspin Toys s.r.o hiring team").
 - **Filling in forms:** a box that another element covers is now left out also when it is below the edge of the window. Before, in a small browser window the assistant could fill such a box, which a person cannot see.
+- **Window:** a figure that is not known yet, such as an unread usage window, a job count or an email's subject, now shows the short dash "–", as the widget does. Before, the window showed the longer em dash.
 
 ## 1.3.0 – 27 November 2026
 

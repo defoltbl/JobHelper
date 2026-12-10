@@ -56,7 +56,7 @@ Rectangle {
                     Item { Layout.fillWidth: true }
                     Text { objectName: "usageLeft_" + modelData.key; font.pixelSize: 11
                         color: modelData.used >= 100 ? theme.crit : theme.soft; font.bold: modelData.used >= 100
-                        text: modelData.used === undefined || modelData.used === null ? "—" : Math.max(0, 100 - modelData.used) + "% left" } }
+                        text: modelData.used === undefined || modelData.used === null ? "–" : Math.max(0, 100 - modelData.used) + "% left" } }
                 // the bar is what is LEFT, as the card's title says: full when nothing is used, empty when it is used up
                 Rectangle { Layout.fillWidth: true; implicitHeight: 8; radius: 4; color: theme.inset
                     Rectangle { id: bar; objectName: "usageBar_" + modelData.key; height: parent.height; radius: 4
@@ -83,13 +83,13 @@ Rectangle {
             ColumnLayout { id: lrCol; anchors.fill: parent; anchors.margins: 13; spacing: 6
                 Text { text: "LAST RUN"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
                 Repeater {
-                    model: [ { k: "When", v: lastRunData.when || "—" },
-                             { k: "Found", v: lastRunData.found || "—" },
+                    model: [ { k: "When", v: lastRunData.when || "–" },
+                             { k: "Found", v: lastRunData.found || "–" },
                              { k: "Filtered out", v: lastRunData.filtered !== undefined ? lastRunData.filtered + " · see why ›" : "after next search",
                                view: lastRunData.filtered !== undefined ? "skip" : "" },
-                             { k: "Letters", v: lastRunData.letters !== undefined ? "" + lastRunData.letters : "—" },
-                             { k: "CVs", v: lastRunData.cvs !== undefined ? "" + lastRunData.cvs : "—" },
-                             { k: "Email scan", v: lastRunData.scan || "—" },
+                             { k: "Letters", v: lastRunData.letters !== undefined ? "" + lastRunData.letters : "–" },
+                             { k: "CVs", v: lastRunData.cvs !== undefined ? "" + lastRunData.cvs : "–" },
+                             { k: "Email scan", v: lastRunData.scan || "–" },
                              // how much mail that scan went through and how little of it was worth a question
                              { k: "Emails read", v: lastRunData.scan_detail || "", hide: !lastRunData.scan_detail },
                              { k: "You paid", v: connData.paid_api === true ? "API billing" : "subscription only" },
@@ -146,7 +146,7 @@ Rectangle {
                 RowLayout { Layout.fillWidth: true
                     Text { text: "Model"; color: theme.soft; font.pixelSize: 12 }
                     Item { Layout.fillWidth: true }
-                    Text { text: usageData.model || "—"; color: theme.ink; font.pixelSize: 12; font.bold: true } }
+                    Text { text: usageData.model || "–"; color: theme.ink; font.pixelSize: 12; font.bold: true } }
                 Text { text: "click to change →"; color: theme.accent; font.pixelSize: 10; font.bold: true }
             }
             MouseArea { id: wkMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

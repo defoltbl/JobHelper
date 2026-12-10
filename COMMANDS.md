@@ -315,7 +315,7 @@ Inside the window:
   window comes to the front with numbers older than 10 minutes (one small call each; none while Claude refuses
   calls). Each window shows its own reset time; when Claude has refused a call it shows **0% left** in red until
   that time. While the 7-day window is used up, the 5-hour line also says "back with 7-day: <time>".
-  After a reset it shows "—" until Claude answers.
+  After a reset it shows "–" until Claude answers.
 - Hover any robot for its name, role, and latest result.
 
 Everything it does is the same as the commands below – the window just wraps them.

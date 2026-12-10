@@ -78,8 +78,8 @@ Dialog {
             DetailCard { heading: "The email"
                 TextEdit { textFormat: TextEdit.PlainText; Layout.fillWidth: true; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
                     color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent
-                    text: "Subject: " + (responseDialog.r.subject || "—") + "\nFrom: " + (responseDialog.r.sender || "—")
-                          + "\nReceived: " + (responseDialog.r.date || "—") } }
+                    text: "Subject: " + (responseDialog.r.subject || "–") + "\nFrom: " + (responseDialog.r.sender || "–")
+                          + "\nReceived: " + (responseDialog.r.date || "–") } }
         }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }

@@ -45,7 +45,7 @@ python scripts/push_check.py                                       # before ever
 - **Code style:** object-oriented where state and behaviour belong together (SOLID, composition);
   pure helpers stay functions. Match the comments and naming of the code around you.
 - **Writing:** the user guide and the technical documentation use ASD-STE100 Simplified Technical
-  English (tests check sentence length). Use the en dash "–", never the em dash "—", in prose.
+  English (tests check sentence length). Use the en dash "–", never the em dash "—", in prose and in the window.
 - **Each visible change** gets a line in [CHANGELOG.md](CHANGELOG.md); a change the user guide
   shows also updates its text, its pictures and its PDF.
 - **No Russian services:** no such mail provider, job board, API or host.
