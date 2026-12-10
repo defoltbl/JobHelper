@@ -82,6 +82,8 @@ Item {
     readonly property bool hasCv: (connData.cv || "") !== ""
     readonly property var changedFiles: connData.changed_files || []
     readonly property bool protectedOk: connData.vault !== "locked" && changedFiles.length === 0
+    // the Data protection row's tick: encrypted and nothing changed outside the app. The heading asks the same (P4).
+    readonly property bool protectionDone: connData.vault === "ok" && changedFiles.length === 0
     // the files could not be checked (the Keychain did not answer): nothing to see or approve, only to check again
     readonly property bool changesUnchecked: connData.changes_unchecked === true
     readonly property bool ready: connData.claude === true && hasCv && connData.paid_api !== true && protectedOk
@@ -253,6 +255,7 @@ Item {
                     Text { objectName: "welcomeStatus"; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                         color: theme.soft; font.pixelSize: 12
                         text: welcome.ready && welcome.mailboxFailed ? welcome.failedText()
+                            : welcome.ready && !welcome.protectionDone ? "Your assembly line is ready. Data protection is off – your files are stored plain."
                             : welcome.ready ? "Everything is connected. Your assembly line is ready."
                             : !welcome.protectedOk ? "Your data protection needs a look before the line can run."
                             : welcome.neededText() }
@@ -388,7 +391,7 @@ Item {
                 // 4 · Data protection (encryption + tamper check)
                 StepRow {
                     objectName: "protectionRow"; order: 3; label: "4"; title: "Data protection"
-                    ok: connData.vault === "ok" && welcome.changedFiles.length === 0
+                    ok: welcome.protectionDone
                     subColor: welcome.protectedOk ? theme.soft : (welcome.changesUnchecked && connData.vault !== "locked" ? theme.warn : theme.crit)
                     sub: connData.vault === "locked"
                             ? "Your data is encrypted but its key is not in the Keychain. Paste your recovery key below."

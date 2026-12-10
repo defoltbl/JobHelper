@@ -1,0 +1,326 @@
+{
+ "_about": "Offline eval rows for how the app reads Claude's answers (#145): JSON extraction (llm._extract_json), short refusals (llm.refused), one score (agent3_letters.apply_score) and the batch score shape (agent3_letters.process). Invented data only. Every bug in reading an answer becomes a row here.",
+ "json": [
+  {
+   "case": "plain object",
+   "raw": "{\"a\": 1}",
+   "expect": {
+    "a": 1
+   }
+  },
+  {
+   "case": "json code fence",
+   "raw": "```json\n{\"a\": 1}\n```",
+   "expect": {
+    "a": 1
+   }
+  },
+  {
+   "case": "bare code fence with a list",
+   "raw": "```\n[1, 2]\n```",
+   "expect": [
+    1,
+    2
+   ]
+  },
+  {
+   "case": "words around an object",
+   "raw": "Here you go:\n{\"a\": 1}\nHope it helps.",
+   "expect": {
+    "a": 1
+   }
+  },
+  {
+   "case": "a list of objects is the list, not its first object",
+   "raw": "Scores: [{\"id\": \"J1\", \"match_score\": 5}] done",
+   "expect": [
+    {
+     "id": "J1",
+     "match_score": 5
+    }
+   ]
+  },
+  {
+   "case": "a bracket in the words before the object",
+   "raw": "Note [1]: {\"a\": [1, 2]}",
+   "expect": {
+    "a": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "case": "dashes and quotes inside a string",
+   "raw": "{\"say\": \"Use – here, \\\"quoted\\\"\", \"actions\": []}",
+   "expect": {
+    "say": "Use – here, \"quoted\"",
+    "actions": []
+   }
+  },
+  {
+   "case": "nested object in a fence with words after",
+   "raw": "```json\n{\"scores\": [{\"id\": \"J2\"}]}\n```\nThat is all.",
+   "expect": {
+    "scores": [
+     {
+      "id": "J2"
+     }
+    ]
+   }
+  },
+  {
+   "case": "empty answer",
+   "raw": "",
+   "error": true
+  },
+  {
+   "case": "a refusal is no JSON",
+   "raw": "I cannot help with that.",
+   "error": true
+  },
+  {
+   "case": "a cut-off object",
+   "raw": "{\"a\": 1",
+   "error": true
+  },
+  {
+   "case": "two objects side by side are not one answer",
+   "raw": "{\"a\": \"x\"} and {\"b\": 2}",
+   "error": true
+  }
+ ],
+ "refusal": [
+  {
+   "case": "plain refusal",
+   "text": "I'm sorry, but I can't write this letter.",
+   "refused": true
+  },
+  {
+   "case": "curly apostrophes",
+   "text": "I’m sorry, I can’t help with that.",
+   "refused": true
+  },
+  {
+   "case": "unfortunately",
+   "text": "Unfortunately I am unable to do this.",
+   "refused": true
+  },
+  {
+   "case": "as an AI",
+   "text": "As an AI language model, I cannot write a cover letter that claims experience.",
+   "refused": true
+  },
+  {
+   "case": "will not",
+   "text": "I won't write that.",
+   "refused": true
+  },
+  {
+   "case": "a letter that starts with eagerness",
+   "text": "I cannot wait to join your team and bring my SQL work to your reports.",
+   "refused": false
+  },
+  {
+   "case": "a letter that says sorry later",
+   "text": "Dear Hiring Team, I was sorry to miss your open day, so I am writing to you now.",
+   "refused": false
+  },
+  {
+   "case": "a long text that opens with sorry is a document",
+   "text": "I'm sorry to say my last role ended when the team closed. Since then I built reports in SQL and Python for a small shop. Since then I built reports in SQL and Python for a small shop. Since then I built reports in SQL and Python for a small shop. Since then I built reports in SQL and Python for a small shop. Since then I built reports in SQL and Python for a small shop. Since then I built reports in SQL and Python for a small shop. Since then I built reports in SQL and Python for a small shop. Since then I built reports in SQL and Python for a small shop. ",
+   "refused": false
+  },
+  {
+   "case": "empty is no refusal (EmptyAnswer catches it)",
+   "text": "",
+   "refused": false
+  }
+ ],
+ "score": [
+  {
+   "case": "number",
+   "answer": {
+    "match_score": 70,
+    "match_reason": "Good fit"
+   },
+   "expect": 70
+  },
+  {
+   "case": "number as text",
+   "answer": {
+    "match_score": "85",
+    "match_reason": "x"
+   },
+   "expect": 85
+  },
+  {
+   "case": "a fraction is cut to a whole number",
+   "answer": {
+    "match_score": 72.6
+   },
+   "expect": 72
+  },
+  {
+   "case": "over 100 is held at 100",
+   "answer": {
+    "match_score": 140
+   },
+   "expect": 100
+  },
+  {
+   "case": "below 0 is held at 0",
+   "answer": {
+    "match_score": -5
+   },
+   "expect": 0
+  },
+  {
+   "case": "no score",
+   "answer": {
+    "match_score": null
+   },
+   "expect": null
+  },
+  {
+   "case": "another key",
+   "answer": {
+    "score": 70
+   },
+   "expect": null
+  },
+  {
+   "case": "a word",
+   "answer": {
+    "match_score": "high"
+   },
+   "expect": null
+  },
+  {
+   "case": "a list, not an object",
+   "answer": [
+    70
+   ],
+   "expect": null
+  },
+  {
+   "case": "JSON true is no score",
+   "answer": {
+    "match_score": true
+   },
+   "expect": null
+  },
+  {
+   "case": "Infinity is no score",
+   "answer": {
+    "match_score": Infinity
+   },
+   "expect": null
+  }
+ ],
+ "batch": [
+  {
+   "case": "all three in order",
+   "answer": {
+    "scores": [
+     {
+      "id": "J1",
+      "match_score": 70
+     },
+     {
+      "id": "J2",
+      "match_score": 60
+     },
+     {
+      "id": "J3",
+      "match_score": 50
+     }
+    ]
+   },
+   "expect": [
+    70,
+    60,
+    50
+   ]
+  },
+  {
+   "case": "a bare list out of order, one missing",
+   "answer": [
+    {
+     "id": "J3",
+     "match_score": 50
+    },
+    {
+     "id": "J1",
+     "match_score": 70
+    }
+   ],
+   "expect": [
+    70,
+    1,
+    50
+   ]
+  },
+  {
+   "case": "an id that is not in the batch",
+   "answer": {
+    "scores": [
+     {
+      "id": "J4",
+      "match_score": 90
+     }
+    ]
+   },
+   "expect": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "case": "a lower-case id is not ours",
+   "answer": {
+    "scores": [
+     {
+      "id": "j1",
+      "match_score": 90
+     }
+    ]
+   },
+   "expect": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "case": "a bad first score, then a good one for the same job",
+   "answer": {
+    "scores": [
+     {
+      "id": "J1",
+      "match_score": "n/a"
+     },
+     {
+      "id": "J1",
+      "match_score": 80
+     }
+    ]
+   },
+   "expect": [
+    80,
+    1,
+    1
+   ]
+  },
+  {
+   "case": "no list at all",
+   "answer": "not a list",
+   "expect": [
+    1,
+    1,
+    1
+   ]
+  }
+ ]
+}

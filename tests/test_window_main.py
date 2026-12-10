@@ -2124,3 +2124,23 @@ def test_no_window_title_carries_an_emoji():
     titles = re.findall(r'DialogTitle \{ text: "([^"]*)"', "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "ui_qt").glob("*.qml")))
     emoji = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")             # pictures, not punctuation such as – or ·
     assert titles and not [t for t in titles if emoji.search(t)], [t for t in titles if emoji.search(t)]
+
+
+def test_the_account_heading_says_when_data_protection_is_off(ui):
+    """#145 P4, second case: "Everything is connected" stood above a Data protection row that was not done (off)."""
+    welcome, status, row = ui.find("welcome"), ui.find("welcomeStatus"), ui.find("protectionRow")
+    ui.js("welcome.openCard()")
+    ui.win.setProperty("connData", {**READY, "vault": "off"})
+    try:
+        assert _until_true(ui, lambda: welcome.property("shown") is True)
+        assert _until_true(ui, lambda: "Data protection is off" in status.property("text"))
+        text = status.property("text")
+        assert "Everything is connected" not in text and "assembly line is ready" in text, "the line still runs without a Keychain"
+        assert row.property("ok") is False, "the heading and the row ask the same state"
+        ui.win.setProperty("connData", dict(READY))
+        assert _until_true(ui, lambda: status.property("text").startswith("Everything is connected"))
+        assert row.property("ok") is True
+    finally:
+        ui.js("welcome.finish()")
+        ui.win.setProperty("connData", dict(READY))
+    assert ui.warnings == []

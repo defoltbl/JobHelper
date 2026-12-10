@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QMetaObject, Qt, Slot
 
-from . import (agent1_cv, agent2_search, agent3_letters, agent4_tracker, agent5_responses, api_system, config, email_client, job_sources, letters, notify, store,
+from . import (agent1_cv, agent2_search, agent3_letters, agent4_tracker, agent5_responses, api_system, config, email_client, job_sources, letters, llm, notify, store,
                integrity, trouble, usage)
 
 
@@ -44,12 +44,18 @@ class RunSlots:
             return busy
         self._set_running(True)
         try:
-            threading.Thread(target=target, args=args, daemon=True).start()
+            threading.Thread(target=self._counted, args=(target, *args), daemon=True).start()
         except Exception as e:  # noqa: BLE001 - nothing runs, so nothing may stay held
             trouble.note("starting a run", e)
             self._set_running(False)
             return {"ok": False, "msg": f"The run could not start: {trouble.said(e)}. Close some apps, then try again."}
         return {"ok": True}
+
+    @staticmethod
+    def _counted(target, *args):
+        """A run's worker under its own count of calls to Claude (llm.RunCalls), so a looping run stops at the cap."""
+        with llm.RunCalls():
+            target(*args)
 
     @staticmethod
     def _no_claude(conn):
@@ -191,6 +197,9 @@ class RunSlots:
         except RunCancelled:
             self._save_partial(jobs)
             self.runFinished.emit("rescore", "Stopped. The jobs scored before that keep their new score.")
+        except llm.CallCapReached as e:                          # a stop the app made on purpose: said as it is
+            self._save_partial(jobs)
+            self.runFinished.emit("rescore", str(e))
         except Exception as e:  # noqa: BLE001
             self._save_partial(jobs)
             self.runFinished.emit("rescore", "Couldn't finish scoring again: %s" % trouble.said(e))
@@ -397,6 +406,9 @@ class RunSlots:
         except RunCancelled:
             self._save_partial(jobs)
             self.runFinished.emit("search", "Stopped. Everything finished before that is saved.")
+        except llm.CallCapReached as e:                          # a stop the app made on purpose: said as it is
+            self._save_partial(jobs)
+            self.runFinished.emit("search", str(e))
         except agent2_search.SourcesDown as e:                   # no network or every board down: not a fault of the app
             self._save_partial(jobs)
             self.runFinished.emit("search", "Error: %s" % agent2_search.safe_error(e))

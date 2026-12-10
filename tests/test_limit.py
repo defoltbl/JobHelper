@@ -1,5 +1,6 @@
 """Claude's usage limit: detect it, pause instead of failing job after job, resume."""
 import json
+import sys
 import threading
 import time
 from pathlib import Path
@@ -749,3 +750,131 @@ def test_a_list_with_words_around_it_stays_a_list():
     assert llm._extract_json('Here they are: [{"n": 1, "answer": "Yes"}] Done.') == [{"n": 1, "answer": "Yes"}]
     assert llm._extract_json('Sure: {"scores": [{"id": "J1"}]} ok') == {"scores": [{"id": "J1"}]}
     assert llm._extract_json('Note [1]: {"match_score": 80, "match_reason": "fits"}') == {"match_score": 80, "match_reason": "fits"}
+
+
+# ── the limit notice as a whole answer, and the cap of calls per run (#145) ──────────────────────────────────────────
+@pytest.mark.parametrize("notice", ["You've hit your session limit · resets 1:20pm (Europe/Prague)",
+                                    "Claude AI usage limit reached|1767225600",
+                                    "  You have hit your weekly limit · resets Dec 10, 5pm",
+                                    "5-hour limit reached ∙ resets 3pm", "Session limit reached", "Weekly limit reached",
+                                    "You've reached your usage limit", "Usage limit reached", "You've hit your limit · resets 5pm"])
+def test_a_limit_notice_given_as_the_answer_is_never_used_as_one(isolate_data, monkeypatch, notice):
+    async def answer(*a, **k):
+        return notice, {"input_tokens": 1}
+
+    monkeypatch.setattr(llm, "_ask_async", answer)
+    with pytest.raises(llm.LimitReached):
+        llm.ask("hello")
+    assert usage.limit_status()["blocked"] is True                      # the next call will not even try
+
+
+@pytest.mark.parametrize("text", ["The recruiter says the API has a rate limit, and usage limit reached errors are common.",
+                                  "Rate limiting is applied per user.", "The rate limit is 5 per minute.", "Rate limit engineer, Berlin",
+                                  "Usage limit reached for the API in our tests.",
+                                  "Thanks – our usage limit reached its peak in May. " + "We would like to invite you. " * 8])
+def test_an_answer_that_only_mentions_a_limit_is_kept(isolate_data, monkeypatch, text):
+    async def answer(*a, **k):
+        return text, {"input_tokens": 1}
+
+    monkeypatch.setattr(llm, "_ask_async", answer)
+    assert llm.ask("hello") == text and usage.limit_status()["blocked"] is False
+
+
+def test_a_run_stops_at_its_cap_of_calls_and_a_call_outside_a_run_is_not_counted(isolate_data, monkeypatch):
+    async def answer(*a, **k):
+        return "ok", {"input_tokens": 1}
+
+    monkeypatch.setattr(llm, "_ask_async", answer)
+    with llm.RunCalls(cap=2) as run_calls:
+        assert [llm.ask("a"), llm.ask("b")] == ["ok", "ok"]
+        with pytest.raises(llm.CallCapReached, match="asked Claude 2 times"):
+            llm.ask("c")
+        assert run_calls.made == 2
+    assert [llm.ask("d") for _ in range(3)] == ["ok"] * 3              # no run open: one job's Score again is free of it
+    assert llm.CallCapReached in llm.STOPS_A_RUN
+
+
+def test_each_thread_counts_only_its_own_run(isolate_data, monkeypatch):
+    async def answer(*a, **k):
+        return "ok", {"input_tokens": 1}
+
+    monkeypatch.setattr(llm, "_ask_async", answer)
+    other = []
+    with llm.RunCalls(cap=1):
+        llm.ask("mine")
+        worker = threading.Thread(target=lambda: other.append([llm.ask("theirs") for _ in range(3)]))
+        worker.start()
+        worker.join(5)
+    assert other == [["ok"] * 3]
+
+
+def test_a_search_in_the_app_stops_at_the_cap_and_keeps_what_was_scored(bridge, qapp, monkeypatch):
+    async def answer(*a, **k):
+        return '{"match_score": 10, "match_reason": "x"}', {"input_tokens": 1}
+
+    monkeypatch.setattr(llm, "_ask_async", answer)
+    monkeypatch.setattr(llm, "CALLS_PER_RUN", 2)
+    finished = []
+    bridge.runFinished.connect(lambda mode, summary: finished.append(summary))
+    assert bridge._begin_run(bridge._pipeline, {})["ok"] is True
+    assert _run_until(bridge, qapp, lambda: bool(finished))
+    assert finished[0].startswith("This run asked Claude 2 times")    # said as it is, not as an error of the app
+    assert [j["match_score"] for j in store.load_jobs()] == [10, 10, None]
+    assert _run_until(bridge, qapp, lambda: not bridge._running) and store.RunLock.take()   # the job list is given back
+    store.RunLock.release()
+
+
+def test_the_cap_of_calls_is_no_fault_of_the_job():
+    """A stop at the cap in the middle of a job gave no try back: after two such stops the job was skipped for good."""
+    job = {"doc_attempts": 1}
+    agent3_letters._give_back_try(job, llm.CallCapReached(3))
+    assert job["doc_attempts"] == 0
+    agent3_letters._give_back_try(job, llm.CallTimedOut())
+    assert job["doc_attempts"] == 0, "a call that hangs still uses its try"
+
+
+def test_the_command_line_run_opens_one_count_of_calls(isolate_data, monkeypatch):
+    seen = []
+    monkeypatch.setattr(sys, "argv", ["run.py", "--skip-search"])
+    monkeypatch.setattr(store.RunLock, "command", lambda work: seen.append(getattr(llm.RunCalls._here, "run", None)) or 0)
+    assert run.main() == 0
+    assert isinstance(seen[0], llm.RunCalls) and seen[0].cap == llm.CALLS_PER_RUN
+    assert getattr(llm.RunCalls._here, "run", None) is None, "closed after the run"
+
+
+def test_regenerating_documents_stops_at_the_cap_and_keeps_what_it_wrote(isolate_data, monkeypatch, capsys):
+    import status
+    config.ensure_dirs()
+    store.save_jobs([store.new_job(id=i, title="Dev", company=f"Co{i}", status="letter_ready", match_score=90) for i in ("a", "b", "c")])
+    monkeypatch.setattr(agent1_cv, "find_cv", lambda: None)
+    monkeypatch.setattr(llm, "CALLS_PER_RUN", 2)
+
+    def write(job, **kw):
+        llm.RunCalls.spend_here()                      # one call per job, counted as llm.ask counts it
+        job["cover_letter_file"] = f"L_{job['id']}.docx"
+        return {"letter": True, "cv": False}
+    monkeypatch.setattr(agent3_letters, "generate_for", write)
+    monkeypatch.setattr(sys, "argv", ["status.py", "retailor"])
+    assert status.main() == 3
+    assert [j.get("cover_letter_file") for j in store.load_jobs()] == ["L_a.docx", "L_b.docx", ""]
+    assert "asked Claude 2 times" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("worker, mode", [("_scan", "scan"), ("_rescore", "rescore")])
+def test_an_email_scan_or_a_scoring_again_says_the_cap_plainly(bridge, qapp, monkeypatch, worker, mode):
+    def capped(*a, **k):
+        raise llm.CallCapReached(2)
+    monkeypatch.setattr(agent5_responses, "process_inbox", capped)
+    monkeypatch.setattr(agent3_letters, "rescore", capped)
+    monkeypatch.setattr(config, "has_imap", lambda: True)
+    finished = []
+    bridge.runFinished.connect(lambda m, summary: finished.append((m, summary)))
+    assert bridge._begin_run(getattr(bridge, worker))["ok"] is True
+    assert _run_until(bridge, qapp, lambda: bool(finished))
+    assert finished[0] == (mode, str(llm.CallCapReached(2)))
+    assert _run_until(bridge, qapp, lambda: not bridge._running)
+
+
+def test_the_guide_names_the_cap_the_code_has():
+    guide = (Path(__file__).resolve().parent.parent / "docs" / "GUIDE.md").read_text(encoding="utf-8")
+    assert f'"This run asked Claude {llm.CALLS_PER_RUN} times' in guide

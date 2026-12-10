@@ -615,6 +615,7 @@ Table 4.2 lists problems with a search, and what to do.
 | The search finds nothing new | Your roles are too narrow, or everything was filtered | Open **Filtered out** on the Last run card (section 14) |
 | "No job source could be read" | The Mac has no internet, or every job site was down or turned the app away | Check the internet connection, or search again later |
 | The search ends with "Not read this time" | A job site or a company's career site did not answer | Nothing to do. **Filtered out** keeps what it had from that site, and the next search tries it again |
+| The search ends with "Read only in part" | A company's career site gave some postings, then stopped answering. The app kept the postings that it read | Nothing to do. **Filtered out** keeps what it had from that site, and the next search reads it again |
 | Too many poor postings | The filters are too loose | Add words to **Skip titles with**, or set **Kinds of role you want** |
 | A source is missing from the results | That site turned programs away this time | Nothing to do. The app leaves such a site alone and tries again at the next search |
 
@@ -2443,6 +2444,7 @@ Table 20.2 lists problems with searching and scoring.
 | The usage card says **0% left** | Claude refused a call for a used-up limit | Wait for the time shown, then select **refresh** |
 | "The letter could not be written: …" in a job's window, or "The CV could not be written: …" after you write the documents | Writing the document failed. The line says why, for example what Claude answered | Put right what the line names. Then select **Write CV and letter** or **Write what is missing** in the job's window |
 | "Claude did not answer within 5 minutes" | Claude or the connection stopped answering. The search ended, and what was done is kept. If the CV of a job was written before the stop, the app keeps it | Try again later. If a job still has no documents after two stops, open it and select **Write CV and letter** (or **Write what is missing**) |
+| "This run asked Claude 1000 times, the most one run may ask, so it stopped" | The run stopped to keep your limit. A normal run asks far fewer times. What was done is kept | Start the search or the email scan again. It does not do the finished jobs and emails again |
 | "Claude is signed out, so the work stopped" | The Claude program is not signed in now. The search ended, and what was done is kept | Open **Account** and log in to Claude. Then start the search again |
 
 ### Replies

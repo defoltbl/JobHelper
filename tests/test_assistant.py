@@ -2639,6 +2639,35 @@ def test_the_assistant_is_told_the_date_kinds_the_planner_accepts(monkeypatch):
     assert '"kind": ' + " | ".join(f'"{kind}"' for kind in planner.KINDS) in seen[0]
 
 
+def test_the_assistant_sees_a_letters_open_notes_and_the_rule_for_ready(monkeypatch):
+    """#145 A1: asked "Is my letter ready to send?", the assistant said yes for a letter with an invented employer and a
+    claim warning, because its job rows had no column for the letter's notes."""
+    from jobhelper import assistant_brain, cover_letter
+    noted = {**store.new_job(id="gx1", title="Platform Engineer", company="Northwind Traders", location="Brno"), "status": "letter_ready",
+             "cover_letter_file": "Northwind.docx", "letter_check": ["Kubernetes", "AWS"], "letter_invented": ["Globex Corporation"]}
+    clean = {**store.new_job(id="cl1", title="Data Analyst", company="Contoso", location="Brno"), "status": "letter_ready",
+             "cover_letter_file": "Contoso.docx"}
+    stale = {**store.new_job(id="st1", title="Tester", company="Fabrikam", location="Brno"), "status": "found", "letter_check": ["Selenium"]}
+    seen = []
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **kw: seen.append((prompt, kw.get("system", ""))) or {"say": "ok", "actions": []})
+    assistant_brain.decide("Is my letter for this job ready to send?", [noted, clean, stale], [], [], "", "", context_job=noted)
+    prompt, system = seen[0]
+    rows = {line.split(" | ")[0]: line for line in prompt.splitlines() if line.startswith(("gx1 |", "cl1 |", "st1 |"))}
+    assert rows["gx1"].endswith("posting terms the CV does not back: Kubernetes, AWS; an employer the CV does not name: Globex Corporation")
+    assert rows["cl1"].endswith("| none"), "a letter with no open note"
+    assert rows["st1"].endswith("| no letter"), "no letter written: never read as ready, and a stale note is not shown"
+    assert "documents | letter notes):" in prompt
+    assert 'ready to send only when its "letter notes" say none' in system
+    assert cover_letter.LetterNotes.stored(noted)["letter_invented"] == ["Globex Corporation"]
+    cv_only = {**clean, "cover_letter_file": "", "tailored_cv_file": "Contoso_CV.docx"}
+    assert cover_letter.LetterNotes.open_text(cv_only) == "no letter", "an adapted CV alone is no letter"
+    long_cut = {**clean, "letter_cut": ["I led the\nmigration of " + "every service " * 20]}
+    text = cover_letter.LetterNotes.open_text(long_cut)
+    assert "\n" not in text and len(text) < 160, "each note is one short line"
+    odd = {**clean, "letter_check": ["", "Kafka | Spark"]}
+    assert cover_letter.LetterNotes.open_text(odd) == "posting terms the CV does not back: Kafka / Spark", "no empty term, no extra column"
+
+
 @pytest.mark.parametrize("label", ["Keep me up to date about similar jobs", "I currently require visa sponsorship",
                                    "I have a current driving licence", "I will present original documents", "I currently live in the EU",
                                    "Notify me of new jobs", "I agree to the terms",

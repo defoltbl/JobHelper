@@ -16,7 +16,7 @@ import re
 from datetime import date
 from typing import Any
 
-from . import db, llm, planner, store
+from . import cover_letter, db, llm, planner, store
 from .cv_tailor import en_dashes
 
 MAX_TURNS, MAX_TURN, MAX_JOBS, MAX_SHOWN, MAX_ACTIONS = 6, 400, 70, 30, 3
@@ -40,7 +40,9 @@ SYSTEM = (
     "you and reports it itself). When the request is not clear, or you cannot tell which job is meant, ask one short "
     "question instead of acting. In the list of jobs, the date under \"last reply\" is the day a message arrived; only \"date set\" "
     "is an interview or a deadline. You know why a job got its score only where the reason is written out for you; for any other "
-    "job say that you see the score but not its reason, and that the job's own window shows it. Never guess a reason. When the "
+    "job say that you see the score but not its reason, and that the job's own window shows it. Never guess a reason. A letter "
+    "is ready to send only when its \"letter notes\" say none: \"no letter\" means no letter was written yet; any other notes "
+    "mean it is written but not ready yet: name what they say, and that the job's window shows them. When the "
     "person asks for something that is not in the list of actions, say plainly that you cannot do it and what you can do instead; "
     "do not offer another way to get it done. A question that has nothing to do with their job search you do not answer: say "
     "that it is outside what you do here. Answers are at most five short sentences, plain words, no lists, no emojis; use an en "
@@ -81,7 +83,7 @@ What the person asked you to remember (use it in your answers; it changes nothin
 {context}
 
 {totals}
-The jobs (id | company | title | status | score | applied | last reply | date set | documents):
+The jobs (id | company | title | status | score | applied | last reply | date set | documents | letter notes):
 {jobs}
 
 The talk so far:
@@ -110,7 +112,8 @@ def job_line(job: dict[str, Any], last_reply: dict[str, Any] | None, today: date
     score = job.get("match_score")
     docs = "yes" if job.get("cover_letter_file") or job.get("tailored_cv_file") else "no"
     return " | ".join([str(job.get("id", "")), str(job.get("company", ""))[:40], str(job.get("title", ""))[:60], str(job.get("status", "")),
-                       "-" if score is None else str(score), (applied + ago) or "-", reply, when, docs])
+                       "-" if score is None else str(score), (applied + ago) or "-", reply, when, docs,
+                       cover_letter.LetterNotes.open_text(job)])
 
 
 _ALL = re.compile(r"\b(?:reject\w*|declin\w*|refus\w*|said no|all|every|each|total|history|ever|so far|overall|how many)\b")

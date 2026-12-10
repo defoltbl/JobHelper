@@ -21,7 +21,8 @@ def main() -> int:
     and a wrong option end in argparse before the lock, so they still answer while another process holds it."""
     saved = config.ui_settings()
     args = _parser(saved).parse_args()
-    return store.RunLock.command(lambda: _pipeline(args, saved))
+    with llm.RunCalls():                         # one cap of calls to Claude for the whole run
+        return store.RunLock.command(lambda: _pipeline(args, saved))
 
 
 def _parser(saved: dict) -> argparse.ArgumentParser:

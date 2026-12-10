@@ -347,10 +347,13 @@ def apply_score(job: dict[str, Any], result: Any, cv_text: str = "") -> bool:
     """Put one answer from the scorer on a job, then run the app's own check on it.
     False if the answer has no usable number."""
     try:
-        job["match_score"] = max(0, min(100, int(result.get("match_score"))))
-    except (AttributeError, TypeError, ValueError):
+        raw = result.get("match_score")
+        if isinstance(raw, bool):                     # JSON true is no score (int(True) would be 1)
+            return False
+        job["match_score"] = max(0, min(100, int(raw)))
+    except (AttributeError, TypeError, ValueError, OverflowError):   # OverflowError: Infinity, which JSON lets through
         return False
-    job["match_reason"] = str(result.get("match_reason", ""))
+    job["match_reason"] = str(result.get("match_reason") or "")
     job.pop("score_capped", None)
     # a required language the CV does not show is a hard stop, whatever the model said
     missing = filters.unmet_language(job.get("description") or "", cv_text) if cv_text.strip() else ""
@@ -589,9 +592,9 @@ def failed_note(what: str, why) -> str:
 
 
 def _give_back_try(job, stop):
-    """Claude's limit (or a signed-out Claude) is no fault of the job, so it keeps its try; a call that hangs every time uses its tries up,
-    or it would hold every run for CALL_TIMEOUT and keep the jobs after it waiting."""
-    if isinstance(stop, (llm.LimitReached, llm.SignedOut)):        # signed out: no fault of the job either (#78)
+    """Claude's limit (or a signed-out Claude, or the run's cap of calls) is no fault of the job, so it keeps its try; a call that
+    hangs every time uses its tries up, or it would hold every run for CALL_TIMEOUT and keep the jobs after it waiting."""
+    if isinstance(stop, (llm.LimitReached, llm.SignedOut, llm.CallCapReached)):   # no fault of the job (#78, #145)
         job["doc_attempts"] -= 1
 
 
