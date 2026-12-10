@@ -49,9 +49,9 @@ Rectangle {
                         visible: modelData.k !== "ana" && modelData.k !== "ins"; anchors.centerIn: parent
                         radius: 999; color: theme.inset; height: 20; width: Math.max(30, ctTxt.width + 16)
                         Text { id: ctTxt; anchors.centerIn: parent; font.pixelSize: 12; font.bold: true; color: theme.soft
-                            text: modelData.k === "new" ? (countsData.leads !== undefined ? countsData.leads : "—")
-                                : modelData.k === "app" ? (countsData.applications !== undefined ? countsData.applications : "—")
-                                : (countsData.responses !== undefined ? countsData.responses : "—") }
+                            text: modelData.k === "new" ? (countsData.leads !== undefined ? countsData.leads : "–")
+                                : modelData.k === "app" ? (countsData.applications !== undefined ? countsData.applications : "–")
+                                : (countsData.responses !== undefined ? countsData.responses : "–") }
                     }
                     // Analytics: a small bar chart, drawn (a font's symbol for it is not recognisable at this size)
                     Item { objectName: "navIcon_ana"; visible: modelData.k === "ana"; anchors.centerIn: parent; width: 17; height: 14

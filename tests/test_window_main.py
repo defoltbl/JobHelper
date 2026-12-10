@@ -1362,7 +1362,7 @@ def test_usage_card_shows_nothing_left_and_when_it_resets(ui):
     five, seven = ui.drawn("usageLeft_five_hour"), ui.drawn("usageLeft_seven_day")      # the rows are made again
     assert five.property("text") == "15% left" and not five.property("font").bold()
     assert ui.drawn("usageResets_five_hour").property("text") == "resets 14:00"
-    assert seven.property("text") == "—"
+    assert seven.property("text") == "–"
     ui.js("usageData = JSON.parse('%s')" % keep.replace("\\", "\\\\").replace("'", "\\'"))
     assert ui.warnings == []
 
@@ -1480,7 +1480,7 @@ def test_the_usage_bar_shows_what_is_left_and_a_reset_asks_again(ui, monkeypatch
         unknown = next(i for i in ui.seen("statusPanel") if i.objectName() == "usageBar_five_hour")
         assert unknown.property("visible") is False, "not known: no fill, so it never looks used up"
         left = next(i for i in ui.seen("statusPanel") if i.objectName() == "usageLeft_five_hour")
-        assert left.property("text") == "—", "not known since the reset, not a guessed 100%"
+        assert left.property("text") == "–", "not known since the reset, not a guessed 100%"
         tick = ui.find("usageTick")
         assert tick.property("running") is True and tick.property("interval") == 60000, "looks every minute while shown"
         ui.js("usageBusy = false")

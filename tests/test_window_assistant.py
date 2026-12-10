@@ -1008,12 +1008,11 @@ def test_a_refused_mark_applied_is_not_reported_as_done(ui, monkeypatch):
 
 
 def test_the_window_uses_no_em_dash_in_what_it_says():
-    """The dash rule of the documents holds for the window: an en dash, never an em dash, inside a sentence.
-    (A lone "—" for "no value" is a sign, not a sentence, and stays.)"""
+    """The dash rule of the documents holds for the window: an en dash, never an em dash – also the lone mark
+    for "no value", which the widget shows as "–" too."""
     for path in sorted((ROOT / "ui_qt").glob("*.qml")) + sorted((ROOT / "ui_qt").glob("*.js")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            code = line.split("//")[0]
-            assert " — " not in code, f"{path.name}:{number} has an em dash in its text"
+            assert "—" not in line, f"{path.name}:{number} has an em dash; use \"–\""
 
 
 def test_the_reply_emails_in_analytics_add_up(ui):

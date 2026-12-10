@@ -2257,7 +2257,7 @@ Table 18.2 explains what the card shows.
 | **as of 18 Oct 09:22** under a bar | The figure is more than one hour old. Claude gives new figures only when it answers, so they stop while Claude refuses calls. A date is added when it is another day. Select **refresh** |
 | **0% left** in red | Claude refused a call because this limit is used up. Nothing can be asked until the time shown |
 | **back with 7-day: 03 Nov 09:00** under the 5-hour bar | The 7-day window is used up. You cannot use Claude until it resets, so the 5-hour window also shows that time, after its own reset time |
-| **—** | Claude has not reported this window yet, or not since it reset. The app asks Claude, and the figure comes back with the answer. Select **refresh** to ask at once |
+| **–** | Claude has not reported this window yet, or not since it reset. The app asks Claude, and the figure comes back with the answer. Select **refresh** to ask at once |
 
 > **Note**
 > Other use of Claude on the same account, in the Claude app or in Claude Code, counts against
