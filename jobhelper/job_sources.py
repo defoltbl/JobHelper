@@ -73,14 +73,20 @@ class JobSource(ABC):
         """The postings for one search role in one place, as job records."""
 
 
+class PartlyRead(str):
+    """A part of a source (one company's career site) that gave postings but was not read whole: still named among
+    the parts not read, so its Filtered out rows stay, but said as "read only in part" (#145 S1)."""
+
+
 class Board(JobSource):
     """A board read by a scraper function (jobs.cz, prace.cz, RemoteOK, We Work Remotely, the career sites)."""
 
     def __init__(self, name: str, fetch: Fetch, kind: str = "",
                  forget: Callable[[], None] | None = None, needs: Callable[[], Any] | None = None,
-                 countries: tuple[str, ...] = (), failed: Callable[[], list[str]] | None = None) -> None:
+                 countries: tuple[str, ...] = (), failed: Callable[[], list[str]] | None = None,
+                 in_part: Callable[[], list[str]] | None = None) -> None:
         super().__init__(name, kind)
-        self._fetch, self._forget, self._needs, self._failed = fetch, forget, needs, failed
+        self._fetch, self._forget, self._needs, self._failed, self._in_part = fetch, forget, needs, failed, in_part
         self.countries = countries
 
     def available(self) -> bool:
@@ -91,7 +97,8 @@ class Board(JobSource):
             self._forget()
 
     def failures(self) -> list[str]:
-        return list(self._failed()) if self._failed else []
+        partly = set(self._in_part()) if self._in_part else set()
+        return [PartlyRead(part) if part in partly else part for part in self._failed()] if self._failed else []
 
     def find(self, query: str, where: str, per_query: int) -> list[dict[str, Any]]:
         return self._fetch(query, where, per_query)
@@ -166,7 +173,7 @@ def all_sources(max_age_days: int = 0) -> list[JobSource]:
         Board("remoteok", scrapers_remote.remoteok, "remote", forget=scrapers_remote.forget_remoteok),
         Board("weworkremotely", scrapers_remote.weworkremotely, "remote", forget=scrapers_remote.forget_wwr),
         Board("careers", scrapers_ats.careers, "careers", forget=scrapers_ats.forget, needs=scrapers_ats.load_companies,
-              failed=scrapers_ats.failed),
+              failed=scrapers_ats.failed, in_part=scrapers_ats.read_in_part),
         JoobleSource(),
         AdzunaSource(),
     ]

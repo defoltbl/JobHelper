@@ -53,6 +53,10 @@ class _Unread:
     def names(self) -> list[str]:
         return list(self._names.values())
 
+    def names_in_part(self) -> list[str]:
+        """The sites that gave postings but were not read whole (#145 S1)."""
+        return [name for key, name in self._names.items() if key in self._in_part]
+
     def gave_nothing(self, key: tuple[str, str]) -> bool:
         return key in self._names and key not in self._in_part
 
@@ -181,6 +185,11 @@ def forget() -> None:
 def failed() -> list[str]:
     """The companies whose career site this search could not read, or read only in part."""
     return _unread.names()
+
+
+def read_in_part() -> list[str]:
+    """The companies among `failed` whose career site gave postings but was not read whole."""
+    return _unread.names_in_part()
 
 
 def load_companies() -> list[dict[str, str]]:

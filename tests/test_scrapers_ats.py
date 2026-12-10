@@ -176,6 +176,24 @@ def test_a_site_down_and_a_site_read_in_part_keep_the_postings_read(monkeypatch)
     scrapers_ats.forget()
 
 
+def test_the_end_of_a_search_says_a_site_read_in_part_apart_from_one_not_read(monkeypatch):
+    """#145 S1: "Not read this time: careers (Contoso), careers (Fabrikam)" although Fabrikam gave its first 100 postings."""
+    from jobhelper import agent2_search, job_sources
+    monkeypatch.setattr(scrapers_ats.requests, "get", _sr_page_two_down)
+    _careers_of(monkeypatch, [{"name": "Contoso", "ats": "greenhouse", "token": "contoso"},
+                              {"name": "Fabrikam", "ats": "smartrecruiters", "token": "fabrikam"}],
+                {"greenhouse": _down, "smartrecruiters": scrapers_ats._smartrecruiters})
+    careers = next(s for s in job_sources.all_sources() if s.name == "careers")
+    failed = []
+    found = agent2_search._collect([careers], ["python"], "Prague", 100, failed=failed)
+    assert {j["company"] for j in found} == {"Fabrikam"}
+    assert failed == ["careers (Contoso)", "careers (Fabrikam)"], "both still named, so both keep their Filtered out rows"
+    assert agent2_search.not_read_note(failed) == " Read only in part: careers (Fabrikam). Not read this time: careers (Contoso)."
+    assert scrapers_ats.read_in_part() == ["Fabrikam"]
+    scrapers_ats.forget()
+    assert scrapers_ats.read_in_part() == []
+
+
 def test_a_site_read_in_part_whose_postings_cannot_be_read_counts_as_down(monkeypatch):
     def get(url, params=None, **kw):
         if params["offset"] >= 100:

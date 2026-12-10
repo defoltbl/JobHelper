@@ -33,7 +33,8 @@ def _no_thread(monkeypatch):
             self.target, self.args = target, args
 
         def start(self):
-            started.append(self.target.__name__)
+            worker = self.args[0] if self.target.__name__ == "_counted" else self.target   # a run starts under its count of calls
+            started.append(worker.__name__)
 
     monkeypatch.setattr(qt_bridge.threading, "Thread", FakeThread)
     return started

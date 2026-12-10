@@ -109,15 +109,16 @@ def cmd_retailor(args) -> int:
             return 0
 
     stopped = ""
-    for job in targets:
-        try:
-            done = agent3_letters.generate_for(job, cv_text=cv_text, cv_path=cv_path,
-                                               rewrite_letter=args.letters)
-        except (*llm.STOPS_A_RUN, llm.PaidApiRefused) as e:      # nothing more can be written now: what is done is saved
-            stopped = str(e)
-            break
-        tag = ", ".join(k for k, v in done.items() if v) or "nothing new"
-        print(f"  {job['title']} @ {job['company']}: {tag}")
+    with llm.RunCalls():                                         # one cap of calls to Claude for all the jobs
+        for job in targets:
+            try:
+                done = agent3_letters.generate_for(job, cv_text=cv_text, cv_path=cv_path,
+                                                   rewrite_letter=args.letters)
+            except (*llm.STOPS_A_RUN, llm.PaidApiRefused) as e:  # nothing more can be written now: what is done is saved
+                stopped = str(e)
+                break
+            tag = ", ".join(k for k, v in done.items() if v) or "nothing new"
+            print(f"  {job['title']} @ {job['company']}: {tag}")
     store.save_jobs(jobs)
     agent4_tracker.render_all(jobs)
     if stopped:

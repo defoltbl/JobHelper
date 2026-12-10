@@ -14,6 +14,7 @@ import asyncio
 import functools
 import json
 import re
+import threading
 import time
 from datetime import datetime, timedelta
 from typing import Any
@@ -168,7 +169,14 @@ class LimitReached(RuntimeError):
         self.resets_at, self.window = resets_at, window
 
 
-_LIMIT_TEXT = re.compile(r"hit your [a-z -]*limit|usage limit|limit reached|rate limit", re.IGNORECASE)
+# The words of Claude's limit notice. As an error any of them is the limit; as a whole answer only the notice's own
+# phrases count ("... your ... limit", "... limit reached"), never a bare "rate limit" or "usage limit".
+_LIMIT_NOTICE = r"(?:hit|reached) your [a-z0-9 -]*limit|limit reached"
+_LIMIT_TEXT = re.compile(_LIMIT_NOTICE + r"|usage limit|rate limit", re.IGNORECASE)
+# The notice as the program's whole short answer (exit code 0): up to three words, the phrase, then the end of the answer
+# or the notice's separator ("You've hit your session limit · resets 1pm", "Claude AI usage limit reached|1767225600").
+# "The rate limit is 5 per minute." or "Usage limit reached for the API in our tests." stays a real answer.
+_LIMIT_ANSWER = re.compile(r"(?:you(?:['’]ve| have) |(?:[a-z0-9-]+ ){0,3})(?:" + _LIMIT_NOTICE + r")\s*(?:[·∙|.,]|$)", re.IGNORECASE)
 _RESET_TEXT = re.compile(r"resets\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.IGNORECASE)
 
 
@@ -193,9 +201,54 @@ class Refused(ValueError):
         super().__init__("Claude declined to write it: " + " ".join(text.split())[:160])
 
 
-# What ends a whole run, not one job: Claude's limit, Claude not answering at all (each next call would wait as long), and
-# a signed-out Claude program (each next call would fail the same way).
-STOPS_A_RUN = (LimitReached, CallTimedOut, SignedOut)
+# A stop for a run that loops, not a budget: a job that gets a letter takes 4-7 calls and scoring about one per five
+# postings, so a first search with 100 strong jobs stays under it. The usage gate (99 %) stays the real limit.
+CALLS_PER_RUN = 1000
+
+
+class CallCapReached(RuntimeError):
+    """One run asked Claude CALLS_PER_RUN times: it stops, so a fault that repeats a step cannot use up the limit."""
+
+    def __init__(self, cap: int) -> None:
+        super().__init__(f"This run asked Claude {cap} times, the most one run may ask, so it stopped. "
+                         "What was finished is saved.")
+
+
+class RunCalls:
+    """The calls to Claude one run makes on its thread, and their cap. A run opens it (`with RunCalls():`); `ask` spends
+    one call from the run on its thread, and a call outside a run (one job's Score again) is not counted."""
+
+    _here = threading.local()
+
+    def __init__(self, cap: int | None = None) -> None:
+        self.cap, self.made = CALLS_PER_RUN if cap is None else cap, 0
+        self._outer: RunCalls | None = None
+
+    def __enter__(self) -> RunCalls:
+        self._outer = getattr(RunCalls._here, "run", None)
+        RunCalls._here.run = self
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        RunCalls._here.run = self._outer
+
+    def spend(self) -> None:
+        """Count one call, or raise CallCapReached when the run has made all it may."""
+        if self.made >= self.cap:
+            raise CallCapReached(self.cap)
+        self.made += 1
+
+    @classmethod
+    def spend_here(cls) -> None:
+        """Count one call in the run on this thread, if there is one."""
+        run = getattr(cls._here, "run", None)
+        if run is not None:
+            run.spend()
+
+
+# What ends a whole run, not one job: Claude's limit, Claude not answering at all (each next call would wait as long),
+# a signed-out Claude program (each next call would fail the same way), and a run that reached its cap of calls.
+STOPS_A_RUN = (LimitReached, CallTimedOut, SignedOut, CallCapReached)
 
 # What the Claude program says, as an error or as its whole answer, when it is not signed in.
 _SIGNED_OUT = re.compile(r"failed to authenticate|not logged in|please run /login|invalid api key|oauth token (?:has )?expired|authentication_error",
@@ -250,6 +303,14 @@ def limit_message(status: dict[str, Any]) -> str:
     return f"Claude's {window} limit is used up ({round(status.get('used', 1) * 100)}%). It resets at {when}."
 
 
+def _limit_hit(notice: str) -> LimitReached:
+    """Claude's own limit notice (an error or a whole answer): noted in the usage state, as the pause the run takes."""
+    until = reset_time_from(notice) or (time.time() + 30 * 60)
+    usage.note_limit(until, notice[:300])
+    status = usage.limit_status()
+    return LimitReached(limit_message(status), status["resets_at"] or until, status["window"])
+
+
 def ask(prompt: str, system: str | None = None, model: str | None = None, tag: str = "general",
         force: bool = False) -> str:
     """Synchronous single-shot call. Returns the assistant's text and records usage.
@@ -264,6 +325,7 @@ def ask(prompt: str, system: str | None = None, model: str | None = None, tag: s
         status = usage.limit_status()
         if status["blocked"]:
             raise LimitReached(limit_message(status), status["resets_at"], status["window"])
+    RunCalls.spend_here()
     try:
         text, rec = asyncio.run(asyncio.wait_for(_ask_async(prompt, system, model or config.MODEL), CALL_TIMEOUT))
     except TimeoutError as e:
@@ -272,10 +334,7 @@ def ask(prompt: str, system: str | None = None, model: str | None = None, tag: s
         if _SIGNED_OUT.search(str(e)):
             raise SignedOut() from e
         if _LIMIT_TEXT.search(str(e)):
-            until = reset_time_from(str(e)) or (time.time() + 30 * 60)
-            usage.note_limit(until, str(e)[:300])
-            status = usage.limit_status()
-            raise LimitReached(limit_message(status), status["resets_at"] or until, status["window"]) from e
+            raise _limit_hit(str(e)) from e
         raise
     try:
         usage.record(rec, tag=tag)
@@ -285,6 +344,8 @@ def ask(prompt: str, system: str | None = None, model: str | None = None, tag: s
     text = unfence(text)                          # one place for every answer, the JSON ones too
     if len(text.strip()) <= SIGNED_OUT_LONGEST and _SIGNED_OUT.match(text.strip()):
         raise SignedOut()                         # the program's own notice came back as the answer
+    if len(text.strip()) <= SIGNED_OUT_LONGEST and _LIMIT_ANSWER.match(text.strip()):
+        raise _limit_hit(text.strip())            # the limit notice came back as the answer: never used as one
     if not text.strip():
         raise EmptyAnswer()
     return text

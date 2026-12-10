@@ -415,8 +415,12 @@ def load_dropped() -> dict[str, Any]:
 
 
 def not_read_note(failed: list[str]) -> str:
-    """What the end of a search says about the sources it could not read ('' when it read them all)."""
-    return f" Not read this time: {', '.join(failed)}." if failed else ""
+    """What the end of a search says about the sources it could not read ('' when it read them all): a part that gave
+    postings (job_sources.PartlyRead) is said apart from those that gave nothing (#145 S1)."""
+    partly = [f for f in failed if isinstance(f, job_sources.PartlyRead)]
+    nothing = [f for f in failed if not isinstance(f, job_sources.PartlyRead)]
+    return ((f" Read only in part: {', '.join(partly)}." if partly else "")
+            + (f" Not read this time: {', '.join(nothing)}." if nothing else ""))
 
 
 class SourcesDown(RuntimeError):
@@ -454,13 +458,14 @@ def _collect(sources: list, queries: list[str], where: str, per_query: int, prog
                 print(f"  ! {name} could not be read for '{q}' ({type(e).__name__}); the other sources go on")
                 broke = True
         print(f"  · {name}: +{got} new listings")
-        parts = [] if broke else [f"{name} ({part})" for part in src.failures()]      # a source that failed as a whole is named once
+        parts = [] if broke else [type(part)(f"{name} ({part})") for part in src.failures()]   # a source that failed as a whole is named
+        # once; a part read only in part stays job_sources.PartlyRead
         failed.extend(f for f in ([name] if broke else parts) if f not in failed)
     if steps and not answered:
         raise SourcesDown(f"No job source could be read ({', '.join(failed)}). Check the internet connection, or "
                           "search again later.")
     if failed:
-        print(f"  ! Not read this time: {', '.join(failed)}. The Filtered out list keeps its earlier postings too.")
+        print(f"  !{not_read_note(failed)} The Filtered out list keeps its earlier postings too.")
     return list(found.values())
 
 

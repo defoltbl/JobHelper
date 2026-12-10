@@ -582,6 +582,35 @@ class LetterNotes:
     names, a result of the candidate's work no source gives (letter_impact, #149). One place for the letter as written, the letter as saved after an edit, and the plain letter (#78)."""
 
     MOST = NOTES_SHOWN             # names shown for each kind of note
+    # Each note a finished letter can keep on its job, and what it means in words (the assistant says it, #145 A1).
+    KINDS = {
+        "letter_check": "posting terms the CV does not back",
+        "letter_figures": "figures no source gives",
+        "letter_misplaced": "work placed at an employer the CV does not name it under",
+        "letter_impact": "results the CV does not give",
+        "letter_invented": "an employer the CV does not name",
+        "letter_cut": "sentences cut for claims the CV does not back",
+    }
+
+    @classmethod
+    def stored(cls, job: dict[str, Any]) -> dict[str, list[str]]:
+        """The notes the job's letter keeps, by kind (empty kinds too); none when the job has no letter."""
+        has_letter = bool(job.get("cover_letter_file"))
+        return {key: [str(x) for x in (job.get(key) or [])][:cls.MOST] if has_letter else [] for key in cls.KINDS}
+
+    TERM_SHOWN = 80               # characters of each noted term in the assistant's list (letter_cut keeps whole sentences)
+
+    @classmethod
+    def open_text(cls, job: dict[str, Any]) -> str:
+        """The open notes in one short line: "an employer the CV does not name: Globex", "none" for a letter with no
+        open note, and "no letter" when no letter was written (a job with only an adapted CV has none)."""
+        if not job.get("cover_letter_file"):
+            return "no letter"
+        notes = cls.stored(job)
+        def shown(term: str) -> str:               # one line, no column mark of the job list, short
+            return " ".join(term.replace("|", "/").split())[:cls.TERM_SHOWN]
+        named = {key: [shown(t) for t in found if shown(t)] for key, found in notes.items()}
+        return "; ".join(f"{cls.KINDS[key]}: {', '.join(terms)}" for key, terms in named.items() if terms) or "none"
 
     def __init__(self, job: dict[str, Any], paragraphs: list[str], cv_text: str,
                  employers: claims.EmployerCheck | None = None) -> None:
