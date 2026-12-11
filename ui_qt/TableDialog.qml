@@ -172,7 +172,9 @@ Dialog {
                     model: tableDialog.sorts.map(function (o) { return o[1]; })
                     onActivated: function (i) { tableDialog.sortKey = tableDialog.sorts[i][0]; tableDialog.apply(); } }
             }
-            Flow { Layout.fillWidth: true; spacing: 6; visible: tableDialog.groups.length > 1
+            // a hidden group ("not interested") is reached only through its chip: shown also when it is the only group
+            Flow { objectName: "groupChips"; Layout.fillWidth: true; spacing: 6
+                visible: tableDialog.groups.length > 1 || tableDialog.groups.some(function (g) { return g.hidden; })
                 Repeater {
                     model: [{ key: "", n: tableDialog.allRows.filter(function (r) { return r.hidden !== true; }).length, all: true }]
                            .concat(tableDialog.groups)
@@ -268,9 +270,10 @@ Dialog {
                             primaryStyle: modelData.kind === "apply"
                             onClicked: {
                                 if (modelData.kind === "apply") {
-                                    ticker.text = bridge.applyJob(modelData.arg) ? "Moved to Applications (waiting)."
-                                                                                 : "That job was not moved: it is already among your applications, or it is no longer in the list.";
-                                    tableDialog.close(); win.reloadAll();
+                                    var done = bridge.applyJob(modelData.arg);
+                                    ticker.text = (done && done.ok) ? done.msg
+                                                                    : "That job was not moved: it is already among your applications, or it is no longer in the list.";
+                                    win.reloadAll(); win.refreshOpenView();      // the list stays open, without the job
                                 } else if (modelData.kind === "restore") {
                                     var back = bridge.restoreJob(modelData.arg);
                                     ticker.text = (back && back.ok) ? "Back in New Jobs." : "Couldn't restore that job.";

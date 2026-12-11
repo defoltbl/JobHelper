@@ -1810,7 +1810,7 @@ def test_several_things_in_one_request_are_asked_about_together_and_can_be_taken
     assert done["ok"] and done["can_undo"] and "Moved Junior Analyst at Northwind to Applications" in done["say"] and "The date is set" in done["say"]
     after = store.load_jobs()
     assert store.find(after, "nw1")["status"] == "waiting" and store.find(after, "nw1")["event"]["note"] == "Follow up"
-    assert store.find(after, "twin") is None, "the app folds away the same role at the same company, as Mark applied always did"
+    assert store.find(after, "twin")["status"] == "not_interested", "the same role at the same company leaves New Jobs for Not interested (restorable), not deleted"
     back = api.assistant_undo()
     restored = store.load_jobs()
     assert back["ok"] and back["can_undo"] is False and "is as it was before" in back["say"]

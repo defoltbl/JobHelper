@@ -67,7 +67,7 @@ class JobsService:
         return [{"id": j["id"], "score": j.get("match_score"),
                  "tier": j.get("match_tier", "") or ("skipped" if j.get("prefilter") and j.get("match_score") is None else ""),
                  "title": j["title"], "company": j["company"], "posted": j.get("date_posted", ""),
-                 "location": j.get("location", ""), "source": (j.get("source") or "").split("/")[0],
+                 "location": j.get("location", ""), "source": store.board_of(j),
                  "desired": self._asked_text(j), "status": j["status"],
                  "url": j.get("url", ""),
                  "basis": agent3_letters.text_basis(j) if j.get("match_score") is not None else "",
@@ -253,9 +253,22 @@ class JobsService:
             if not j.get("date_applied"):
                 j["date_applied"] = date.today().isoformat()
                 j.pop("date_applied_source", None)          # you pressed "mark applied": this is the real day
-            agent2_search.prune_applied_leads(jobs)
+            boards = [store.board_of(copy) for copy in agent2_search.prune_applied_leads(jobs)]
+            return {"ok": True, "msg": self._applied_text(boards), "moved": boards}
         result = self._editor.change(job_id, go)
-        return {"ok": bool(result.get("ok"))}
+        return {"ok": bool(result.get("ok")), "msg": result.get("msg", ""), "moved": result.get("moved", [])}
+
+    @staticmethod
+    def _applied_text(boards):
+        """What "mark applied" says: the move, and the copies of the same role on other boards that left New Jobs with it."""
+        said = "Moved to Applications (waiting)."
+        if not boards:
+            return said
+        names = list(dict.fromkeys(b for b in boards if b))
+        where = (", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else "".join(names)) or "other"
+        if len(boards) == 1:
+            return f"{said} Also removed the {where} copy of the same role – it is under Not interested."
+        return f"{said} Also removed the {where} copies of the same role – they are under Not interested."
 
     # ── the steps before "Mark applied" ─────────────────────────
     APPLY_STEPS = ("posting", "cv", "letter", "answers", "combined")

@@ -78,11 +78,12 @@ Dialog {
     function markApplied() {
         if (decisionPaused || !mayLeave("apply", "Mark applied")) return;
         var wasReviewing = reviewing;
-        if (!bridge.applyJob(job.id)) {           // refused (already an application, or gone): say so, do not claim it moved
+        var done = bridge.applyJob(job.id);
+        if (!done || !done.ok) {                  // refused (already an application, or gone): say so, do not claim it moved
             ticker.text = "That job was not moved: it is already among your applications, or it is no longer in the list."; close(); win.reloadAll(); return;
         }
-        ticker.text = "Moved to Applications (waiting)."; decided();
-        if (wasReviewing) { reviewAfterDecision("Moved to Applications."); win.reloadAll(); return; }
+        ticker.text = done.msg; decided();
+        if (wasReviewing) { reviewAfterDecision(done.msg); win.reloadAll(); return; }
         close(); tableDialog.close(); win.reloadAll();
     }
     function notInterested() {
@@ -157,9 +158,12 @@ Dialog {
     property bool pdfBusy: false
     property bool pdfForStep: false       // asked by the application steps: the step is ticked once the PDF opened
     property string pdfJob: ""            // the job the PDF is made for: an answer for another job is not this one's
+    property string pdfName: ""           // its company (or title), to say which job the PDF is made for
+    readonly property bool pdfHere: pdfBusy && pdfJob === job.id     // the button of the job being made is grey
     function onePdf(forStep) {
-        if (pdfBusy) return;
-        pdfBusy = true; pdfForStep = forStep === true; pdfJob = job.id; ticker.text = "Making one PDF with the letter and the CV…";
+        if (pdfBusy) { ticker.text = "One PDF is already being made for " + pdfName + ". Wait until it opens, then try again."; return; }
+        pdfBusy = true; pdfForStep = forStep === true; pdfJob = job.id; pdfName = job.company || job.title || "another job";
+        ticker.text = "Making one PDF with the letter and the CV…";
         bridge.combinedPdf(job.id);
     }
     function pdfMade(r) {
@@ -517,7 +521,7 @@ Dialog {
                                                || (modelData.key === "combined" && parent.ticked)
                                 text: "Show in folder"; onClicked: detailDialog.showFile(modelData.key) }
                             SmallButton { text: modelData.button; onClicked: detailDialog.doStep(modelData.key)
-                                enabled: !(modelData.key === "combined" && detailDialog.pdfBusy) }       // grey while the PDF is made
+                                enabled: !(modelData.key === "combined" && detailDialog.pdfHere) }       // grey while its PDF is made
                         }
                     }
                     RowLayout { Layout.fillWidth: true; spacing: 10
@@ -963,7 +967,7 @@ Dialog {
             SmallButton { objectName: "showCv"; visible: !!detailDialog.job.cv && detailDialog.job.is_lead !== true; text: "CV in folder"; onClicked: detailDialog.showFile("cv") }
             SmallButton { objectName: "showLetter"; visible: !!detailDialog.job.letter && detailDialog.job.is_lead !== true; text: "Letter in folder"; onClicked: detailDialog.showFile("letter") }
             SmallButton { objectName: "onePdf"; visible: detailDialog.job.can_combine === true; text: "One PDF"
-                enabled: !detailDialog.pdfBusy; onClicked: detailDialog.onePdf() }
+                enabled: !detailDialog.pdfHere; onClicked: detailDialog.onePdf() }
             SmallButton { objectName: "compareCv"; visible: detailDialog.job.can_compare === true; text: "Compare CV"
                 onClicked: compareDialog.show(detailDialog.job.id) }
             SmallButton { objectName: "editLetter"; visible: detailDialog.job.letter_editable === true; text: "Edit letter"

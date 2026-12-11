@@ -14,6 +14,7 @@ kept with its reason for the "Filtered out" list. Plain HTTP: no Claude usage is
 from __future__ import annotations
 
 import re
+from datetime import date
 from urllib.parse import urlparse
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -51,6 +52,15 @@ def _same_role(a: frozenset[str], b: frozenset[str]) -> bool:
 class AppliedRoles:
     """The roles you already applied for (or marked "not interested"), company by company. A lead for one of
     them is not shown again; a different role at the same company is (you can apply there more than once)."""
+
+    MOVED = "moved_for_application"     # a lead moved to "not interested" because you applied for the same role
+    KEPT = "kept_beside_application"    # such a lead you brought back: it is never moved again
+
+    @classmethod
+    def brought_back(cls, job: dict[str, Any]) -> None:
+        """You restored a lead: one that was moved for an application stays in New Jobs from now on."""
+        if job.pop(cls.MOVED, None):
+            job[cls.KEPT] = True
 
     def __init__(self, jobs: list[dict[str, Any]], statuses: set[str]) -> None:
         self._known = [(j["company"], role_key(j.get("title", ""))) for j in jobs if j.get("status") in statuses and j.get("company")]
@@ -136,21 +146,18 @@ def prune_duplicate_leads(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def prune_applied_leads(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Remove leads (found/letter_ready) from new_jobs when you've already applied
-    to that SAME role at that SAME company (an application-status job exists).
-    Mutates `jobs` in place; returns the removed lead records.
+    """Move leads (found/letter_ready) out of New Jobs when you've already applied
+    to that SAME role at that SAME company (an application-status job exists): each
+    becomes "not interested", so you can restore it; one you restored stays a lead.
+    Mutates the moved records in place; returns them.
 
     Different roles at an applied company are kept (multi-role applications).
     """
     applied = AppliedRoles(jobs, store.APPLICATION_STATUSES)
-    removed, kept = [], []
-    for j in jobs:
-        if j.get("status") in store.LEAD_STATUSES and applied.covers(j):
-            removed.append(j)
-            continue
-        kept.append(j)
-    jobs[:] = kept
-    return removed
+    moved = [j for j in jobs if j.get("status") in store.LEAD_STATUSES and not j.get(AppliedRoles.KEPT) and applied.covers(j)]
+    for j in moved:
+        j["status"], j["last_update"], j[AppliedRoles.MOVED] = store.NOT_INTERESTED, date.today().isoformat(), True
+    return moved
 
 
 CLOSED_RECHECK_DAYS = 3        # a posting's page is asked again at most this often

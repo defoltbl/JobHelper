@@ -1662,3 +1662,69 @@ def test_a_pdf_answer_for_another_job_is_not_this_one_s(ui):
         ui.js("detailDialog.pdfBusy = false; detailDialog.pdfJob = ''; detailDialog.close()")
         _until_closed(ui, "detailDialog")
     assert ui.warnings == []
+
+
+# ── "mark applied" in the New Jobs list (#145) ─────────────────────────────
+
+def _row_button(ui, label, job_id):
+    """The button `label` in the row of `job_id` in the open list."""
+    for item in ui.seen("listView"):
+        if item.property("text") == label and ui.js("modelData.arg", item) == job_id:
+            return item
+    raise AssertionError(f"no {label!r} button in the row of {job_id!r}")
+
+
+def _list_ids(ui):
+    return [ui.js(f"listView.model[{i}].id") for i in range(ui.find("listView").property("count"))]
+
+
+def test_mark_applied_in_new_jobs_keeps_the_list_open_and_moves_the_other_boards_copy(ui):
+    """#145: "mark applied" closed the list, and the copy of the same role on another board was deleted without a
+    word. Now the list stays open without the job, and the copy waits under "not interested" until you restore it."""
+    jobs = store.load_jobs()
+    store.save_jobs([j for j in jobs if j["status"] not in store.LEAD_STATUSES | {store.NOT_INTERESTED}] + [
+        store.new_job(id="cz", company="Northwind Traders", title="Data Analyst", source="jobs.cz", match_score=60),
+        store.new_job(id="li", company="Northwind Traders", title="Junior Data Analyst", source="linkedin", match_score=55),
+        store.new_job(id="pr", company="Northwind Traders", title="Data Analyst", source="prace.cz", match_score=50)])
+    try:
+        ui.js('openView("new")')
+        _until_open(ui, "tableDialog")
+        ui.js("clicked()", _row_button(ui, "mark applied", "cz"))
+        _until_true(ui, lambda: _list_ids(ui) == [])
+        assert ui.find("tableDialog").property("visible") is True, "the list stays open"
+        assert ui.js("ticker.text") == ("Moved to Applications (waiting). Also removed the linkedin and prace.cz copies of the same role"
+                                        " – they are under Not interested.")
+        ui.js('groupFilter = "not interested"; apply()', ui.find("tableDialog"))
+        assert sorted(_list_ids(ui)) == ["li", "pr"]
+        for copy in ("li", "pr"):
+            ui.js("clicked()", _row_button(ui, "restore", copy))
+            _until_true(ui, lambda: copy not in _list_ids(ui) or ui.js("groupFilter", ui.find("tableDialog")) == "")
+        _until_true(ui, lambda: sorted(_list_ids(ui)) == ["li", "pr"])
+        ui.js("clicked()", _row_button(ui, "mark applied", "pr"))
+        _until_true(ui, lambda: _list_ids(ui) == ["li"])
+        assert ui.js("ticker.text") == "Moved to Applications (waiting).", "a copy you restored is not moved again"
+        assert store.find(store.load_jobs(), "li")["status"] == "found"
+    finally:
+        ui.js("tableDialog.close()")
+        _until_closed(ui, "tableDialog")
+        store.save_jobs(jobs)
+        ui.js("reloadAll()")
+    assert ui.warnings == []
+
+
+def test_group_chips_show_when_only_not_interested_jobs_are_left(ui):
+    """#145: with no lead left, the "not interested" chip was hidden, so a dismissed job could not be restored."""
+    jobs = store.load_jobs()
+    store.save_jobs([j for j in jobs if j["status"] not in store.LEAD_STATUSES | {store.NOT_INTERESTED}]
+                    + [store.new_job(id="nope", company="Fabrikam", title="Tester", status=store.NOT_INTERESTED)])
+    try:
+        ui.js('openView("new")')
+        _until_open(ui, "tableDialog")
+        assert _list_ids(ui) == [] and ui.find("groupChips").property("visible") is True
+        ui.js('groupFilter = "not interested"; apply()', ui.find("tableDialog"))
+        assert _list_ids(ui) == ["nope"]
+    finally:
+        ui.js("tableDialog.close()")
+        _until_closed(ui, "tableDialog")
+        store.save_jobs(jobs)
+    assert ui.warnings == []

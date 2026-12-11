@@ -66,10 +66,61 @@ def test_prune_applied_leads():
         store.new_job(id="lead3", company="Fresh Co", title="Backend", status="found"), # unrelated → keep
     ]
     removed = agent2_search.prune_applied_leads(jobs)
-    ids = {j["id"] for j in jobs}
-    assert "lead1" not in ids            # pruned
-    assert {"app1", "lead2", "lead3"} <= ids
+    status = {j["id"]: j["status"] for j in jobs}
+    assert status == {"app1": "waiting", "lead1": store.NOT_INTERESTED, "lead2": "found", "lead3": "found"}   # moved, not deleted
     assert [r["id"] for r in removed] == ["lead1"]
+
+
+def _copies_api(isolate_data):
+    from jobhelper import ui_api
+    store.save_jobs([
+        store.new_job(id="cz", company="Northwind Traders", title="Data Analyst", source="jobs.cz"),
+        store.new_job(id="li", company="Northwind Traders s.r.o.", title="Junior Data Analyst", source="linkedin", status="letter_ready"),
+        store.new_job(id="other", company="Northwind Traders", title="Office Manager", source="prace.cz"),
+    ])
+    return ui_api.Api()
+
+
+def test_marking_applied_moves_the_other_boards_copy_and_says_where(isolate_data):
+    """#145: the copy of the same role on another board was deleted without a word; now it waits under Not interested."""
+    api = _copies_api(isolate_data)
+    result = api.apply_job("cz")
+    assert result == {"ok": True, "moved": ["linkedin"], "msg": "Moved to Applications (waiting). Also removed the linkedin copy"
+                                                                 " of the same role – it is under Not interested."}
+    jobs = {j["id"]: j for j in store.load_jobs()}
+    assert jobs["cz"]["status"] == "waiting" and jobs["li"]["status"] == store.NOT_INTERESTED and jobs["other"]["status"] == "found"
+    assert [row["id"] for row in api.dismissed()] == ["li"]
+    assert api.apply_job("other") == {"ok": True, "moved": [], "msg": "Moved to Applications (waiting)."}     # no copy: nothing more said
+    assert api.apply_job("li")["ok"] is False                                                                 # it is no lead now
+
+
+def test_a_restored_copy_is_not_moved_again(isolate_data):
+    """Restoring the copy that left with an application keeps it in New Jobs: the next prune (a scan, a search, another
+    "mark applied") respects that choice."""
+    api = _copies_api(isolate_data)
+    api.apply_job("cz")
+    assert api.restore_job("li")["ok"] is True
+    jobs = store.load_jobs()
+    assert agent2_search.prune_applied_leads(jobs) == [] and store.find(jobs, "li")["status"] == "found"
+    assert api.set_status("cz", "interview")["ok"] is True and store.find(store.load_jobs(), "li")["status"] == "found"
+    # a lead dismissed by hand and restored is not marked: a later application still moves it
+    store.save_jobs(store.load_jobs() + [store.new_job(id="dup", company="Northwind Traders", title="Data Analyst", source="remoteok")])
+    assert api.dismiss_job("dup")["ok"] and api.restore_job("dup")["ok"]
+    assert api.apply_job("li")["moved"] == ["remoteok"] and store.find(store.load_jobs(), "dup")["status"] == store.NOT_INTERESTED
+
+
+def test_two_copies_are_named_together():
+    jobs = [store.new_job(id="a", company="Fabrikam", title="Tester", status="waiting"),
+            store.new_job(id="b", company="Fabrikam", title="Tester", source="linkedin"),
+            store.new_job(id="c", company="Fabrikam", title="Junior Tester", source="jooble/somewhere"),
+            store.new_job(id="d", company="Fabrikam", title="Tester (m/f)", source="")]
+    from jobhelper.api_jobs import JobsService
+    boards = [store.board_of(j) for j in agent2_search.prune_applied_leads(jobs)]
+    assert boards == ["linkedin", "jooble", ""]
+    assert JobsService._applied_text(boards) == ("Moved to Applications (waiting). Also removed the linkedin and jooble copies of the"
+                                                 " same role – they are under Not interested.")
+    assert JobsService._applied_text([""]) == ("Moved to Applications (waiting). Also removed the other copy of the same role"
+                                               " – it is under Not interested.")
 
 
 def test_is_recent():

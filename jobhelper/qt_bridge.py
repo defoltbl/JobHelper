@@ -222,6 +222,11 @@ class Bridge(RunSlots, JobSlots, QObject):
         """How long the notes are as the app reads them (WorkNotes.size)."""
         return self._api.work_notes_size([dict(j) for j in (jobs or []) if isinstance(j, dict)], general)
 
+    @Slot(str, str, bool, result=str)
+    def jobNameProblem(self, name, named_by_cv, at_limit):
+        """'' or what is wrong with a job's name in About you (WorkNotes.name_problem)."""
+        return self._api.job_name_problem(name, named_by_cv, at_limit)
+
     @Slot("QVariantMap", result="QVariantMap")
     def saveOptions(self, opts):
         result = self._api.save_options(dict(opts or {}))
@@ -255,9 +260,10 @@ class Bridge(RunSlots, JobSlots, QObject):
         return self._api.companies_problem(self._company_rows(companies))
 
     # ── actions ─────────────────────────────────────────────────
-    @Slot(str, result=bool)
+    @Slot(str, result="QVariantMap")
     def applyJob(self, job_id):
-        return bool(self._api.apply_job(job_id).get("ok"))
+        """{ok, msg}: msg says the move and any copy of the same role that left New Jobs with it."""
+        return self._api.apply_job(job_id)
 
     @Slot(str, str, result="QVariantMap")
     def openDoc(self, kind, name):

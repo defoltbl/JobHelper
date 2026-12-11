@@ -361,6 +361,22 @@ def add_pasted_reply(jobs: list[dict[str, Any]], job_id: str, text: str, use_mod
             "summary": str(result.get("summary", ""))}
 
 
+def _read_before(msg: dict[str, Any], stored: dict[str, dict[str, Any]]) -> bool:
+    """True when an earlier scan read this mail. A mail without a Message-ID was read before #74 under its number in the
+    folder (msg["old_id"]); that number may name another mail by now, so it counts only when the reply stored under it is
+    this mail (sender, subject, date) – a new reply under a reused number is read, never lost. It is then seen by its
+    stable id too."""
+    if db.is_seen(msg["msg_id"]):
+        return True
+    old = msg.get("old_id") or ""
+    reply = stored.get(old) if old and db.is_seen(old) else None
+    if not reply or (reply.get("from_addr"), reply.get("subject"), reply.get("received_date")) != \
+            (msg["sender"], msg["subject"], msg["date"]):
+        return False
+    db.mark_seen(msg["msg_id"])
+    return True
+
+
 def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
                   progress=None, on_limit=None) -> ScanStats:
     """Scan inbox, store responses in the DB, and update job statuses.
@@ -369,12 +385,13 @@ def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
     fetched = email_client.fetch_recent(lookback_days)
     emails = fetched.messages
     stats = ScanStats(scanned=len(emails), asked=0, warnings=fetched.warnings)
+    stored = {r["msg_id"]: r for r in db.all_responses()}
     for n, msg in enumerate(emails):
         if progress:
             progress(n, len(emails))
-        if db.is_seen(msg["msg_id"]):
+        if _read_before(msg, stored):
             stats.already_read += 1
-            continue  # already processed (response or not) — don't re-spend usage
+            continue  # already processed (response or not) – don't re-spend usage
         # Cheap pre-filter: skip obvious non-application mail without an LLM call.
         if not email_client.looks_like_application(msg["sender"], msg["subject"], msg["body"], jobs):
             db.mark_seen(msg["msg_id"])

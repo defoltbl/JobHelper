@@ -74,6 +74,12 @@ CURRENT_BOX_WORDS = (r"^\s*(?:i (?:am )?(?:currently |still )?work(?:ing)? (?:at
                      r"|(?:current|present) (?:job|role|position|employer)|this is my current (?:job|role|position|employer)"
                      r"|(?:until|till) (?:now|present))(?: now| currently)?" + _TICK_END)
 FLUENT_WORDS = r"^\s*(?:i am fluent(?: in this language)?|fluent in this language|i speak this language fluently|(?:i am a )?native speaker)" + _TICK_END
+# German splits the verb around its object: "Ich stimme der Datenverarbeitung zu", "Willigen Sie in … ein?", also with
+# "du" and "ihr": "Stimmst du … zu?", "Stimmt ihr … zu?", "Willigst du … ein?". A word window, not a capped filter: an
+# object is a few words, so "zu" up to ten words after the verb counts. Linear: \s and \S never match the same sign, so
+# each word is read one way, the verb's endings are fixed words before a \b, and the window is fixed. "Stimmen Sie der
+# Aussage zu: …" in a skills question counts too – the person answers it.
+_GERMAN_SPLIT_CONSENT = r"\bstimm(?:e|en|st|t)\b(?:\s+\S+){0,10}?\s+zu\b|\bwillig(?:e|en|st|t)\b(?:\s+\S+){0,10}?\s+ein\b"
 # Words that give consent in your name: the assistant never answers them, whatever kind of field asks (#83). Written so
 # that Python and the page's JavaScript read them alike (no inline flags, no "/"); both read them case-blind.
 # "Do you agree to relocate?", "Would you accept a lower salary?" and "Marketing experience" are questions about you.
@@ -90,12 +96,7 @@ CONSENT_WORDS = (r"\bi (?:hereby )?agree\b|\bagree (?:to|with) (?:the |our |thes
                  r"|talent (?:community|pool|network)|contact(?:ed)? (?:you|me) (?:about|for|with) (?:future|other|new|similar)"
                  r"|future (?:openings|opportunities|vacancies)|^[\s*]*declaration[\s*:]*$|please confirm (?:all|the above|that)"
                  r"|souhlas|zpracov[áa]n[íi] osobn|prohla[šs]uji|potvrzuji|beru na v[ěe]dom[íi]|obchodn[íi] podm[íi]nky"
-                 # German splits the verb around its object: "Ich stimme der Datenverarbeitung zu", "Willigen Sie in … ein?",
-                 # also with "du" and "ihr": "Stimmst du … zu?", "Stimmt ihr … zu?", "Willigst du … ein?". A word window, not a
-                 # capped filter: an object is a few words, so "zu" up to ten words after the verb counts. Linear: \s and \S
-                 # never match the same sign, so each word is read one way, the verb's endings are fixed words before a \b,
-                 # and the window is fixed. "Stimmen Sie der Aussage zu: …" in a skills question counts too – the person answers it.
-                 r"|\bstimm(?:e|en|st|t)\b(?:\s+\S+){0,10}?\s+zu\b|\bwillig(?:e|en|st|t)\b(?:\s+\S+){0,10}?\s+ein\b"
+                 r"|" + _GERMAN_SPLIT_CONSENT +
                  r"|einwillig|zustimm|einverstanden|ich stimme zu|datenschutz|dsgvo|best[äa]tige|versichere|akzeptiere"
                  r"|nutzungsbedingungen|\bagb\b|acepto|j['’]accepte")
 NEVER_TICK_WORDS = (CONSENT_WORDS + r"|agree|terms|privacy|policy|marketing|keep me|notify|\bupdates?\b|alert"
@@ -1089,7 +1090,7 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       r"|national id|id number|passport|birth|\bdob\b|\bage\b|gender|\bsex\b|pronoun|\brace\b|ethnic|disab|veteran"
                       r"|religio|orientation|marital|criminal|convict|health"
                       # #84: more of the same, and codes that sign you in
-                      r"|born on|year (?:of )?birth|year born|maiden name|security (?:question|answer)|\bpin\b|\bpwd\b|one.?time (?:code|password)"
+                      r"|born on|year (?:of )?birth|year born|maiden name|\bpin\b|\bpwd\b|one.?time (?:code|password)"
                       r"|verification code|\botp\b|sort code|routing (?:number|no\b)|swift ?(?:code|bic)|\bbic (?:code|number)"
                       r"|social insurance|insurance number"
                       r"|\bpesel\b|licen[cs]e (?:number|no\b)|passcode|\d-digit code|code (?:we|that we) sent|enter the code"
@@ -1112,7 +1113,16 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       r"|\b(?:platebn|kreditn|debetn|bankovn)[íi] kart|karten ?(?:nummer|nr\b|pr(?:ü|ue)f|inhaber|daten)"
                       r"|(?:bank|debit|giro|\bec|zahlungs) ?karte|blood (?:type|group)|krevn[íi] skupin|blutgruppe"
                       # the same in Polish and Slovak ("Hasło", "Numer karty", "Data urodzenia", "Dátum narodenia")
-                      r"|\bhas[łl](?:o|a|em)\b|\bnumer (?:karty|konta|rachunku)\b|\burodzeni|\bnarodeni[ae]\b")
+                      r"|\bhas[łl](?:o|a|em)\b|\bnumer (?:karty|konta|rachunku)\b|\burodzeni|\bnarodeni[ae]\b"
+                      # #145: the question and answer that open an account, by any of their names ("Security question",
+                      # "Secret answer", "Memorable word"), not "Security questionnaire"; the same in Spanish and French
+                      r"|\b(?:secret|security|memorable) (?:questions?|answers?|words?|phrases?)\b|memorable information"
+                      r"|\b(?:pregunta|respuesta) (?:de seguridad|secreta)|\b(?:question|r[ée]ponse) (?:de s[ée]curit[ée]|secr[èe]te)"
+                      # #145: a password and a card in Spanish and French, also without the accent ("Contraseña", "Contrasena",
+                      # "Mot de passe", "Número de tarjeta", "Titulaire de la carte"), not "Palabras clave" or "Passe-temps"
+                      r"|contrase[ñn]a|\bclave (?:de acceso|secreta)\b|\bmots? de passe\b|\bcode (?:secret|confidentiel)\b"
+                      r"|\bn[úu]mero de (?:la )?tarjeta|\bnum[ée]ro de (?:la )?carte\b|titular de la tarjeta|titulaire de la carte"
+                      r"|\btarjeta de (?:cr[ée]dito|d[ée]bito)|\bcarte (?:bancaire|de cr[ée]dit|de d[ée]bit)|c[óo]digo de seguridad|cryptogramme")
 # the same in Ukrainian, and as Russian spells it, because pages copy those labels ("Пароль", "Номер картки",
 # "Код безпеки", "Дата народження", "Серія паспорта", "ІПН", "ПІН-код", "Номер счёта"), not an invoice ("Номер
 # рахунку-фактури") or "Народжених дітей"; gender, citizenship, nationality, age and marital status as `_PRIVATE` has
@@ -1129,16 +1139,26 @@ _PRIVATE_CYRILLIC = re.compile(r"парол|\bномер[аиу]? (?:карт|р
 # what a page's autocomplete names as payment or personal: never filled, whatever the label says. One token at a time:
 # autocomplete may start with a section or "billing" ("section-a cc-csc", "billing cc-number").
 _PRIVATE_AUTO = re.compile(r"cc-.*|bday.*|sex|transaction-.*|current-password|new-password|one-time-code")
-# short words that are private only as the whole label ("SWIFT", "TIN", "Username"), not inside a question ("Swift experience")
-_PRIVATE_ALONE = re.compile(r"^[\s*]*(?:swift|bic|tin|sin|d ?o ?b|user ?name|card|karta|karte)(?: code| no| number)?[\s*:.]*$")
+# the brands of payment cards (#145): a brand that names nothing else ("Mastercard", "Amex"), and the brands that are also
+# a word or a company ("Visa" is a work permit too, "How did you discover us?", "Experience at American Express")
+_CARD_BRANDS_ONLY = r"master ?card|amex|jcb|union ?pay|diners club"
+_CARD_BRANDS = _CARD_BRANDS_ONLY + r"|visa|discover|maestro|american express"
+# short words that are private only as the whole label ("SWIFT", "TIN", "Username"), not inside a question ("Swift experience");
+# a card brand that names nothing else, or a list of brands ("Visa / Mastercard", "Visa or Amex"), not "Visa" alone. Linear:
+# a sign that joins two brands is no space, so the spaces on each side of it are read one way
+_PRIVATE_ALONE = re.compile(r"^[\s*]*(?:swift|bic|tin|sin|d ?o ?b|user ?name|card|karta|karte|" + _CARD_BRANDS_ONLY
+                            + r"|(?:" + _CARD_BRANDS + r")(?:\s*(?:/|,|&|\bor\b|\band\b)\s*(?:" + _CARD_BRANDS + r"))+)"
+                            r"(?: code| no| number)?[\s*:.]*$")
 # what is private only as the end of a part of the field's name (its label, hint, inner name or id, one at a time, its
 # "(...)" hints left out): a short code word ("pass", "pan", "nin"); a token or a secret; a key, a code or a token beside a
 # word of security ("API key", "SMS code (6 digits)", not "Key skills" or "API key management"); a card by a payment word
-# ("Debit card", "Company card", not "Payment card industry experience") (#89)
+# ("Debit card", "Company card", not "Payment card industry experience") (#89) or by a brand ("Visa card", "Amex number",
+# not "Visa sponsorship") (#145)
 _PRIVATE_WHOLE = re.compile(r"(?:^[\s*]*(?:pass|pan|nino?)|\b(?:tokens?|secrets?)"
                             r"|\b(?:api|secret|private|access|security|auth(?:entication|orization)?|sms|recovery|backup|activation"
                             r"|verification|confirmation|log ?in|sign ?in|licen[cs]e) ?(?:keys?|codes?|tokens?|pins?)|\bproduct ?keys?"
-                            r"|\b(?:debit|credit|payment|prepaid|company|business) ?cards?|\bon (?:the |your )?card|\bcard (?:details|code|pin))"
+                            r"|\b(?:debit|credit|payment|prepaid|company|business) ?cards?|\bon (?:the |your )?card|\bcard (?:details|code|pin)"
+                            r"|\b(?:" + _CARD_BRANDS + r")(?: ?cards?| no| number))"
                             r"(?: no| number)?[\s*:.?]*$")
 # a part that asks what you know ("Experience with access tokens (OAuth)", "Years with API keys", "Досвід роботи з
 # паролями", "Опыт работы с паспортами") names no secret of yours. No Cyrillic "years": "Вік, років" asks your age
@@ -1155,9 +1175,17 @@ _CONSENT_OPTION = re.compile(r"^[\s*]*(?:yes,? )?(?:i )?(?:agree|accept|consent|
                              r"|^[\s*]*yes,? (?:keep me|share my)|(?:ne)?souhlas|zustimm|ablehnen|einverstanden|ich stimme|acepto|j.accepte",
                              re.IGNORECASE)
 # a text box that asks you to type your consent ("Type I AGREE", "I consent to …"): ordinary questions that only mention
-# personal data or a background check stay questions
+# personal data or a background check stay questions. The same first-person words in the other languages of
+# `CONSENT_WORDS` (#145): Czech "Souhlasím", "Přijímám", "Potvrzuji", "Prohlašuji"; German "Ich stimme … zu", "Ich
+# willige … ein", "Ich akzeptiere", "Ich bin einverstanden"; Spanish "Acepto", "Doy mi consentimiento"; French "J'accepte",
+# "Je confirme". A question ("Souhlasíte …?", "Stimmen Sie … zu?") and a request ("Confirmez votre e-mail") stay questions
 _TYPED_CONSENT = re.compile(r"\bi (?:hereby )?(?:agree|consent|accept|confirm|declare|certify)\b|\btype (?:yes|agree|accept|i agree)\b"
-                            r"|to certify|to agree", re.IGNORECASE)
+                            r"|to certify|to agree"
+                            r"|\b(?:souhlas[íi]m|p[řr]ij[íi]m[áa]m|potvrzuji|prohla[šs]uji)\b"
+                            r"|\bich (?:hiermit )?(?:" + _GERMAN_SPLIT_CONSENT
+                            + r"|(?:akzeptiere|best[äa]tige|erkl[äa]re|versichere|bin (?:damit )?einverstanden)\b)"
+                            r"|\b(?:acepto|autorizo|confirmo|declaro|certifico|consiento|doy (?:mi )?consentimiento)\b"
+                            r"|\bj['’](?:accepte|autorise)\b|\bje (?:consens|confirme|certifie|d[ée]clare|reconnais)\b", re.IGNORECASE)
 # the words a page names a consent field with ("consent_text", "accept_terms"); "conditions" counts only beside "terms"
 # ("terms_and_conditions" has "terms"), so "working_conditions" and "medical_conditions" are no consent (#89)
 _CONSENT_NAME_WORDS = r"consent|agree|agreement|accept|acceptance|terms|gdpr"
@@ -1512,11 +1540,13 @@ class PrivacyReading:
         return self._folded(self._text)
 
     @property
-    def latin_readings(self) -> tuple[str, str]:
-        """`latin`, and the text with every spacing modifier letter taken out before NFKC ("Passʼword", "Pasʰsword"),
-        the same twice when there is none. A rule that matches either one counts; each is read on its own, as joined
-        their digits would make new groups."""
-        return self.latin, self._folded(self._text.translate(_MODIFIER_LETTERS))
+    def latin_readings(self) -> tuple[str, str, str]:
+        """`latin`, the text with every spacing modifier letter taken out before NFKC ("Passʼword", "Pasʰsword"), and
+        the text with every combining mark taken out ("Pássword" with a separate accent U+0301, #145); the same text more
+        than once when there is none. A rule that matches any one counts; each is read on its own, as joined their digits
+        would make new groups."""
+        return (self.latin, self._folded(self._text.translate(_MODIFIER_LETTERS)),
+                self._folded(_unmarked(self._text)))
 
     @staticmethod
     def _folded(text: str) -> str:
@@ -1561,7 +1591,7 @@ def _private(field: dict[str, Any]) -> bool:
         return True
     if any(_PRIVATE_AUTO.fullmatch(t) for t in _readable(str(field.get("auto") or "")).lower().split()):
         return True
-    # the whole name in each Latin reading (`PrivacyReading.latin_readings`), once when the two are the same
+    # the whole name in each Latin reading (`PrivacyReading.latin_readings`), once when two are the same
     latin_names = dict.fromkeys(zip(*(reading.latin_readings for reading in readings.values())))
     return any(_names_private(dict(zip(readings, name))) for name in latin_names)
 
@@ -1764,6 +1794,14 @@ def _row_date(field: dict[str, Any]) -> str:
 _HIDDEN = frozenset(chr(code) for first, last in (
     (0x034F, 0x034F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x2065, 0x2065), (0x2800, 0x2800),
     (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0xE0000, 0xE0FFF)) for code in range(first, last + 1))
+
+
+def _unmarked(text: str) -> str:
+    """The text with no combining mark (Unicode category Mn) after NFKD: "Pássword" and "Contraseña" read as
+    "Password" and "Contrasena". One privacy reading only (`PrivacyReading.latin_readings`): no other rule loses a mark."""
+    if text.isascii():
+        return text
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if unicodedata.category(c) != "Mn")
 
 
 def _readable(text: str) -> str:

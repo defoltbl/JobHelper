@@ -931,7 +931,7 @@ def test_new_jobs_can_be_reviewed_one_by_one(ui, monkeypatch):
                                           match_tier="stretch", description=text, cover_letter_file=f"L{n}.docx", tailored_cv_file=f"C{n}.docx")
                             for n in range(4)])
     done = []
-    monkeypatch.setattr(qt_bridge.Bridge, "applyJob", qt_bridge.Slot(str, result=bool)(lambda self, job_id: done.append(("apply", job_id)) or True))
+    monkeypatch.setattr(qt_bridge.Bridge, "applyJob", qt_bridge.Slot(str, result="QVariantMap")(lambda self, job_id: done.append(("apply", job_id)) or {"ok": True, "msg": "Moved to Applications (waiting)."}))
     monkeypatch.setattr(ui_api.Api, "dismiss_job", lambda self, job_id: done.append(("dismiss", job_id)) or {"ok": True})
     pause = ui.js("detailDialog.decisionPause")
     try:
@@ -1002,7 +1002,7 @@ def test_a_double_click_on_a_decision_decides_only_the_job_in_view(ui, monkeypat
                                           match_tier="stretch", description=text, cover_letter_file=f"L{n}.docx", tailored_cv_file=f"C{n}.docx")
                             for n in range(3)])
     done = []
-    monkeypatch.setattr(qt_bridge.Bridge, "applyJob", qt_bridge.Slot(str, result=bool)(lambda self, job_id: done.append(("apply", job_id)) or True))
+    monkeypatch.setattr(qt_bridge.Bridge, "applyJob", qt_bridge.Slot(str, result="QVariantMap")(lambda self, job_id: done.append(("apply", job_id)) or {"ok": True, "msg": "Moved to Applications (waiting)."}))
     monkeypatch.setattr(ui_api.Api, "dismiss_job", lambda self, job_id: done.append(("dismiss", job_id)) or {"ok": True})
     pause = ui.js("detailDialog.decisionPause")
     try:

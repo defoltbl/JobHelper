@@ -48,7 +48,8 @@ def test_the_jobs_come_from_the_master_cv_and_can_be_renamed_or_removed():
     assert {"job": names[1], "from": names[1], "removed": True} in kept, "a removed job stays removed"
     assert WorkNotes([{"job": "My name", "from": names[0]}]).as_options()["about_jobs"] == [{"job": "My name", "from": names[0]}], \
         "a rename without notes is kept too"
-    assert WorkNotes([{"job": "", "from": names[0]}]).problem().startswith("A job needs a name")
+    assert WorkNotes([{"job": "", "from": names[0]}]).problem() == f"“{names[0]}” needs a name. Write one, or remove the job.", \
+        "the job is named"
     # a note written before this change (named as in My details, no "from") stays with its job, however it is written
     assert WorkNotes([{"job": "Intern, Acme", "notes": "Old note."}]).boxes(names)[1]["notes"] == "Old note."
     assert WorkNotes([{"job": "Junior analyst, Northwind", "notes": "Old."}]).boxes(names)[0]["notes"] == "Old.", \
@@ -107,6 +108,25 @@ def test_a_job_name_may_be_as_long_as_my_details_allows():
     most = sum(m for key, _label, m in details.ROWS["experience"] if key in ("title", "employer")) + 2
     assert WorkNotes([{"job": longest, "notes": "ok"}]).problem() == "" and WorkNotes.MAX_JOB_NAME == most
     assert "takes up to" in WorkNotes([{"job": "x" * (most + 1), "notes": "ok"}]).problem()
+
+
+def test_one_job_name_is_checked_by_the_rule_the_save_uses():
+    """#145: the window built the empty and too-long rules for a job's name itself; WorkNotes owns them, and its texts."""
+    most = WorkNotes.MAX_JOB_NAME
+    assert WorkNotes.name_problem("  ", "Intern, Acme") == "“Intern, Acme” needs a name. Write one, or remove the job."
+    assert WorkNotes.name_problem("", "") == "A job needs a name. Write one, or remove the job."
+    assert WorkNotes.name_problem("x" * (most + 1)) == f"A job's name takes up to {most} characters."
+    assert WorkNotes.name_problem("x" * most) == "", "a name at the limit is saved"
+    assert WorkNotes.name_problem("x" * most, at_limit=True) == f"A job's name takes up to {most} characters.", \
+        "a box that stops typing at the limit says it once the name reaches it"
+    assert WorkNotes.name_problem("Reporting analyst", "Intern, Acme", at_limit=True) == ""
+    assert WorkNotes([{"job": "x" * (most + 1), "from": "Intern, Acme", "removed": True}]).problem().startswith("A job's name takes up to"), \
+        "a removed job keeps its name, so it is checked too"
+    assert WorkNotes([{"job": "", "from": "Intern, Acme", "removed": True}]).problem() == "", "a removed job needs no name"
+    api = ui_api.Api()       # the window asks the back end, which hands the call to the same rule
+    assert api.job_name_problem("  ", "Intern, Acme", False) == WorkNotes.name_problem("  ", "Intern, Acme")
+    assert api.job_name_problem("x" * most, "", True) == f"A job's name takes up to {most} characters."
+    assert api.job_name_problem(None, None, False) == "A job needs a name. Write one, or remove the job."
 
 
 def test_save_about_you_stores_only_its_own_facts(isolate_data):

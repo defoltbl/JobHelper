@@ -26,11 +26,13 @@ class FormFillRun:
     """One fill, from reading the page to the report. Only empty fields are written, and the form is not sent.
 
     `app` is the facade (`ui_api.Api`), `editor` saves a change to one job, `cv` reads the master CV. `skip` names
-    what to leave out ("fill it in but skip the salary")."""
+    what to leave out ("fill it in but skip the salary"). `host`, when given, is the site of the form the fill is for: a tab
+    of another site that came to the front meanwhile is neither read nor filled."""
 
-    def __init__(self, app, editor, cv, job_id: str = "", skip=None) -> None:
+    def __init__(self, app, editor, cv, job_id: str = "", skip=None, host: str = "") -> None:
         self._app, self._editor, self._cv = app, editor, cv
         self._job_id = job_id
+        self._expected_host = host
         self._leave = [w for w in (" ".join(str(s).lower().split()) for s in (skip or [])) if w]
         self._mine: dict[str, Any] = {}
         self._page: dict[str, Any] = {}
@@ -105,6 +107,9 @@ class FormFillRun:
             raise Stop(str(e)) from e
         address = form_fill.PageAddress(tab["url"])
         host = address.host
+        if self._expected_host and host != self._expected_host:
+            raise Stop(f"The tab in front is no longer the form from {self._expected_host}, so I wrote nothing. "
+                       "Bring that tab to the front and ask me to fill it in.")
         if not address.is_web:
             raise Stop(f"The tab in front is not a web page with a form. Open the application form in {chrome.short()}, bring its tab to the front, and ask me again.")
         if address.refused:

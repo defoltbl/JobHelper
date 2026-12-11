@@ -132,3 +132,39 @@ def test_a_skills_only_tool_still_placed_after_the_retry_is_in_the_checks(isolat
     assert [c for c in prep["checks"] if "'Git' at Kestrel Freight" in c] == [
         "The answer to \"How do you work with others?\" puts 'Git' at Kestrel Freight, but the CV does not name that work "
         "under that position. Keep each piece of work with the job where it was done."]
+
+
+def test_a_question_asked_twice_of_one_listener_is_kept_once():
+    """Issue #145: the sheet asked "Tell me about your last project" twice. Case, spaces and punctuation do not make it
+    another question; the same words for the other listener do, since each listener's file answers it in its own way."""
+    ask = lambda audience, question, answer: {"audience": audience, "kind": "about you", "question": question, "answer": answer}  # noqa: E731
+    prep = ip.Preparation.from_reply({"questions": [
+        ask("hr", "Tell me about your last project.", "I built a planner for delivery vans."),
+        ask("hr", "Why Contoso?", "The work matches what I build."),
+        ask("hr", "  tell me about YOUR last project? ", "A second answer to the same question."),
+        ask("technical", "Tell me about your last project.", "A route planner in Python with a test suite.")]})
+    assert [(q["audience"], q["question"], q["answer"]) for q in prep.questions] == [
+        ("hr", "Tell me about your last project.", "I built a planner for delivery vans."),
+        ("hr", "Why Contoso?", "The work matches what I build."),
+        ("technical", "Tell me about your last project.", "A route planner in Python with a test suite.")]
+
+
+def test_c_cplusplus_and_csharp_are_three_questions():
+    """C++ and C# lost their signs in the key and became the same question as C."""
+    ask = lambda question: {"audience": "technical", "kind": "skills", "question": question, "answer": "Yes, in my CV project."}  # noqa: E731
+    prep = ip.Preparation.from_reply({"questions": [ask("Do you know C?"), ask("Do you know C++?"), ask("Do you know C#?"),
+                                                    ask("do you know c++ ?")]})
+    assert [q["question"] for q in prep.questions] == ["Do you know C?", "Do you know C++?", "Do you know C#?"]
+
+
+def test_the_skills_lines_are_asked_for_in_the_first_person_like_the_rest_of_your_voice(isolate_data, monkeypatch):
+    """Issue #145: the skills list mixed "you" and "I": the prompt asked for "what you did" in one part and named no
+    person in the other. The sheet holds the skills to the CV as your own voice, so both parts are in the first person."""
+    from jobhelper import llm
+    prompts = []
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: prompts.append(prompt) or dict(_FIXED))
+    ip.generate({"title": "Python Developer", "company": "Contoso", "description": "Python."}, PLACED_CV)
+    skills = prompts[0][prompts[0].index('- "skills":'):prompts[0].index('- "ask_hr" must include')]
+    template = prompts[0][prompts[0].index('"skills": [{'):prompts[0].index('"concepts": [{')]
+    assert "first person" in skills and '"I used it at' in skills
+    assert template.count("first person") == 2 and "you did" not in template and "you can" not in template

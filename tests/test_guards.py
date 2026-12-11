@@ -527,7 +527,8 @@ def test_applying_at_one_company_does_not_drop_the_same_role_at_another():
     assert [j["id"] for j in kept] == ["n1", "n3"] and n == 2 and [d["job"]["id"] for d in dropped] == ["n2", "n4"]
     jobs = applied + [store.new_job(id=j["id"], title=j["title"], company=j["company"]) for j in found]
     removed = agent2_search.prune_applied_leads(jobs)
-    assert [j["id"] for j in removed] == ["n2", "n4"] and {j["id"] for j in jobs} == {"a", "b", "n1", "n3"}
+    assert [j["id"] for j in removed] == ["n2", "n4"] and {j["id"] for j in jobs} == {"a", "b", "n1", "n2", "n3", "n4"}
+    assert [j["status"] for j in jobs if j["id"] in ("n2", "n4")] == ["not_interested"] * 2, "moved, not deleted (#145 W2)"
 
 
 def test_a_reply_from_one_company_does_not_count_for_another(isolate_data):
