@@ -2283,6 +2283,15 @@ def test_area_the_cv_and_the_letter_reach_a_real_page_whole():
     assert out["state"]["fn"] == "Alex" and "2 files attached" in result["say"]
 
 
+def test_area_waits_until_the_page_has_read_the_files():
+    """#143: the letter had not reached the page when the test read what the page kept (KeyError 'other' on a slow runner).
+    The page counts the files it still reads, and the state is read only when it has none left."""
+    out = _area("files.html", jobs=FILE_JOBS, files=FILES, slow_read=1500)
+    assert set(out["kept"]) == {"resume", "other"}, out["kept"]
+    assert out["kept"]["other"]["size"] == len(_bytes("cover_letters/Letter_Vantor.pdf", 61_000)), "whole, not a part"
+    assert out["state_tries"] > 1, "the first reads found the page still busy, and the area waited"
+
+
 def test_area_no_file_leaves_the_app_for_a_form_of_an_unknown_job():
     out = _area("files.html", jobs=FILE_JOBS[1:], files=FILES)
     assert out["result"]["ok"] and out["result"]["job_id"] == "" and out["kept"] == {}
