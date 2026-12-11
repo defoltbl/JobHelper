@@ -14,6 +14,7 @@ Claude Code program on a Claude subscription. The widget is Swift (WidgetKit).
 
 ```bash
 pip install --require-hashes -r requirements.lock                 # packages, pinned by SHA-256
+pip install --require-hashes -r requirements.lock -r requirements-build.lock   # also the tools that build the app
 python app_qt.py                                                   # the window
 python -m pyflakes jobhelper tests scripts app_qt.py run.py status.py
 python -m pytest                                                   # about 3,500 tests on every core, offline, about 1 minute

@@ -8,6 +8,8 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 ROOT = Path(SPECPATH).resolve().parent
 sys.path.insert(0, str(ROOT))
 from jobhelper import app_info  # noqa: E402  (the app's name, version and bundle id, in one place)
+sys.path.insert(0, str(ROOT / "scripts"))
+from build_app import BUILD_ONLY  # noqa: E402  (packages that only build: AppCheck proves they are not in the app)
 
 import claude_agent_sdk  # noqa: E402
 
@@ -24,7 +26,7 @@ a = Analysis(
         *collect_data_files("certifi"),
     ],
     hiddenimports=["run", "status", "PySide6.QtQuick", *collect_submodules("jobhelper")],   # imported by name: the weekly run, the window picture
-    excludes=["pytest", "tkinter", "PyInstaller"],
+    excludes=["pytest", "tkinter", "PyInstaller", *BUILD_ONLY],
     noarchive=False,
 )
 # Qt parts the window never uses (a web engine, 3D, charts, maps, media, PDF viewing...): PySide6's hooks
