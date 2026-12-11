@@ -305,3 +305,14 @@ def test_recovery_key_says_why_there_is_none_before_any_header(isolate_data, mon
     monkeypatch.delenv("JOBHELPER_ENCRYPT")
     assert _run(monkeypatch, "security", "recovery-key") == 0
     assert capsys.readouterr().out.startswith("Keep this somewhere safe")
+
+
+def test_prune_says_the_leads_go_to_not_interested_and_keeps_them(isolate_data, monkeypatch, capsys):
+    """#145 W2: a lead you have applied to elsewhere is moved to Not interested, not deleted, and the command says so."""
+    config.ensure_dirs()
+    store.save_jobs([store.new_job(id="app", title="Data Engineer", company="Fabrikam", status="waiting"),
+                     store.new_job(id="lead", title="Data Engineer", company="Fabrikam", status="found")])
+    assert _run(monkeypatch, "prune") == 0
+    out = capsys.readouterr().out
+    assert "Moved 1 lead(s) to Not interested" in out and "Removed" not in out
+    assert store.find(store.load_jobs(), "lead")["status"] == "not_interested"

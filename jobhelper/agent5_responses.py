@@ -279,7 +279,8 @@ def _save_date(job: dict[str, Any], result: dict[str, Any], kind: str, mail_date
 def after_scan(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """What every scan does with the replies it read, in the window, on the command line and in the weekly run: real
     role titles for applications known only by their company, the steps of each application, and leads you have
-    applied to since are removed. Returns the removed leads. Mutates `jobs`; saving is the caller's."""
+    applied to since are moved to Not interested (they can be brought back). Returns the moved leads. Mutates `jobs`;
+    saving is the caller's."""
     from . import agent2_search
     backfill_roles(jobs)
     annotate_progress(jobs)

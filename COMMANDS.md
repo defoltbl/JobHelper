@@ -395,7 +395,7 @@ python status.py list                              # list all tracked jobs + the
 python status.py apply <job-id>                     # applied a lead → status 'waiting'
 python status.py apply <job-id> --note "sent via LinkedIn"
 python status.py update <job-id> interview --note "call Fri 10:00"
-python status.py prune                              # drop new_jobs leads you've already applied to
+python status.py prune                              # move leads you've already applied to into Not interested
 python status.py letters                            # import your own cover letters from data/my_letters/
 python status.py rebuild                            # regenerate both Excel files
 python status.py followups                          # applications with no reply for N days
