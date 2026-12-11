@@ -44,6 +44,16 @@ def test_approved_example_passes_the_content_checks(tmp_path, monkeypatch):
     assert cover_letter.content_problems(body, unverified) == []
 
 
+def test_a_term_only_inside_a_longer_word_of_the_cv_stays_on_the_never_claim_list(isolate_data, monkeypatch):
+    """#146: "Anything else (...)" was dropped by a substring test, so a CV with "Sapwick" (an institute) let a letter claim SAP."""
+    rules = isolate_data / "cover_letter_instruction.md"
+    rules.write_text("Do not claim: Anything else (SAP, Copilot, and so on).\n", encoding="utf-8")
+    monkeypatch.setattr(config, "LETTER_INSTRUCTION", rules)
+    unverified = cover_letter.unverified_terms("Alex Novak\nMSc, Sapwick Institute of Data. Used GitHub copilot daily.")
+    assert "SAP" in unverified
+    assert "Copilot" not in unverified, "the CV's own word, in any case, still drops it"
+
+
 def test_gap_admissions_are_rejected_and_removed():
     _, body, _ = _example()
     bad = list(body)
@@ -620,6 +630,20 @@ def test_a_sentence_the_letter_loses_is_named_in_the_job_window(isolate_data, mo
     plain = store.new_job(id="c2", title="Dev", company="Acme")
     cover_letter.checked_plain("Dear Hiring Team,\n\nI deployed Kubernetes clusters daily.\n\n" + filler + "\n\nYours sincerely,", plain, cv)
     assert plain["letter_cut"] == ["a sentence about Kubernetes"], "the plain letter says it too"
+    # #146: a letter the check cuts below MIN_WORDS says so in the same note, in the words a hand edit is warned with
+    kept = " ".join(claims.sentences(body[2])[:2])
+    claimed = list(body)
+    claimed[2] = kept + (" I deployed Kubernetes clusters daily and kept every one of them patched, monitored and"
+                         " documented for the operations team across three data centres in two countries.")
+    assert sum(len(p.split()) for p in claimed) >= cover_letter.MIN_WORDS, "the draft itself has the right length"
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: {"title_line": title, "paragraphs": claimed, "role_short": "Admin"})
+    short = store.new_job(id="c4", title="Administrator", company="Acme", description="We run Linux servers.")
+    saved = [p.text for p in docx.Document(str(config.LETTERS_DIR / cover_letter.write(short, _master_text(), MASTER))).paragraphs]
+    words = sum(len(p.split()) for p in [*body[:2], kept, *body[3:]])
+    assert words < cover_letter.MIN_WORDS and not any("Kubernetes clusters" in t for t in saved)
+    said = f"short: {words} words (the usual range is {cover_letter.MIN_WORDS}-{cover_letter.MAX_WORDS})"
+    assert short["letter_cut"] == ["a sentence about Kubernetes", f"the letter is now {said}"]
+    assert f"The letter is {said}." in cover_letter.letter_warnings([*body[:2], kept, *body[3:]], _master_text())
     # review of #113: a sentence that admits a gap is cut too, and was cut without a word; each reason once; at most a few
     lacking = ["I have no experience with Docker. I build tools in Python.", "I have no experience with Docker either."]
     assert cover_letter.cut_claims(lacking, ["Kubernetes"]) == [cover_letter.GAP_CUT]
@@ -627,3 +651,5 @@ def test_a_sentence_the_letter_loses_is_named_in_the_job_window(isolate_data, mo
     job = store.new_job(id="c3", title="Dev", company="Acme")
     cover_letter.note_cut(job, cover_letter.cut_claims(many, [f"Tool{n}" for n in range(12)]))
     assert len(job["letter_cut"]) == cover_letter.LetterNotes.MOST
+    cover_letter.note_cut(job, cover_letter.cut_claims(many, [f"Tool{n}" for n in range(12)]), "short: 9 words")
+    assert len(job["letter_cut"]) == cover_letter.LetterNotes.MOST and job["letter_cut"][-1] == "the letter is now short: 9 words"

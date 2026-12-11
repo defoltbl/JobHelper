@@ -114,10 +114,9 @@ def unverified_terms(master_text: str, posting: str = "") -> list[str]:
     if path.exists():
         m = re.search(r"Anything else \(([^)]*)\)", path.read_text(encoding="utf-8"))
         if m:
-            low = master_text.lower()
             for raw in m.group(1).split(","):
                 t = re.sub(r"\band so on\b", "", raw).strip()
-                if t and t not in terms and t.lower() not in low:
+                if t and t not in terms and not claims.mentions(master_text, t):     # whole word: "Sapwick" is not SAP
                     terms.append(t)
     return terms
 
@@ -255,10 +254,18 @@ def cut_claims(paragraphs: list[str], unverified: list[str]) -> list[str]:
     return found
 
 
-def note_cut(job: dict[str, Any], cut: list[str]) -> None:
-    """Put what was cut on the job (`letter_cut`), or take an older note away when nothing was."""
+def short_by(paragraphs: list[str]) -> str:
+    """The short-letter rule in words ("short: 290 words (the usual range is 320-410)"), '' for a letter long enough: a
+    hand edit is warned with it, and a letter the check cut below MIN_WORDS says it in its cut note."""
+    words = sum(len(p.split()) for p in paragraphs)
+    return f"short: {words} words (the usual range is {MIN_WORDS}-{MAX_WORDS})" if words < MIN_WORDS else ""
+
+
+def note_cut(job: dict[str, Any], cut: list[str], short: str = "") -> None:
+    """Put what was cut on the job (`letter_cut`), with `short` (short_by of the cut letter) as its last line, or take an
+    older note away when nothing was."""
     if cut:
-        job["letter_cut"] = cut[:NOTES_SHOWN]
+        job["letter_cut"] = cut[:NOTES_SHOWN - 1] + [f"the letter is now {short}"] if short else cut[:NOTES_SHOWN]
     else:
         job.pop("letter_cut", None)
 
@@ -749,9 +756,9 @@ def paragraph_problems(text: str, unverified: list[str], first_name: str = "",
 def letter_warnings(paragraphs: list[str], cv_text: str, company: str = "", posting: str = "") -> list[str]:
     """What a hand-edited letter no longer follows (shown to the user, never blocking)."""
     out = []
-    words = sum(len(p.split()) for p in paragraphs)
-    if words < MIN_WORDS:
-        out.append(f"The letter is short: {words} words (the usual range is {MIN_WORDS}-{MAX_WORDS}).")
+    words, short = sum(len(p.split()) for p in paragraphs), short_by(paragraphs)
+    if short:
+        out.append(f"The letter is {short}.")
     if words > MAX_WORDS:
         out.append(f"The letter is long: {words} words (the usual range is {MIN_WORDS}-{MAX_WORDS}); it may not fit on one page.")
     unverified, first_name, employers = unverified_terms(cv_text, posting), candidate_first_name(cv_text), claims.EmployerCheck(cv_text)
@@ -862,7 +869,7 @@ def write(job: dict[str, Any], cv_text: str, master_path=None) -> str:
     # What is still stated as experience in the posting's words is not cut out (it can be fair wording for what the CV
     # does show), nor is a figure, work at the wrong employer or an unknown employer: each is put in front of the person.
     LetterNotes(job, paragraphs, cv_text, employers).put_on(job)
-    note_cut(job, cut)
+    note_cut(job, cut, short_by(paragraphs))         # the length was checked before the cut, not after it
     # The line under the name says who writes: your own title, as your CV has it. Only a CV without such a line gets the role.
     title_line = own_title(cv_text) or title_line or re.sub(r"\s*\(.*?\)", "", job["title"]).strip()
 

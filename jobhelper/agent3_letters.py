@@ -104,12 +104,10 @@ TAILOR_PROFILE_SYSTEM = (
     "the candidate's master CV; never invent or exaggerate. Target the specific "
     "role, and mirror the posting's key terminology for things the candidate "
     "genuinely has. 2-3 short, plain sentences. No em dash. Output only the "
-    "profile paragraph text (no heading, no markdown, no quotes). " + llm.POSTING_RULE
+    "profile paragraph text (no heading, no markdown, no quotes). " + llm.POSTING_RULE + " " + llm.PERSON_RULE
 )
 TAILOR_PROFILE_PROMPT = """Master CV (source of truth, do not add anything not here):
----
 {cv_text}
----
 
 Target job:
 - Title: {title}
@@ -224,7 +222,7 @@ def _make_tailored_cv(job: dict[str, Any], cv_text: str, cv_path, fields: dict[s
     if cv_path and str(cv_path).lower().endswith(".docx") and cv_tailor.adaptable(cv_path):
         name = cv_tailor.tailor(job, cv_text, cv_path)
     else:
-        new_profile = llm.document(llm.ask(TAILOR_PROFILE_PROMPT.format(cv_text=cv_text[:12000], **fields),
+        new_profile = llm.document(llm.ask(TAILOR_PROFILE_PROMPT.format(cv_text=llm.untrusted("cv", cv_text[:12000]), **fields),
                                            system=TAILOR_PROFILE_SYSTEM, tag="agent3_letters"))
         if cv_text.strip():               # the Word CV's profile rule: nothing the CV does not show (#78)
             new_profile = cv_tailor.enforce(new_profile, [], cv_tailor.unverified_terms(cv_text, job.get("description") or ""), cv_text)[0]
@@ -383,28 +381,10 @@ NO_DESCRIPTION = ("(No description was available for this listing – assess the
                   "location, and keep the cover letter's specific claims about the role modest.)")
 
 
-class LimitWait:
-    """Runs one model step; when Claude's limit is used up it waits through `on_limit` (which returns when the run may
-    go on, or raises to stop) and tries again. Without `on_limit` the LimitReached error ends the run at once.
-    Scoring and the writing of documents both run their steps through it."""
-
-    def __init__(self, on_limit=None) -> None:
-        self._on_limit = on_limit
-
-    def __call__(self, call):
-        while True:
-            try:
-                return call()
-            except llm.LimitReached as e:
-                if self._on_limit is None:
-                    raise
-                self._on_limit(e)
-
-
 class Scorer:
     """Scores postings against one person's profile: several postings in one request (each request has a fixed cost),
     the "J1, J2 …" answers matched back to their postings, and a request of its own for any posting the batch missed.
-    Its requests run through a LimitWait. What happens with a score is the caller's: `record(job, result)` keeps it and says
+    Its requests run through an llm.LimitWait, and so does the writing of documents in a search. What happens with a score is the caller's: `record(job, result)` keeps it and says
     whether it was usable."""
 
     BATCH_TEXT, ONE_TEXT = 3000, 4000                # how much of a posting's text one request carries
@@ -413,7 +393,7 @@ class Scorer:
         self.blurb = json.dumps({k: profile.get(k) for k in ("summary", "seniority", "years_experience", "internships", "key_skills", "strengths")},
                                 ensure_ascii=False)
         self.rules = scoring_rules(profile) if rules is None else rules
-        self.ask = on_limit if isinstance(on_limit, LimitWait) else LimitWait(on_limit)
+        self.ask = on_limit if isinstance(on_limit, llm.LimitWait) else llm.LimitWait(on_limit)
 
     def fields(self, job: dict[str, Any], limit: int = ONE_TEXT) -> dict[str, str]:
         """A posting as the prompts take it."""
@@ -465,7 +445,8 @@ def rescore(jobs: list[dict[str, Any]], ids: list[str], profile: dict[str, Any],
     language check). Only the score and its reason change: no letter or CV is written
     or removed here. The earlier score is kept as `score_before` so the change shows.
     {scored, changed: [{id, title, company, before, after}], failed}"""
-    wanted = [j for j in jobs if j.get("id") in set(ids)]
+    asked = set(ids)
+    wanted = [j for j in jobs if j.get("id") in asked]
     scorer = Scorer(profile, on_limit)
     stats: dict[str, Any] = {"scored": 0, "changed": [], "failed": 0}
 
@@ -496,6 +477,16 @@ def rescore(jobs: list[dict[str, Any]], ids: list[str], profile: dict[str, Any],
 
 
 NO_COMPANY = "The posting has no company name, so no letter or CV was written. Open the posting to see who it is."
+
+
+def shown_hold(job: dict[str, Any]) -> str:
+    """The hold line the window shows: why a document is missing, while one is. A search that writes the letter but not the
+    CV keeps the CV's reason (DocumentFailures); a reason that says nothing was written is past once a letter is there."""
+    hold = job.get("hold", "")
+    if not job.get("cover_letter_file"):
+        return hold
+    nothing_written = hold in (NO_COMPANY, NO_TEXT)
+    return "" if job.get("tailored_cv_file") or nothing_written else hold
 
 
 def _tier(score: int) -> str:
@@ -539,6 +530,7 @@ def generate_for(job: dict[str, Any], cv_text: str = "", cv_path=None,
     # the profile here is the start of the CV itself (a single job's documents need no CV analysis)
     fields = posting_fields(job, cv_text[:1500] if cv_text else "(see attached CV)", Scorer.ONE_TEXT)
     done = {"letter": False, "cv": False}
+    failures = DocumentFailures(job)
 
     # The CV comes first: the letter is written to match the adapted CV.
     if cv_text.strip():
@@ -551,7 +543,7 @@ def generate_for(job: dict[str, Any], cv_text: str = "", cv_path=None,
             raise                                       # the reason nothing can be written now: the caller says it
         except Exception as e:
             print(f"  ! tailored CV failed for {job['company']}: {e}")
-            job["hold"] = failed_note("The CV", e)
+            failures.add("The CV", e)
 
     missing = not job.get("cover_letter_file")
     if write_letter and (missing or (rewrite_letter and _generated_letter(job))):
@@ -561,7 +553,7 @@ def generate_for(job: dict[str, Any], cv_text: str = "", cv_path=None,
                 job["cover_letter_file"] = name
                 done["letter"] = True
             else:
-                job["hold"] = failed_note("The letter", EMPTY_ANSWER)
+                failures.add("The letter", EMPTY_ANSWER)
         except (*llm.STOPS_A_RUN, llm.PaidApiRefused) as e:
             if not done["cv"]:
                 raise
@@ -570,10 +562,10 @@ def generate_for(job: dict[str, Any], cv_text: str = "", cv_path=None,
                 job["last_update"] = _date.today().isoformat()
                 raise
             print(f"  ! letter not written for {job['company']}: {e}")   # the CV that was made is kept
-            job["hold"] = failed_note("The letter", e)
+            failures.add("The letter", e)
         except Exception as e:
             print(f"  ! letter failed for {job['company']}: {e}")
-            job["hold"] = failed_note("The letter", e)
+            failures.add("The letter", e)
 
     if done["letter"] or done["cv"]:
         mark_ready(job)
@@ -585,10 +577,22 @@ MAX_DOC_ATTEMPTS = 2      # how many runs may try to write documents for one job
 EMPTY_ANSWER = "Claude gave no text for it"
 
 
-def failed_note(what: str, why) -> str:
-    """The job's hold line when a document could not be written: what and why, never a bare "try again"."""
-    reason = " ".join(str(why).split())[:200].rstrip(". ") or "no reason was given"
-    return f"{what} could not be written: {reason}. Write it again from this window."
+class DocumentFailures:
+    """The job's hold line for one pass that writes its documents. The CV is written first and the letter after it: when
+    both fail, the line keeps both reasons, so the letter's reason does not hide why there is no CV. A line from an
+    earlier pass is cleared when the pass starts, so a pass that writes everything leaves no old reason."""
+
+    def __init__(self, job: dict[str, Any]) -> None:
+        self._job, self._failures = job, []
+        job["hold"] = ""                # a value, not a missing key: a caller that saves only what changed sees it go
+
+    def add(self, what: str, why) -> None:
+        """Put this document's failure on the job, after the ones this pass had before it: what and why, never a bare
+        "try again"."""
+        reason = " ".join(str(why).split())[:200].rstrip(". ") or "no reason was given"
+        self._failures.append(f"{what} could not be written: {reason}.")
+        again = "it" if len(self._failures) == 1 else "them"
+        self._job["hold"] = " ".join(self._failures) + f" Write {again} again from this window."
 
 
 def _give_back_try(job, stop):
@@ -616,7 +620,8 @@ def process(
     then each job's documents); status(text) gets a short line about the step.
     score_batch postings are scored per model call.
     on_limit(error), if given, is called when Claude's limit is used up: it should
-    block until the run may continue (the step is then retried) or raise to stop.
+    block until the run may continue (the step is then retried) or raise to stop;
+    a limit still there after llm.LimitWait.MOST_WAITS waits ends the run.
     Without it the LimitReached error ends the run at once - no job-by-job failures.
 
     If cv_text (the master CV) is provided, a keyword-tailored CV is generated
@@ -703,8 +708,8 @@ def process(
             job["hold"] = NO_TEXT
             print(f"  ?  {job['match_score']:>3}  {job['title']} @ {job['company']}  (no posting text: no letter written)")
             continue
-        job.pop("hold", None)
         _say(f"Writing CV and letter {writing.index(job) + 1} of {len(writing)}: {job['company'] or job['title']}…")
+        failures = DocumentFailures(job)                # clears the reason of an earlier run first
         fields = scorer.fields(job)
         job["doc_attempts"] = job.get("doc_attempts", 0) + 1
         # Step 2: adapt the CV (PROFILE + KEY SKILLS); the letter is written to match it.
@@ -716,6 +721,7 @@ def process(
                 raise
             except Exception as e:
                 print(f"    ! tailored CV failed for {job['company']}: {e}")
+                failures.add("The CV", e)               # stays when the letter is written or fails after it
                 name = ""
             if name:
                 job["tailored_cv_file"] = name
@@ -725,13 +731,13 @@ def process(
         try:
             letter_file = scorer.ask(lambda: _make_letter(job, cv_text, cv_path, fields))
             if not letter_file:
-                job["hold"] = failed_note("The letter", EMPTY_ANSWER)
+                failures.add("The letter", EMPTY_ANSWER)
         except llm.STOPS_A_RUN as stop:
             _give_back_try(job, stop)
             raise
         except Exception as e:
             print(f"  ! Scored {job['match_score']} but letter failed for {job['company']}: {e}")
-            job["hold"] = failed_note("The letter", e)
+            failures.add("The letter", e)
             letter_file = ""
         if letter_file:
             job["cover_letter_file"] = letter_file

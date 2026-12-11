@@ -1394,7 +1394,7 @@ def test_actions_that_only_show_something_run_at_once(isolate, monkeypatch):
     assert again["questions"] == ["Tell me about SQL.", "Why analytics?"] and again["last"] == ["weak", ""] and "the 1 that went badly last time" in again["say"]
     monkeypatch.setattr(llm, "ask_json", lambda prompt, **kw: seen.update(prompt=prompt) or {"rating": "superb", "feedback": "Fine."})
     assert api.assistant_practice_answer("q1", "Tell me about SQL.", "I write SQL every day for reports.")["rating"] == "ok", "a rating that does not exist counts as ok"
-    assert "A good answer would draw on: I use it daily." in seen["prompt"] and "I write SQL every day" in seen["prompt"]
+    assert "A good answer would draw on:\n<practice>\nI use it daily.\n</practice>" in seen["prompt"] and "I write SQL every day" in seen["prompt"]
     assert "sentence or two" in api.assistant_practice_answer("q1", "Tell me about SQL.", "Yes.")["msg"]
     assert "3000" in api.assistant_practice_answer("q1", "Tell me about SQL.", "word " * 700)["msg"]
     assert api.assistant_practice_answer("ghost", "x", "a b c d")["ok"] is False

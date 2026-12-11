@@ -93,7 +93,7 @@ Table 2.2 lists how the app reaches the model.
 | Technology | Used for | Why it was chosen |
 |---|---|---|
 | `claude-agent-sdk` driving the Claude Code program | Every question to the model | It uses the person's Claude subscription. The paid API bills per use and would make every search cost money; that is why the app refuses to run while `ANTHROPIC_API_KEY` is set |
-| One module, `llm`, for all calls | Asking, counting usage, noticing the limit | With a single door, the rules hold everywhere: no call while the limit is used up, every call counted, no key in an error message. Every call also has a time limit (`CALL_TIMEOUT`). An empty answer and a signed-out Claude are errors (`EmptyAnswer`, `SignedOut`); a signed-out Claude stops a run (`STOPS_A_RUN`). Text from a web page (a posting, a form's fields) goes in only inside `llm.untrusted` tags. The system prompt then says `llm.POSTING_RULE`. A mail has its own tag and rule |
+| One module, `llm`, for all calls | Asking, counting usage, noticing the limit | With a single door, the rules hold everywhere: no call while the limit is used up, every call counted, no key in an error message. Every call also has a time limit (`CALL_TIMEOUT`). An empty answer and a signed-out Claude are errors (`EmptyAnswer`, `SignedOut`); a signed-out Claude stops a run (`STOPS_A_RUN`). Text from a web page (a posting, a form's fields) goes in only inside `llm.untrusted` tags. The system prompt then says `llm.POSTING_RULE`. A mail has its own tag and rule. The person's own text goes in inside `cv` or `practice` tags (`llm.PERSON_LABELS`), and the system prompt says `llm.PERSON_RULE`. This holds for the practice feedback, the form review, the adapted CV and the profile note. The cover letter, the form answers, the interview preparation and the CV reading do not use the tags yet. `llm.LimitWait` waits for the limit to end, at most `MOST_WAITS` times in one step, and then the limit ends the run. The Claude program starts with the paid key and token settings empty (`llm.PAID_BLANKED`). An error about a reply that cannot be read never quotes the reply |
 | Plain code before and after the model | Filters before scoring; checks after writing | A check in code is free, instant and always gives the same answer. The model is asked only what code cannot decide, and what it wrote is checked against the CV in code |
 
 ### Documents and data
@@ -400,7 +400,7 @@ Table 6.2 names the module of each agent and what it may ask Claude.
 | Scout | `agent2_search` | Searches the boards, filters, keeps every dropped posting with its reason. `SearchFilters` holds the rules of one search in their order | Never |
 | Scribe | `agent3_letters` | Scores postings five per call; writes the adapted CV and the letter. `Scorer` is the one way of scoring, for a search and for scoring again | Yes |
 | Tracker | `agent4_tracker` | Writes the Excel tables | Never |
-| Postman | `agent5_responses` | Reads replies and files each to its application. `ScanStats` counts what one scan found and says it at the end. Each email goes to Claude as data (`llm.untrusted`), so words in it cannot pass for the app's own instructions | For new replies only |
+| Postman | `agent5_responses` | Reads replies and files each to its application. `ScanStats` counts what one scan found and says it at the end. Each email goes to Claude as data (`llm.untrusted`), so words in it cannot pass for the app's own instructions. A reply counts only when `is_response` is true (the value or the text "true"). A mail that is no reply is filed as a rejection by its wording. This happens only when the mail matches a job you track. Otherwise the app only remembers it as read. Only an answer that cannot be read is a try: it is asked again at most `MOST_TRIES` times (kept in the `tries` table of `db`). Then the wording decides: all the rules for a mail with a job, only a clear rejection for a mail with no job. Other errors use up no try, and a paid key stops the scan | For new replies only |
 
 ### What a search does with a posting
 
@@ -421,7 +421,7 @@ posting stated as experience. The code sends its findings back to Claude once. I
 still there, the app keeps it and shows it to the person. It never cuts it out silently. In the interview
 preparation, small classes do this work. `Question`, `WorkStory`, `Project`, `Tool` and `Skill` each
 clean one part of the reply. `Preparation` lists everything said in the voice of the person and
-checks all of it against the CV in one place.
+checks all of it against the CV in one place. `claims.mentions` is the one whole-word rule for a term in the CV ("Sapwick" does not show "SAP"). When the claim check cuts a letter below `MIN_WORDS`, the cut note ends with `cover_letter.short_by`.
 
 ![How a text is kept inside what the CV shows](img/code_honesty.png)
 

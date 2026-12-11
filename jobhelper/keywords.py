@@ -93,7 +93,7 @@ VOCABULARY: dict[str, list[str]] = {
 }
 
 # Names that are also ordinary words: single letters need language context, the
-# rest must be written with their capital letter ("React", not "react to").
+# rest must be written as _CAPITALISED lists them ("React", not "react to").
 _STRICT = {
     "C": r"\bC\s*[/,]\s*C\+\+|\b(?:[Ee]mbedded|ANSI)\s+C\b(?![+#])|\bC\s+(?:programming|language)\b",
     "R": r"\bR\s+(?:programming|language|Shiny)\b|\bRStudio\b"
@@ -104,10 +104,13 @@ _STRICT = {
     "Czech": r"\bCzech\b(?!\s+Republic|\s+market|\s+office|\s+branch|\s+team)",
     "German": r"\bGerman\b(?!y)",
 }
+# Spellings (a name or one of its other spellings) found only as written here: "ML" not "500 ml", "REST API" or
+# "RESTful" still in any case, "the rest of the team" never; "Node.js" and "nodejs" still, "a node" never.
 _CAPITALISED = {"React", "Swift", "Express", "Spark", "Rust", "Ruby", "Oracle", "Scala",
                 "Excel", "Vue", "Flask", "Angular", "Android", "Git", "Redis", "Kafka", "Airflow",
                 "Jira", "Confluence", "Azure", "Docker", "Linux", "English", "French",
-                "Xero", "Bloomberg", "Canva", "Intercom", "Workday", "Illustrator", "Blender", "Barista", "Forklift"}
+                "Xero", "Bloomberg", "Canva", "Intercom", "Workday", "Illustrator", "Blender", "Barista", "Forklift",
+                "Node", "ML", "REST"}
 
 
 def _pattern(name: str, spellings: list[str]) -> re.Pattern:
@@ -116,8 +119,9 @@ def _pattern(name: str, spellings: list[str]) -> re.Pattern:
     parts = []
     for word in [name, *spellings]:
         body = re.escape(word).replace(r"\ ", r"[\s-]+")
-        parts.append(rf"(?<![\w+#.]){body}(?![\w+#])")
-    return re.compile("|".join(parts), 0 if name in _CAPITALISED else re.IGNORECASE)
+        part = rf"(?<![\w+#.]){body}(?![\w+#])"
+        parts.append(part if word in _CAPITALISED else f"(?i:{part})")
+    return re.compile("|".join(parts))
 
 
 _PATTERNS = {name: _pattern(name, alts) for name, alts in VOCABULARY.items()}

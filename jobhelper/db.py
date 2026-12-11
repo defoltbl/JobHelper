@@ -19,6 +19,10 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS seen (
     msg_id TEXT PRIMARY KEY
 );
+CREATE TABLE IF NOT EXISTS tries (
+    msg_id TEXT PRIMARY KEY,
+    count  INTEGER NOT NULL        -- answers about this unread email that could not be read
+);
 CREATE TABLE IF NOT EXISTS responses (
     msg_id             TEXT PRIMARY KEY,
     received_date      TEXT,
@@ -84,6 +88,15 @@ def is_seen(msg_id: str) -> bool:
 def mark_seen(msg_id: str) -> None:
     with _connect(write=True) as conn:
         conn.execute("INSERT OR IGNORE INTO seen (msg_id) VALUES (?)", (msg_id,))
+        conn.execute("DELETE FROM tries WHERE msg_id = ?", (msg_id,))       # read: its failed tries are over
+
+
+def add_try(msg_id: str) -> int:
+    """Count one more answer about this email that could not be read. Returns the count so far."""
+    with _connect(write=True) as conn:
+        conn.execute("INSERT INTO tries (msg_id, count) VALUES (?, 1) "
+                     "ON CONFLICT (msg_id) DO UPDATE SET count = count + 1", (msg_id,))
+        return conn.execute("SELECT count FROM tries WHERE msg_id = ?", (msg_id,)).fetchone()[0]
 
 
 def unmark_seen(msg_ids: list[str]) -> int:

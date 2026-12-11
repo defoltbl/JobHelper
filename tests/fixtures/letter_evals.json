@@ -25,6 +25,21 @@
    "cv": "Lena Example\nOffice Assistant\nlena@example.com · +420 600 000 004\nEXPERIENCE\nSales Assistant – Globex Trading s.r.o., Plzen (2024 – present): handled customer orders and invoices, kept the contact records and prepared weekly price lists; reduced order errors by checking each order twice.\nOffice Assistant – Initech Supplies, Plzen (2022 – 2024): answered the phone, booked appointments and filed documents.\nSKILLS\nSalesforce, Excel, Communication, Teamwork, Agile\nLanguages: English, German\n",
    "posting": "We are a trading company that sells chairs and desks to schools. You will enter orders, keep customer records and prepare weekly reports. Good communication and a team spirit are expected; Agile ways of working are a plus. German or French is welcome.",
    "company": "Hooli Trading"
+  },
+  "lab": {
+   "cv": "Ivo Example\nLaboratory Technician\nivo@example.com · +420 600 000 005\nEXPERIENCE\nLaboratory Technician – Greenfield Dairy a.s., Pardubice (2022 – present): prepared milk samples, kept the sample log and calibrated pipettes.\n",
+   "posting": "You will prepare 500 ml sample volumes, keep the sample log and calibrate pipettes in our food laboratory.",
+   "company": "Tasty Fields"
+  },
+  "analyst": {
+   "cv": "Eva Example\nData Clerk\neva@example.com · +420 600 000 006\nEXPERIENCE\nData Clerk – Contoso Retail s.r.o., Olomouc (2023 – present): kept product tables in Excel and checked weekly sales reports.\n",
+   "posting": "We need a data analyst for sales forecasts. Experience with ML and Excel is expected.",
+   "company": "Litware Analytics"
+  },
+  "netadmin": {
+   "cv": "Tomas Example\nNetwork Technician\ntomas@example.com · +420 600 000 007\nEXPERIENCE\nNetwork Technician – Adventure Works s.r.o., Liberec (2022 – present): installed switches, labelled cables and kept the network map.\n",
+   "posting": "You will replace every faulty node of our office network and keep the map of each switch and node up to date.",
+   "company": "Proseware Networks"
   }
  },
  "cases": [
@@ -2396,6 +2411,10 @@
   {"id": "h149-49", "person": "office", "text": "The course significantly deepened my interest in trade.", "expect": {}, "why": "self-improvement, not a result of work"},
   {"id": "h149-50", "person": "office", "text": "I significantly reduced order errors at Globex Trading.", "expect": {}, "why": "backed: the CV states reduced order errors"},
   {"id": "h149-51", "person": "office", "text": "Checking each order twice greatly reduced order errors.", "expect": {}, "why": "backed: the CV states the same result"},
-  {"id": "h149-52", "person": "office", "text": "I greatly reduced order errors by checking each order twice.", "expect": {}, "why": "backed: the CV states the same result and its method"}
+  {"id": "h149-52", "person": "office", "text": "I greatly reduced order errors by checking each order twice.", "expect": {}, "why": "backed: the CV states the same result and its method"},
+  {"id": "h150-ml-unit-lab", "person": "lab", "text": "At Greenfield Dairy I filled 500 ml sample bottles and kept the sample log.", "expect": {}, "why": "\"500 ml\" in the posting is a unit, not an ML skill the letter must avoid"},
+  {"id": "h150-ml-claimed", "person": "analyst", "text": "I built machine learning models for sales forecasts at Contoso Retail.", "expect": {"claimed": ["Machine Learning"]}, "why": "the posting asks for ML in its written form, so the term is on the list; the CV does not show it"},
+  {"id": "h150-node-word-network", "person": "netadmin", "text": "At Adventure Works I swapped a dead node on the second floor and redrew the cable map.", "expect": {}, "why": "\"node\" in the posting is an ordinary word, not Node.js"},
+  {"id": "h150-ml-claimed-short", "person": "analyst", "text": "I built ML models for sales forecasts at Contoso Retail.", "expect": {"claimed": ["Machine Learning"]}, "why": "the letter itself says ML", "gap": "Known miss (#146): the claim check looks for the term's own name (Machine Learning) only; the spelling ML in a letter is not matched, though the posting's ML puts the term on the list.", "now": {}}
  ]
 }

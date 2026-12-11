@@ -316,7 +316,7 @@ Say what works, what does not, and the one or two changes these numbers suggest.
 PRACTICE_SYSTEM = ("You help one person practise for a job interview. You are given a question, the answer they just typed, their CV and "
                    "the posting. Say in at most four short sentences what is good in the answer and what is missing or weak, and name "
                    "one real thing from their CV they could add. Never invent experience for them. Plain words, no lists, no emojis; "
-                   "an en dash, never an em dash. " + llm.POSTING_RULE)
+                   "an en dash, never an em dash. " + llm.POSTING_RULE + " " + llm.PERSON_RULE)
 
 PRACTICE_PROMPT = """The role: {title} at {company}
 
@@ -330,8 +330,10 @@ The person's CV:
 {cv_text}
 ---
 
-The interview question: {question}
-A good answer would draw on: {basis}
+The interview question:
+{question}
+A good answer would draw on:
+{basis}
 
 The answer the person typed:
 ---
@@ -342,7 +344,7 @@ REVIEW_SYSTEM = ("You check one job application form before the person sends it.
                  "facts, and the posting. List only real problems: an answer that contradicts the CV or the facts, a claim the CV does "
                  "not back, an answer that does not answer its question, wording that names another company, a figure outside what the "
                  "posting states. Do not comment on style, and do not list fields that are fine. Reply with only the JSON object. "
-                 + llm.POSTING_RULE)
+                 + llm.POSTING_RULE + " " + llm.PERSON_RULE)
 
 REVIEW_PROMPT = """The role: {title} at {company}
 The posting says about pay: {pay}
@@ -419,10 +421,12 @@ def advice(numbers: dict[str, Any]) -> str:
 
 def feedback(job: dict[str, Any], cv_text: str, question: str, basis: str, answer: str) -> dict[str, str]:
     """{"feedback", "rating"} for one practice answer (one call). An unknown rating counts as "ok"."""
+    basis = _plain(basis, 800)
     data = llm.ask_json(PRACTICE_PROMPT.format(**llm.posting_parts(job),
                                                posting=llm.untrusted("posting", str(job.get("description") or "").strip()[:4000] or "(no posting text was saved)"),
-                                               cv_text=cv_text[:10000], question=_plain(question, 400), basis=_plain(basis, 800) or "(nothing prepared)",
-                                               answer=str(answer).strip()[:3000]) + RATED_SHAPE, system=RATED_SYSTEM, tag="assistant")
+                                               cv_text=llm.untrusted("cv", cv_text[:10000]), question=llm.untrusted("practice", _plain(question, 400)),
+                                               basis=llm.untrusted("practice", basis) if basis else "(nothing prepared)",
+                                               answer=llm.untrusted("practice", str(answer).strip()[:3000])) + RATED_SHAPE, system=RATED_SYSTEM, tag="assistant")
     said = _plain(data.get("feedback") if isinstance(data, dict) else "", 1200)
     rating = data.get("rating") if isinstance(data, dict) and data.get("rating") in ("good", "ok", "weak") else "ok"
     return {"feedback": said, "rating": rating}
@@ -458,7 +462,7 @@ def review(job: dict[str, Any] | None, cv_text: str, facts: str, fields: list[di
         return []
     listing = "\n".join(f"- {f['label']}: {str(f['value'])[:600]}" for f in held[:60])
     data = llm.ask_json(REVIEW_PROMPT.format(**llm.posting_parts(job, "not known"),
-                                             pay=pay or "nothing", cv_text=cv_text[:10000], facts=facts, fields=llm.untrusted("questions", listing)),
+                                             pay=pay or "nothing", cv_text=llm.untrusted("cv", cv_text[:10000]), facts=facts, fields=llm.untrusted("questions", listing)),
                         system=REVIEW_SYSTEM, tag="assistant")
     names = {f["label"].lower(): f["label"] for f in held}
     out = []
