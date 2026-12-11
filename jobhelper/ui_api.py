@@ -123,6 +123,7 @@ class Api:
     pay_key = _Via("_settings")
     own_figure = _Via("_settings")
     work_notes_size = _Via("_settings")
+    job_name_problem = _Via("_settings")
     MODELS = _Via("_settings")
     SOURCES = _Via("_settings")
     check_options = _Via("_settings")

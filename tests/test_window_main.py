@@ -1261,7 +1261,7 @@ def test_options_can_start_one_longer_email_scan(ui, monkeypatch):
 def test_closing_buttons_ask_once_before_they_discard_unsaved_text(ui, monkeypatch):
     """Mark applied and Not interested close the job window; with text not saved they used to discard it silently."""
     done = []
-    monkeypatch.setattr(qt_bridge.Bridge, "applyJob", qt_bridge.Slot(str, result=bool)(lambda self, job_id: done.append(("apply", job_id)) or True))
+    monkeypatch.setattr(qt_bridge.Bridge, "applyJob", qt_bridge.Slot(str, result="QVariantMap")(lambda self, job_id: done.append(("apply", job_id)) or {"ok": True, "msg": "Moved to Applications (waiting)."}))
     monkeypatch.setattr(ui_api.Api, "dismiss_job", lambda self, job_id: done.append(("dismiss", job_id)) or {"ok": True})
     ui.js('detailDialog.show("lead")')
     _until_open(ui, "detailDialog")
@@ -1532,6 +1532,48 @@ def test_the_usage_bar_shows_what_is_left_and_a_reset_asks_again(ui, monkeypatch
         ui.js("appRunning = false")
         ui.js('resultFade.stop(); runResult = ""; runMode = ""; runProgress = 0; ticker.text = ""')
         ui.js("usageData = JSON.parse('%s')" % keep.replace("\\", "\\\\").replace("'", "\\'"))
+
+
+def test_the_usage_card_never_asks_while_the_window_is_not_in_front(ui, monkeypatch):
+    """Issue #145: a window left on another Space or behind other apps for hours asked Claude every quarter of an hour."""
+    import time
+    from datetime import datetime
+    from PySide6.QtGui import QWindow
+    from jobhelper import config
+    asked = []
+    monkeypatch.setattr(qt_bridge.Bridge, "_ping_usage", lambda self: asked.append(True) or self.usageReady.emit())
+    before = config.USAGE_JSON.read_bytes() if config.USAGE_JSON.exists() else None
+    old = datetime.fromtimestamp(time.time() - 2 * 3600).isoformat(timespec="seconds")      # figures old enough to ask
+    config.USAGE_JSON.write_text(json.dumps({"last_rate_limit": {"at": old, "info": {"unifiedWindows": {
+        "five_hour": {"utilization": 0.3, "resetsAt": time.time() + 3600}}}}}), encoding="utf-8")
+    other = QWindow()                                   # another app's window takes the front; this one stays shown
+    try:
+        ui.js("usageBusy = false")
+        ui.win.requestActivate()
+        assert _until_true(ui, lambda: ui.win.isActive()) and _until_true(ui, lambda: ui.js("usageTick.running") is True)
+        assert _until_true(ui, lambda: ui.js("usageBusy") is False)
+        asked.clear()
+        other.show()
+        other.requestActivate()
+        assert _until_true(ui, lambda: ui.win.isActive() is False), "the other window is in front"
+        assert ui.win.isVisible() and ui.js("usageTick.running") is False, "shown but not in front: no looking"
+        ui.js("usageTick.interval = 20")
+        ui.wait(400)                                    # a pause proves nothing happens: twenty ticks of the short timer
+        assert asked == [] and ui.js("usageBusy") is False, "the figures are old, but nobody sees them: no question"
+        ui.js("usageTick.interval = 60000")             # the pretend question leaves the figures old: a short tick would ask again
+        other.destroy()
+        ui.win.requestActivate()
+        assert _until_true(ui, lambda: ui.js("usageTick.running") is True), "back in front: it looks every minute again"
+        assert _until_true(ui, lambda: asked == [True]), "back in front with old figures: it asks once"
+        assert _until_true(ui, lambda: ui.js("usageBusy") is False)
+    finally:
+        other.destroy()
+        ui.js("usageTick.interval = 60000; usageBusy = false")
+        ui.win.requestActivate()
+        if before is None:
+            config.USAGE_JSON.unlink(missing_ok=True)
+        else:
+            config.USAGE_JSON.write_bytes(before)
 
 
 def test_an_estimate_becomes_your_own_figure_with_one_press(ui):

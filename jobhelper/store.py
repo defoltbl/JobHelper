@@ -50,6 +50,11 @@ def applied_on_import(job: dict[str, Any]) -> bool:
     return job.get("source") == "manual" and bool(job.get("date_applied")) and job.get("date_applied") == job.get("date_found")
 
 
+def board_of(job: dict[str, Any]) -> str:
+    """"linkedin", "jobs.cz": the board a posting came from, as the lists' Source column shows it ('' when unknown)."""
+    return (job.get("source") or "").split("/")[0]
+
+
 class JobsBusy(RuntimeError):
     """Another process is working on the job list, or the lock's own file cannot be opened so that cannot be known:
     writing now could put an older copy over its changes."""

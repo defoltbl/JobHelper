@@ -143,7 +143,7 @@ class AssistantService:
                 break
         if not ready:
             return {"ok": True, "action": "open_form", "say": f"I opened the form from {host} in a new tab. It is still loading: ask me to fill it in when you see it."}
-        result = self.assistant_fill(job_id)
+        result = self.assistant_fill(job_id, host=host)   # only that form: a tab brought to the front meanwhile is not filled
         if result.get("ok"):
             result["say"] = f"I opened the form from {host} in a tab of its own. " + result["say"]
         return result
@@ -270,11 +270,12 @@ class AssistantService:
             return [], f" Claude could not read it against your CV ({trouble.said(e)}), so only the plain checks were made."
         return [p for p in found if p["field"] not in seen], ""
 
-    def assistant_fill(self, job_id="", skip=None):
+    def assistant_fill(self, job_id="", skip=None, host=""):
         """Fill in the form in the browser tab in front. Only empty fields are written; the only things
         pressed are a menu, an entry of a menu and a radio button; file fields get the CV and the letter
-        of the job; the form is not sent. Returns what was filled, what was left and why (see `form_run`)."""
-        run = form_run.FormFillRun(self._app, self._editor, self._cv, job_id, skip)
+        of the job; the form is not sent. Returns what was filled, what was left and why (see `form_run`).
+        `host` holds the fill to the form of that site (a form the assistant opened itself)."""
+        run = form_run.FormFillRun(self._app, self._editor, self._cv, job_id, skip, host)
         try:
             out = run.result()
         except Exception as e:  # noqa: BLE001 - said to the person as the reason, as the other assistant calls do (#77)

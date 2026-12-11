@@ -80,17 +80,28 @@ class WorkNotes:
         """How long the notes are as everything reads them (text()): each job's name and the gaps between them count too."""
         return len(self._joined())
 
+    @classmethod
+    def name_problem(cls, name: str, named_by_cv: str = "", *, at_limit: bool = False) -> str:
+        """'' or what is wrong with a job's name, naming the job by the name the CV gives it. at_limit: say the limit once
+        the name reaches it, for a box that stops typing there."""
+        if not name.strip():
+            return f"“{named_by_cv}” needs a name. Write one, or remove the job." if named_by_cv else \
+                "A job needs a name. Write one, or remove the job."
+        if len(name) > cls.MAX_JOB_NAME or (at_limit and len(name) >= cls.MAX_JOB_NAME):
+            return f"A job's name takes up to {cls.MAX_JOB_NAME} characters."
+        return ""
+
     def problem(self) -> str:
         """'' or why these notes cannot be saved."""
-        if any((n["notes"] or n["from"]) and not n["job"] and not n["removed"] for n in self.per_job):
-            return "A job needs a name. Write one, or remove the job."
+        for n in self.per_job:
+            if (n["notes"] or n["from"] or n["job"]) and (n["job"] or not n["removed"]):   # a removed job needs no name
+                if fault := self.name_problem(n["job"], n["from"]):
+                    return fault
         named = [n["job"].casefold() for n in self.per_job if n["job"] and not n["removed"]]
         if len(named) != len(set(named)):
             return "Two jobs have the same name. Give each its own name, so each note stays with its job."
         if any(len(n["from"]) > self.MAX_JOB_NAME for n in self.per_job):
             return "A job's name from the CV is too long to keep."
-        if any(len(n["job"]) > self.MAX_JOB_NAME for n in self.per_job):
-            return f"A job's name takes up to {self.MAX_JOB_NAME} characters."
         if self.size() > self.MAX_TOTAL:
             return (f"The notes about your work are {self.size()} characters together; the most is {self.MAX_TOTAL}. "
                     "Shorten some of them.")

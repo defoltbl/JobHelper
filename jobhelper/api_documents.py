@@ -423,6 +423,7 @@ class DocumentsService:
                 return {"ok": False, "msg": "That job is not in the not-interested list."}
             j["status"], j["last_update"] = "found", date.today().isoformat()
             j["doc_attempts"] = 0
+            agent2_search.AppliedRoles.brought_back(j)
         return self._editor.change(job_id, go)
 
     @_guarded(list)
@@ -431,4 +432,4 @@ class DocumentsService:
         rows.sort(key=lambda j: j.get("last_update", ""), reverse=True)
         return [{"id": j["id"], "score": j.get("match_score"), "title": j["title"], "company": j["company"],
                  "posted": j.get("date_posted", ""), "location": j.get("location", ""),
-                 "source": (j.get("source") or "").split("/")[0], "url": j.get("url", "")} for j in rows]
+                 "source": store.board_of(j), "url": j.get("url", "")} for j in rows]

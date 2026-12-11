@@ -104,10 +104,10 @@ Dialog {
         }
         close();
     }
-    // a job's name as it is typed: empty or at its limit is said at once, naming the job
-    function jobNameSaid(text, from, most) {
-        if (text.trim() === "") aboutBlame.say("“" + (from || "A job") + "” needs a name. Write one, or remove the job.", "job");
-        else if (text.length >= most) aboutBlame.say("A job's name takes up to " + most + " characters.", "job");
+    // a job's name as it is typed: empty or at its limit is said at once, naming the job (WorkNotes.name_problem)
+    function jobNameSaid(text, from) {
+        var said = bridge.jobNameProblem(text, from || "", true);
+        if (said !== "") aboutBlame.say(said, "job");
         else if (aboutBlame.box === "job") aboutBlame.say("", "");    // only its own words go: another fault stays said
     }
     // Remove on a job box: a job with notes asks once (its notes would go); a job the CV names stays listed as removed
@@ -177,6 +177,11 @@ Dialog {
         }
         if (win.hasNonLatin(rightField.text) || win.hasNonLatin(startField.text))        // each box in other letters turns red
             return fault("Write the right to work and the start in English (Latin letters): they go into English letters and forms.", "latin");
+        var jobs = collect().about_jobs;                 // each job that is saved, by the back end's rule for its name
+        for (var k = 0; k < jobs.length; k++) {
+            var named = jobs[k].removed ? "" : bridge.jobNameProblem(jobs[k].job, jobs[k].from || "", false);
+            if (named !== "") return fault(named, "job");
+        }
         if (notesSize > notesMax) return fault("The notes about your work are too long together: the count under them says by how much. Shorten some, then save.");   // the number is said once, there
         if (win.hasNonLatin(generalField.text)) return fault("Write the notes about your work in English (Latin letters): they are used for English interviews and forms.");
         for (var j = 0; j < boxModel.count; j++) if (win.hasNonLatin(boxModel.get(j).notes))
@@ -391,7 +396,7 @@ Dialog {
                                         background: Rectangle { radius: 8; color: boxName.activeFocus ? theme.surface : "transparent"; border.width: 1
                                             border.color: boxName.text.trim() === "" ? theme.crit : (boxName.activeFocus ? theme.accent : "transparent") }
                                         onTextEdited: { boxModel.setProperty(index, "job", text); aboutDialog.removeAsked = -1; aboutDialog.notesTick++;
-                                                        aboutDialog.jobNameSaid(text, model.from, maximumLength); } }
+                                                        aboutDialog.jobNameSaid(text, model.from); } }
                                     Text { visible: model.earlier; text: aboutDialog.info.jobs_from === "cv" ? "no longer in your CV" : "no longer in My details"
                                         color: theme.warn; font.pixelSize: 10; font.bold: true }
                                     SmallButton { objectName: "boxRemove_" + index; text: "Remove"; onClicked: aboutDialog.removeBox(index) } }

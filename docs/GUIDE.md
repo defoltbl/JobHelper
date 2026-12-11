@@ -662,7 +662,10 @@ Table 5.1 explains how to read a row.
 
 > **Important**
 > Select **Mark applied** only after you really sent the application. The job moves to
-> **Applications**, and replies are matched to it from then on.
+> **Applications**, and replies are matched to it from then on. The list stays open, and the
+> row leaves it. A copy of the same role from another board moves to **Not interested**. The
+> message names the board, as the **Source** column shows it. Select **Restore** to bring a
+> copy back. A copy that you restored stays in the list.
 
 ### Controls of the list
 
@@ -673,9 +676,9 @@ Table 5.2 lists the controls of the New Jobs list.
 | Control | What it does |
 |---|---|
 | The search box | Shows only the rows that contain what you type |
-| The chips under it | Filter the list |
+| The chips under it | Filter the list. They also show when **New Jobs** is empty but jobs are under **Not interested** |
 | The buttons on a row | Open the posting, the letter and the CV |
-| **mark applied** | Moves the job to Applications |
+| **mark applied** | Moves the job to Applications. The list stays open |
 | **Score all again** | Scores every job with your current Options. It asks first, because it uses your Claude limit |
 | **open Excel** | Opens the same list as an Excel table |
 
@@ -732,7 +735,7 @@ this job (Table 6.1).
 While a search or a scan runs, the job window does not start some actions: **Score again**,
 writing the documents and merging two jobs. It also does not start form answers, interview
 preparation or a paragraph rewrite. A red line tells you to try again when the run is done.
-**Make one PDF** is grey while the app makes the file.
+**Make one PDF** is grey on the job whose file the app makes. When you press it on another job at that time, a red line says that one PDF is already being made for the first job. Wait until it opens, then try again.
 
 **Show in folder** on a line selects that file in Finder, so that you can drag it into an
 application form.
@@ -1353,9 +1356,9 @@ Table 9.4 shows what happens to each kind of field.
 | A file field for other attachments | Attaches the letter of this job, when the form has no other place for it. Certificates and diplomas stay yours to add |
 | Any other file field (a photo, a passport, a transcript). Also a file larger than 4 MB, or a type of file that the field does not take | Leaves it to you, with the reason |
 | A file field, when the assistant does not know which job the form is for | Leaves it to you. Choose the job, then ask again: a CV written for another company is worse than none |
-| A password | Leaves it to you |
-| Date of birth, gender, origin, citizenship, health, tax numbers, payment details, a PIN, a secret key or a one-time code | Leaves them to you, also in Czech, German, Polish, Slovak and Ukrainian forms. Letters that only look like other letters do not hide such a field. A card number, an IBAN or a social security number typed in any field is not sent to Claude in a review |
-| A field that asks you to agree or to confirm: terms, your data, a background check, a newsletter, job alerts | Leaves it to you: you agree, not the assistant |
+| A password, also in Spanish and French (**Contraseña**, **Mot de passe**) | Leaves it to you |
+| Date of birth, gender, origin, citizenship, health, tax numbers, payment details, a PIN, a secret key or a one-time code | Leaves them to you, also in Czech, German, Spanish, French, Polish, Slovak and Ukrainian forms. Card words and card brands (**Mastercard**, **Visa / Amex**), and secret or security questions and answers (**Secret answer**, **Memorable word**), are private too. A question about experience (**Security questionnaire experience**) stays open. Letters that only look like other letters do not hide such a field. A card number, an IBAN or a social security number typed in any field is not sent to Claude in a review |
+| A field that asks you to agree or to confirm: terms, your data, a background check, a newsletter, job alerts. This includes a text box whose label gives consent in the first person (**Souhlasím**, **Ich stimme zu**, **Acepto**, **J'accepte**) | Leaves it to you: you agree, not the assistant |
 | A field about another person (**Referee phone**, **Next of kin name**), an employer's address, or **Current salary** | Your own name, contacts, address and the salary you ask for never go there. A field about another person and an employer's address are left to you. For **Current salary**, the assistant may offer words from your CV, marked for checking |
 | **Current employer** when no job in **My details** is marked **I work here now** | Leaves it to you and says why. An old job is never given as the current one. **Current or most recent employer** gets the first job in your list in **My details** |
 | The dates of a job or a degree | Writes them where the form takes a month and a year, as one field or as two lists. Where it wants a full date, the first of the month is used and marked for checking. With only a year in **My details**, a month is left to you |
@@ -1856,7 +1859,7 @@ Table 13.2 shows the differences.
 | 4. Questions they may ask you | HR questions, answered in plain words | Questions about the work, answered with exact tools and numbers, then terms to explain and topics to revise |
 | 5. Questions you can ask | The next steps, the team, working hours, the first weeks, the contract | The work itself, the tools, what you would do first |
 
-The question about the next steps is always in the HR document. The text follows the rules of
+The same question for the same listener shows once. The skills lines are in the first person, like the rest of the sheet. The question about the next steps is always in the HR document. The text follows the rules of
 ASD-STE100 Simplified Technical English: short sentences, the active voice and common words.
 A preparation made before 15 October 2026 has no projects and skills part: select **Make again**
 to add it.
@@ -2105,7 +2108,7 @@ Table 16.3 lists what you can enter.
 | **A different figure for** | A salary for one type of role. The app uses it instead of the general figure when the words are in the job's title (*support* for "IT Support Specialist"). Enter the type of role and the figure, then select **+ Add**. To change a figure, change it in the list. To delete it, select **Remove**. A changed figure shows **Save figures** under the list: select it to save the figures at once, or select **Save** at the bottom |
 | **Right to work** | How letters and answers should say it. Select one of the usual answers to fill in the field, and then change the words if necessary. Empty = not mentioned |
 | **You can start** | When you can start, for example *immediately*, *one month* or *2027-09-01*. Letters say it as you write it. Under the field, the window shows the date that forms get. A red line tells you when the app cannot find a date in your words, or when the date has passed. Empty = not mentioned |
-| **More about your work** | What you really did in each job beyond what the CV says. There is one box for each job that your master CV names, and a box for other work. When the app cannot read the jobs from your CV, the boxes are for the jobs in **My details**. To give a job another name, select its name and type. To delete a job and its notes, select **Remove**. All boxes together, with the names of the jobs, can have 4,000 characters. When they have more, the box of other work turns red |
+| **More about your work** | What you really did in each job beyond what the CV says. There is one box for each job that your master CV names, and a box for other work. When the app cannot read the jobs from your CV, the boxes are for the jobs in **My details**. To give a job another name, select its name and type. A job needs a name of up to 202 characters. **Save** refuses an empty or too long name. The red line names the job. To delete a job and its notes, select **Remove**. All boxes together, with the names of the jobs, can have 4,000 characters. When they have more, the box of other work turns red |
 | **Your own letters** | The folder for letters you wrote yourself (section 7) |
 
 Figure 16.5 shows the boxes for your work.
@@ -2239,7 +2242,8 @@ Claude (Table 18.1).
 Each window has a bar and a figure for what is left. A full bar means that nothing is used. The
 numbers come from Claude's last answer. **refresh** asks Claude for the current ones at once
 (Figure 18.1). The app also asks by itself when a limit window resets. While the app window is
-shown, it asks about every 10 minutes. When you bring the app window to the front, it asks if the
+in front, it checks every minute whether the numbers are old. A window on another Space or
+behind other apps does not ask. When you bring the app window to the front, it asks if the
 numbers are more than 10 minutes old. It never asks during a search, and not while Claude refuses
 calls. Each question is one small call to Claude.
 

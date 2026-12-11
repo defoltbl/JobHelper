@@ -354,8 +354,12 @@ def _stable_id(msg, user: str) -> str:
 
 def _message(raw: bytes, num, user: str, folder: str) -> dict[str, Any]:
     msg = email.message_from_bytes(raw)
+    given = _decode(msg.get("Message-ID"))
     return {
-        "msg_id": _decode(msg.get("Message-ID")) or _stable_id(msg, user),
+        "msg_id": given or _stable_id(msg, user),
+        # what versions before #74 saved for a mail without a Message-ID: its number in the folder, which may name
+        # another mail by now; only for recognising a mail read before the upgrade (agent5_responses)
+        "old_id": "" if given else f"num-{user}-{folder}-{num.decode()}",
         "date": _decode(msg.get("Date")),
         "sender": _decode(msg.get("From")),
         "subject": _decode(msg.get("Subject")),

@@ -241,12 +241,13 @@ ApplicationWindow {
     // When a limit's reset time passes, the card asks again (one small question to Claude): what is used after a reset is
     // not known, because Claude Code shares the subscription. While the app window is shown it looks every minute and
     // asks when the numbers are older than usage.REFRESH_AFTER (usageInfo's should_refresh); also when the app window
-    // comes to the front. Never during a run, which brings its own numbers.
+    // comes to the front. Never during a run, which brings its own numbers. Only while the window is in front: a window
+    // left on another Space or behind other apps for hours asked Claude again and again for figures nobody saw.
     function refreshUsageNow() { if (!win.usageBusy && !win.appRunning) { win.usageBusy = true; bridge.refreshUsage(); } }
     // the figures read again first (an old flag is out of date), then one question only when the back end says it is due
     function refreshIfDue() { win.usageData = bridge.usageInfo(); if (win.usageData.should_refresh === true) win.refreshUsageNow(); }
     Timer { id: usageTick; objectName: "usageTick"; interval: 60000; repeat: true      // looks only; the back end decides
-        running: win.visible && win.visibility !== Window.Minimized
+        running: win.active && win.visible && win.visibility !== Window.Minimized
         onTriggered: win.refreshIfDue() }
     onActiveChanged: if (active) win.refreshIfDue()
     Timer { id: usageReset; objectName: "usageReset"

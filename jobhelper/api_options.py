@@ -50,6 +50,11 @@ class OptionsService:
         from . import about_you
         return about_you.WorkNotes([j for j in (jobs or []) if isinstance(j, dict)], str(general or "")).size()
 
+    def job_name_problem(self, name, named_by_cv, at_limit):
+        """'' or what is wrong with a job's name in About you (WorkNotes.name_problem), for the window's live check."""
+        from . import about_you
+        return about_you.WorkNotes.name_problem(str(name or ""), str(named_by_cv or ""), at_limit=bool(at_limit))
+
     def save_about_you(self, data):
         """Save only the About you facts; the other Options stay as they are."""
         from . import about_you

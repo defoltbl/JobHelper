@@ -489,7 +489,7 @@ data/                your data; only the *.example.* files are in git
   last reading or question (`note_try`, kept in memory for this run, never written: a damaged usage.json must not be
   written over) is older than `usage.REFRESH_AFTER` (10 minutes) or a window reset since, and never while a refusal
   holds. Without it, a question that brought no limits was asked again on every look. A time ahead of the clock (the
-  clock was set back) is not trusted. The window looks every minute while shown (`usageTick`, stopped when minimised), at each reset
+  clock was set back) is not trusted. The window looks every minute while it is active, in front (`usageTick`, stopped when minimised, on another Space or behind other apps), at each reset
   and when it comes to the front, never during a run. The start-up question and the **↻ refresh** button ask at once
   (`force`), whatever `refresh_due` says. The card's bar shows what is left.
 - **A message over an open window (the toast) ends when the last window closes** (`Main.qml`
@@ -725,6 +725,8 @@ data/                your data; only the *.example.* files are in git
 - **The assistant's name rules** (`form_fill._RULES`, `FormPlanner._meaning`): a label that names both parts ("First and
   last name", "Jméno a příjmení", "Last name, first name") gets the full name (`_BOTH_NAMES`); a bare "Name" or "Jméno" gets
   the first name when the form also has a surname field, else the full name; "Middle name" is left to the person.
+- **Lead moved, not deleted, when you apply** (#145): `prune_applied_leads` moves a copy of the same role from another board to not_interested with `AppliedRoles.MOVED`; a restored copy gets `AppliedRoles.KEPT` (`brought_back`) and is never moved again. The message names the board as the Source column shows it.
+- **About you checks a job's name in one place** (`WorkNotes.name_problem`): the window refuses Save and names the job.
 - **A text box gives consent only when it asks you to type it** (`form_fill._consent`, `_TYPED_CONSENT`: "I agree",
   "Type I AGREE"), or when a consent word is in its inner name (`_consent_name`: "consent_required", "marketing_consent",
   "agree_to_terms") unless the name also holds a non-consent noun (`_NOT_CONSENT_NOUN`: url, email, phone, site, date …):
@@ -772,7 +774,7 @@ data/                your data; only the *.example.* files are in git
   assistant's `data-jobhelper` mark onto another box after the form was read. A mark seen on two boxes is skipped. Each
   box is checked again before the action: still shown, not a trap, and the same kind, name and id as when it was read.
   Typed writing goes only to the box itself: when the page moves the focus away, the box gets the value another way, and
-  no other box is written. A box whose measuring throws is left out. CHOOSE asks the sight rule only when it opens a menu or ticks a box: an open menu can always be read, picked and closed (Radix sets `pointer-events: none` on the page while its menu is open). WATCH and the review use the same sight rule. The form is read only when the tab in front still has the expected site; an empty page (still
+  no other box is written. A box whose measuring throws is left out. CHOOSE asks the sight rule only when it opens a menu or ticks a box: an open menu can always be read, picked and closed (Radix sets `pointer-events: none` on the page while its menu is open). WATCH and the review use the same sight rule. The form is read only when the tab in front still has the expected site (after "open the form", `FormFillRun` expects the host it opened and says "The tab in front is no longer the form from {host}" otherwise); an empty page (still
   loading) has its own message, not "the tab changed" (`FormFillRun.LOADING`). A file field counts as one a person can open when a press target is near it: a button, a link, a focusable box such as a drop zone, or a label of no other field, up to 5 parents out. Only a file field with nothing to press near it (`Field.bare`) is left to the person with the "own buttons" reason. After a stop the run still reports whenever the page was touched (`_touched`): a written field that was thrown or not checked, or a radio being pressed when Chrome stopped; a choice the page refused keeps its own reason.
 - **A field the page filled by itself between the writing and the check counts as thrown away** (owner decision 8,
   #91, not changed in code): a rare race, and the report then asks the person to look at the field.
@@ -816,7 +818,8 @@ data/                your data; only the *.example.* files are in git
   saves only `salary_by_role` and the currency.
 - **Mail dates and ids** (#74): a day sent to the mail server goes through `email_client.imap_date` (English month
   names, never the Mac's locale); a mail without a Message-ID gets `_stable_id` (sender, date, subject and the start of
-  the body), never its number in the folder; a date an email puts on a job keeps `mail_at` (`agent5_responses._arrival`,
+  the body), never its number in the folder; one read before 1.3.0's id change is not classified again
+  (`agent5_responses._read_before`, only when the stored reply under its old number is the same mail); a date an email puts on a job keeps `mail_at` (`agent5_responses._arrival`,
   UTC, a forged or future date clamped), so an older mail read later never moves it.
 - **An error's text never carries a key** (`trouble.scrub`: the query part of an address, and any key or password the
   app holds wherever it stands; `trouble.without_query`, also for an address with no "https://"; boards whose

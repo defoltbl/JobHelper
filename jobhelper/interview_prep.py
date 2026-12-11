@@ -105,9 +105,10 @@ Besides the questions, write the sheet the candidate reads before the call:
   decision the candidate claims.
   "result" is the outcome the CV gives ('' when it gives none). "ask" is 2-3 questions a specialist may ask
   about this project. Nothing that is not written in the CV.
-- "skills": 5-8 skills this role asks for that the CV shows. "proof" names where the CV shows it (a job, a
-  project, a course), in one short sentence. "detail" is 2-3 sentences for a specialist: what the candidate
-  did with it, as the CV says, and what they can explain about it. A skill the CV does not show is not in this list.
+- "skills": 5-8 skills this role asks for that the CV shows, both parts in the first person like the answers.
+  "proof" names where the CV shows it (a job, a project, a course), in one short sentence ("I used it at …").
+  "detail" is 2-3 sentences for a specialist: what the candidate did with it, as the CV says, and what they can
+  explain about it. A skill the CV does not show is not in this list.
 - "ask_hr" must include: the next steps of the process and when the candidate hears back; and practical details
   of the work that HR can answer (the team and who the role reports to, working hours and office or home days,
   the first weeks and the training, the type of contract).
@@ -140,8 +141,8 @@ Return JSON with exactly these keys:
                 "tech": [{{"tool": "<one of those tools>", "about": "<1 sentence: what the tool or method is>",
                           "use": "<1-2 sentences: what it did in this project>", "why": "<1 sentence: the technical reason it suits that task in the project>"}}],
                 "result": "<the outcome the CV gives, or ''>", "ask": ["<2-3 questions a specialist may ask about it>"]}}],
-  "skills": [{{"skill": "<a skill this role asks for>", "proof": "<one sentence: where the CV shows it>",
-              "detail": "<2-3 sentences for a specialist: what you did with it and what you can explain>"}}],
+  "skills": [{{"skill": "<a skill this role asks for>", "proof": "<one sentence, first person: where the CV shows it>",
+              "detail": "<2-3 sentences for a specialist, first person: what I did with it and what I can explain>"}}],
   "concepts": [{{"term": "<a term from the posting>", "meaning": "<1-2 plain sentences>"}}],
   "reminders": ["<4-6 practical reminders for this interview: what to lead with, what not to bluff, what to ask at the end>"],
   "questions": [
@@ -283,6 +284,11 @@ class Question:
     def order(self) -> tuple[int, int]:
         return AUDIENCES.index(self.audience), KINDS.index(self.kind)
 
+    def key(self) -> tuple[str, str]:
+        """What makes two questions one for the same listener: the words, whatever their case, spaces and punctuation.
+        The same words for the other listener are another question on purpose (answered for them, in their own file)."""
+        return self.audience, " ".join(re.sub(r"[^\w\s+#]", " ", self.question.casefold()).split())   # "C", "C++" and "C#" stay apart
+
     def to_dict(self) -> dict[str, str]:
         return {"audience": self.audience, "kind": self.kind, "question": self.question, "why": self.why, "answer": self.answer}
 
@@ -378,11 +384,13 @@ class Preparation:
         """The model's reply, cleaned: parts that are not usable are left out; lists keep their limits."""
         data = reply if isinstance(reply, dict) else {}
         keep = lambda kind, key, most: [x.to_dict() for x in (kind.from_reply(i) for i in _listed(data.get(key))) if x][:most]  # noqa: E731
-        questions = sorted((q for q in (Question.from_reply(i) for i in _listed(data.get("questions"))) if q), key=Question.order)
+        questions: dict[tuple[str, str], Question] = {}
+        for question in sorted((q for q in (Question.from_reply(i) for i in _listed(data.get("questions"))) if q), key=Question.order):
+            questions.setdefault(question.key(), question)  # a question asked twice of one listener: the first one only
         texts = lambda key, n: _items(data.get(key), n)                                                                   # noqa: E731
         key_q = data.get("key_question") if isinstance(data.get("key_question"), dict) else {}
         concepts = [{"term": _text(c.get("term")), "meaning": _text(c.get("meaning"))} for c in _listed(data.get("concepts"))]
-        return cls({"summary": _text(data.get("summary")), "questions": [q.to_dict() for q in questions],
+        return cls({"summary": _text(data.get("summary")), "questions": [q.to_dict() for q in questions.values()],
                     "experience": keep(WorkStory, "experience", 6), "projects": keep(Project, "projects", 6), "skills": keep(Skill, "skills", 8),
                     "ask_hr": texts("ask_hr", 6), "ask_technical": texts("ask_technical", 6),
                     "ask_them": texts("ask_them", 6),          # one mixed list: what older saved preparations have

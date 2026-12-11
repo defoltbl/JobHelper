@@ -307,11 +307,12 @@ Dialog {
     function markApplied() {
         if (busy || !last.job_id) return;
         var id = last.job_id, name = last.job || "this job";
-        if (!bridge.applyJob(id)) { say("bot", "That job could not be moved. It may have been removed from the list.", true); return; }
+        var done = bridge.applyJob(id);
+        if (!done || !done.ok) { say("bot", "That job could not be moved. It may have been removed from the list.", true); return; }
         appliedNow = true;
         say("you", "Mark applied", false);
         say("bot", "Moved " + name + " to Applications, as waiting. Replies will be filed to it when you scan your email.", false);
-        ticker.text = "Moved to Applications (waiting)."; win.reloadAll(); detailDialog.refresh();
+        ticker.text = done.msg; win.reloadAll(); detailDialog.refresh();
     }
     function forget() {
         if (!confirmForget) { confirmForget = true; detailsNote = ""; return; }

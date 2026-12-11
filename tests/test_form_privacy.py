@@ -882,3 +882,92 @@ def test_a_long_hostile_word_form_or_modifier_run_is_read_at_once(label):
     start = time.perf_counter()
     form_fill._private(_field(label))
     assert time.perf_counter() - start < 1.5
+
+
+# L. #145: a password in Spanish or French, a card by its brand, and the question and answer that open an account are
+# private; a consent word alone on a text box is yours to type. Each set holds the hard cases on both sides.
+PRIVATE_145 = [
+    "Contraseña", "CONTRASEÑA", "contrasena", "Contraseña", "Mot de passe", "MOT DE PASSE", "Mot de passe*", "Clave de acceso",
+    "Code secret", "Mastercard", "MasterCard", "Master card number", "Amex", "Visa / Mastercard number", "Visa / Mastercard",
+    "Visa or Amex", "Visa card", "Discover card", "Amex number", "Secret answer", "Security answer", "Secret question",
+    "Memorable word", "Pregunta de seguridad", "Respuesta secreta", "Réponse secrète", "Question de sécurité",
+    "Número de tarjeta", "Numero de tarjeta", "Numéro de carte", "Titulaire de la carte", "Código de seguridad", "Cryptogramme visuel",
+    # a separate combining accent (NFD) reads like the letter it marks: "Pa\u0301ssword" is "Password"
+    "Pa\u0301ssword", "Contrasen\u0303a", "Re\u0301ponse secre\u0300te", "Nume\u0301ro de carte", "Mo\u0302t de passe"]
+# the same words inside an ordinary question, a brand that is also a work permit, a company or a verb, a word beside "clave"
+NOT_PRIVATE_145 = [
+    "Card game designer", "Master's degree", "Answer in English", "Do you need a visa?", "Visa sponsorship required?", "Visa status",
+    "Visa", "Why do you want to work at Mastercard?", "How did you discover us?", "Discover", "Maestro",
+    "Experience at American Express", "Security questionnaire experience", "Palabras clave", "Passe-temps", "Mots-clés",
+    "Question for the hiring manager", "Your answer"]
+
+
+@pytest.mark.parametrize("label", PRIVATE_145)
+def test_a_spanish_or_french_password_a_card_brand_or_a_secret_answer_is_left_to_you(label):
+    assert form_fill.classify(_field(label)) == ("", form_fill.PRIVATE)
+    assert _reviewed({"label": label, "value": "x1"}) == [(True, "")]
+
+
+@pytest.mark.parametrize("label", NOT_PRIVATE_145)
+def test_a_question_that_only_shares_a_word_with_a_password_a_card_brand_or_a_secret_answer_is_not_private(label):
+    assert form_fill.classify(_field(label))[1] != form_fill.PRIVATE
+    assert _reviewed({"label": label, "value": "x1"}) == [(False, "x1")]
+
+
+@pytest.mark.parametrize("name", ["contrasena", "motDePasse", "mot_de_passe", "mastercard_number", "secretAnswer", "visa_card"])
+def test_a_password_a_card_brand_or_a_secret_answer_as_an_inner_name_is_left_to_you(name):
+    assert form_fill.classify(_field("Your answer", name=name)) == ("", form_fill.PRIVATE)
+    assert form_fill.classify(_field("Your answer", id=name)) == ("", form_fill.PRIVATE)
+
+
+@pytest.mark.parametrize("text", ["visa / " * 10_000 + "x", "visa" + " " * 50_000 + "/x", "visa or " * 7_000 + "visa?",
+                                  "mot de " * 8_000 + "x", "amex , " * 8_000 + "amex number x"])
+def test_a_long_hostile_list_of_card_brands_is_read_at_once(text):
+    start = time.perf_counter()
+    form_fill._private({"label": text, "hint": text, "name": text, "id": text})
+    assert time.perf_counter() - start < 1.5
+
+
+# a text box whose label gives consent in the first person, in the languages of the consent words: the model never types
+# into it ("Souhlasím" got a few words from the CV); a tick box with the same words is never ticked
+TYPED_CONSENT_145 = [
+    "Souhlasím", "SOUHLASÍM", "Souhlasím se zpracováním osobních údajů", "Přijímám podmínky", "Potvrzuji", "Prohlašuji",
+    "Ich stimme zu", "Ich stimme der Datenverarbeitung zu", "Ich willige in die Verarbeitung ein", "Ich akzeptiere",
+    "Ich bin einverstanden", "Ich bestätige", "Acepto", "Doy mi consentimiento", "J'accepte", "J’accepte les conditions",
+    "Je confirme", "Je certifie"]
+# a question, a request or another person of the same verbs stays a question for you, or a field the assistant fills
+NOT_TYPED_CONSENT_145 = [
+    "Souhlasíte s přestěhováním? Uveďte podrobnosti", "Ich stimme mit dem Team ab", "Bestimmen Sie Ihren Starttermin",
+    "Stimmen Sie der Datenschutzerklärung zu?", "Přijímáme i přihlášky v angličtině – napište motivaci",
+    "Confirme su correo electrónico", "Akzeptieren Sie Remote-Arbeit?", "Why do you accept this role?"]
+
+
+@pytest.mark.parametrize("label", TYPED_CONSENT_145)
+def test_a_text_box_that_gives_consent_in_another_language_is_yours(label, isolate_data):
+    assert form_fill.classify(_field(label)) == ("", form_fill.CONSENT)
+    assert _reviewed({"label": label, "kind": "text", "value": "Ano"}) == [(True, "")]
+    todo = form_fill.plan([_field(label)], {**details.empty(), "first_name": "Alex"}, has_job=True)
+    assert todo["guess"] == [] and todo["fill"] == [] and todo["left"] == [{"label": label, "why": form_fill.CONSENT}]
+
+
+@pytest.mark.parametrize("label", TYPED_CONSENT_145)
+def test_a_tick_box_that_gives_consent_in_another_language_is_never_ticked(label):
+    assert form_fill.classify(_field(label, "checkbox")) == ("", form_fill.CHOICE)
+
+
+@pytest.mark.parametrize("label", NOT_TYPED_CONSENT_145)
+def test_a_text_box_that_only_asks_with_a_consent_verb_is_no_consent(label):
+    assert form_fill.classify(_field(label))[1] != form_fill.CONSENT
+    assert _reviewed({"label": label, "kind": "text", "value": "x1"}) == [(False, "x1")]
+
+
+def test_a_confirm_email_box_in_french_is_still_your_email():
+    assert form_fill.classify(_field("Confirmez votre adresse e-mail", "email")) == ("email", "")
+
+
+@pytest.mark.parametrize("text", ["Ich stimme " + "wort " * 2_000 + "zu", "ich " * 12_500, "ich stimme a " * 4_000,
+                                  "souhlas" * 7_000, "j'" * 25_000 + "accepte"])
+def test_a_long_hostile_consent_label_on_a_text_box_is_read_at_once(text):
+    start = time.perf_counter()
+    form_fill._consent({"label": text, "name": "", "id": ""})
+    assert time.perf_counter() - start < 1.5

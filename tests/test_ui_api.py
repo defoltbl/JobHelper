@@ -70,7 +70,8 @@ def test_leads_sorted_by_score_and_respect_the_floor(api, monkeypatch):
 
 def test_apply_job_moves_lead_to_applications(api):
     _seed(store.new_job(id="x", title="Dev", company="Acme", status="letter_ready"))
-    assert api.apply_job("x") == {"ok": True}
+    applied = api.apply_job("x")
+    assert applied["ok"] is True and applied["msg"] == "Moved to Applications (waiting)."
     job = store.find(store.load_jobs(), "x")
     assert job["status"] == "waiting" and job["date_applied"]
     assert api.counts()["leads"] == 0 and api.counts()["applications"] == 1
@@ -79,7 +80,7 @@ def test_apply_job_moves_lead_to_applications(api):
 
 def test_apply_job_unknown_id(api):
     _seed()
-    assert api.apply_job("nope") == {"ok": False}
+    assert api.apply_job("nope")["ok"] is False
 
 
 def test_open_doc_prefers_docx_and_reports_missing(api, monkeypatch):
@@ -1045,11 +1046,11 @@ def test_mark_applied_is_for_a_new_job_and_notes_that_you_did_it(api):
     store.save_jobs([store.new_job(id="lead", title="Dev", company="Acme", status="letter_ready"),
                      store.new_job(id="closed", title="QA", company="Borg", status="rejected", date_applied="2026-09-01"),
                      store.new_job(id="talks", title="Ops", company="Cyan", status="interview", date_applied="2026-09-01")])
-    assert api.apply_job("closed") == {"ok": False} and api.apply_job("talks") == {"ok": False}
+    assert api.apply_job("closed")["ok"] is False and api.apply_job("talks")["ok"] is False
     assert [store.find(store.load_jobs(), i)["status"] for i in ("closed", "talks")] == ["rejected", "interview"], "a stray press changes nothing"
-    assert api.apply_job("lead") == {"ok": True}
+    assert api.apply_job("lead")["ok"] is True
     lead = store.find(store.load_jobs(), "lead")
-    assert lead["status"] == "waiting" and len(lead["status_by_hand"]) == 19 and api.apply_job("lead") == {"ok": True}, "pressing it twice is harmless"
+    assert lead["status"] == "waiting" and len(lead["status_by_hand"]) == 19 and api.apply_job("lead")["ok"] is True, "pressing it twice is harmless"
 
 
 def test_a_place_in_a_list_from_the_window_is_checked(api):
