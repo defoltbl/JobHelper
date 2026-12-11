@@ -101,10 +101,11 @@ def test_the_build_check_names_what_a_broken_app_lacks(tmp_path):
     (app / "Contents" / "Resources" / "ui_qt" / "Main.qml").write_text("")
     import plistlib
     (app / "Contents" / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "other.id"}))
+    (app / "Contents" / "Frameworks" / "setuptools").mkdir(parents=True)          # a build tool came along
     check = build_app.AppCheck(app)
     assert check.run() is False
     wrong = " | ".join(check.problems)
-    for missing in ("its program", "bundle id", "Chrome", "icon.icns", "Claude program", "signed"):
+    for missing in ("its program", "bundle id", "Chrome", "icon.icns", "Claude program", "signed", "build tool"):
         assert missing in wrong, missing
     assert "Main.qml" not in wrong                                                # what is there is not reported
 

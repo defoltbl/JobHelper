@@ -243,10 +243,11 @@ Table 3.1 lists the main packages and what each is for.
 A packaged app opens like any other Mac app, without Python or a terminal. To build it:
 
 1. Turn the virtual environment on.
-2. Install the build tool. The app itself does not need it.
+2. Install the build tools. The app itself does not need them. The second lock pins PyInstaller and
+   the packages that it needs, each with its fingerprint.
 
    ```bash
-   pip install -r requirements-build.txt
+   pip install --require-hashes -r requirements.lock -r requirements-build.lock
    ```
 
 3. Build the app and check it:
@@ -256,9 +257,15 @@ A packaged app opens like any other Mac app, without Python or a terminal. To bu
    ```
 
 The script runs PyInstaller with `packaging/JobHelper.spec` and puts the app in `dist/`.
+The script uses the PyInstaller of the Python that runs it, not a different one on the path.
+PyInstaller puts each package that the app can import into the app. Thus `BuildPackages` stops the
+build when this Python has a package that no lock pins, or a package at a different version.
+The message names each package and the command that removes it.
 Then `AppCheck` examines the app. It looks for the program, the bundle id, the version, the
-window files, the icon, the sound and `CHANGELOG.md`. It starts the Claude program that the
-app carries, and it verifies the signature. Then it starts the app with `--check-window`.
+window files, the icon, the sound and `CHANGELOG.md`. It makes sure that the app has no package
+that only builds other packages (`build_app.BUILD_ONLY`, for example setuptools). It starts the
+Claude program that the app carries, and it verifies the signature. Then it starts the app with
+`--check-window`.
 To check an app that is already built, use `python scripts/build_app.py --check`.
 
 The window check loads the whole window off-screen for a few seconds and reports each problem

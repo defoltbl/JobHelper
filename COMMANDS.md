@@ -542,6 +542,7 @@ Or just open the app (`python app_qt.py`) and use **Run search** / **Scan email*
 | `data/vault.json` | Which key this data belongs to (no secret inside) |
 | `data/integrity.json` | Signatures for the tamper check |
 | `requirements.lock` | Hash-pinned package list |
+| `requirements-build.lock` | Hash-pinned build tools (PyInstaller), only for `scripts/build_app.py` |
 
 The encrypted files cannot be opened in a text editor or database viewer; use the
 app, `python status.py list` / `responses`, or `python status.py security restore`.
@@ -750,5 +751,6 @@ python status.py security restore data/backups/<backup> ~/Desktop/restored   # d
 
 ```bash
 pip install --require-hashes -r requirements.lock   # install exactly the locked, hash-checked packages
-python scripts/lock_requirements.py                  # refresh the lock after changing requirements.txt
+pip install --require-hashes -r requirements.lock -r requirements-build.lock   # also the tools that build the app
+python scripts/lock_requirements.py                  # refresh both locks after changing a requirements file
 ```

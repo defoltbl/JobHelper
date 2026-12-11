@@ -1,2 +1,3 @@
 # Only for building JobHelper.app (python scripts/build_app.py); the app itself does not need it.
+# scripts/lock_requirements.py pins it and what it needs, with hashes, in requirements-build.lock.
 pyinstaller==6.22.3

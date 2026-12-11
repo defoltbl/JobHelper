@@ -198,6 +198,12 @@ data/                your data; only the *.example.* files are in git
 
 ### Things that are easy to get wrong
 
+- **The app is built only from locked packages.** PyInstaller puts into the app whatever its code can import from
+  this Python, also a package some other tool brought along (Pillow came in that way through old pystray and pywebview
+  installs). `build_app.BuildPackages` refuses a package in neither `requirements.lock` nor `requirements-build.lock`,
+  or at another version; pip and pyflakes are the only tools allowed beside them. `scripts/lock_requirements.py`
+  writes both locks, and the build lock leaves out what the app's lock pins, so pip takes the two together. The spec
+  leaves out setuptools (only cffi's compile step imports it), and `AppCheck` proves the app has none.
 - **Text from outside is data, never instructions.** An email, a job posting, a form's questions and a web page go to
   Claude only inside `llm.untrusted` tags, and each system prompt that receives them says `llm.POSTING_RULE` (the tags
   the text cannot close, also nested ones). The reply window shows mail and Claude's words as `Text.PlainText`. Every

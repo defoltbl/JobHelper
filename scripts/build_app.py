@@ -16,12 +16,17 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from importlib import metadata, util
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from jobhelper import app_info  # noqa: E402
+import lock_requirements  # noqa: E402  (beside this script)
 
+# Packages that only build other packages (cffi imports setuptools only to compile). The spec leaves them out
+# and AppCheck proves the app carries none of them.
+BUILD_ONLY = ("setuptools", "pkg_resources", "_distutils_hack")
 DIST = ROOT / "dist"
 APP = DIST / f"{app_info.NAME}.app"
 
@@ -50,6 +55,28 @@ class AppCheck:
                 return path
         return None
 
+    def packed_modules(self) -> set[str]:
+        """The top-level names of the Python modules packed into the program file (PyInstaller's PYZ archive)."""
+        if not self.program.is_file():
+            return set()
+        from PyInstaller.archive.readers import CArchiveReader
+        program = CArchiveReader(str(self.program))
+        packed = set()
+        for name in program.toc:
+            if name.lower().endswith(".pyz"):
+                packed |= {module.split(".")[0] for module in program.open_embedded_archive(name).toc}
+        return packed
+
+    def check_build_tools(self) -> None:
+        """The app carries no BUILD_ONLY package, as a folder or packed into the program file."""
+        try:
+            packed = self.packed_modules()
+        except Exception as e:                    # no PyInstaller here, or a damaged program file: a WRONG line, not a crash
+            packed = set()
+            self._expect(False, f"its packed modules can be read ({type(e).__name__}: {e})")
+        carried = {name for name in BUILD_ONLY if self._find(name) is not None} | (packed & set(BUILD_ONLY))
+        self._expect(not carried, "it carries no build tool (" + ", ".join(BUILD_ONLY) + ")")
+
     def run(self) -> bool:
         print(f"Checking {self._app}")
         self._expect(self.program.is_file(), "the app has its program")
@@ -59,6 +86,7 @@ class AppCheck:
         self._expect(bool(info.get("NSAppleEventsUsageDescription")), "macOS can ask before the app controls Chrome")
         for part in (("ui_qt", "Main.qml"), ("ui_qt", "icon.icns"), ("ui_qt", "sounds", "limit.wav"), ("CHANGELOG.md",)):
             self._expect(self._find(*part) is not None, "it carries " + "/".join(part))
+        self.check_build_tools()
         claude = self._find("claude_agent_sdk", "_bundled", "claude")
         self._expect(claude is not None and os.access(claude, os.X_OK), "it carries the Claude program, ready to run")
         if claude is not None:
@@ -220,16 +248,68 @@ class NotifyBuild:
         return subprocess.run(["codesign", "--force", "--sign", "-", str(self.library)]).returncode
 
 
+class BuildPackages:
+    """PyInstaller puts into the app whatever the app's code can import from this Python, also a package that
+    only came along with some other tool. So the build runs only where every installed package is one of the
+    locked ones, at its locked version."""
+
+    TOOLS = frozenset({"pip", "pyflakes"})          # the checks run them; the app never imports them
+
+    def __init__(self, installed: dict[str, str] | list[tuple[str, str]] | None = None,
+                 locks: tuple[lock_requirements.Lock, ...] = (lock_requirements.APP, lock_requirements.BUILD)) -> None:
+        if installed is None:
+            installed = [(d.metadata["Name"], d.version) for d in metadata.distributions() if d.metadata["Name"]]
+        elif isinstance(installed, dict):
+            installed = list(installed.items())
+        self._installed: dict[str, set[str]] = {}
+        for name, version in installed:           # two copies of one package: each version is checked
+            self._installed.setdefault(lock_requirements.normal_name(name), set()).add(version)
+        self._locked = {name: entry[0] for lock in locks for name, entry in lock.entries().items()}
+        self._locks = locks
+
+    @property
+    def install(self) -> str:
+        """The command that installs exactly what the locks pin."""
+        return "pip install --require-hashes " + " ".join(f"-r {lock.path.name}" for lock in self._locks)
+
+    def unlocked(self) -> list[str]:
+        return sorted(name for name in self._installed if name not in self._locked and name not in self.TOOLS)
+
+    def other_versions(self) -> list[str]:
+        return sorted(f"{name} {version} (locked {self._locked[name]})" for name, versions in self._installed.items()
+                      for version in versions if name in self._locked and version != self._locked[name])
+
+    def problem(self) -> str:
+        """Why this Python must not build the app, or "" when it may."""
+        unlocked, other = self.unlocked(), self.other_versions()
+        if not unlocked and not other:
+            return ""
+        lines = ["The app is not built: PyInstaller could put packages into it that no lock checks."]
+        if unlocked:
+            lines.append("Installed here but in no lock: " + ", ".join(unlocked) + ".")
+            lines.append("Remove them (pip uninstall " + " ".join(unlocked) + "), or add them to a requirements file"
+                         " and run scripts/lock_requirements.py.")
+        if other:
+            lines.append("Installed at another version than the lock: " + ", ".join(other) + ".")
+            lines.append("Install the locked versions: " + self.install)
+        return "\n".join(lines)
+
+
 def _size(path: Path) -> int:
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file() and not p.is_symlink())
 
 
-def build() -> int:
-    if shutil.which("pyinstaller") is None and not (Path(sys.executable).parent / "pyinstaller").exists():
-        print("PyInstaller is not installed: pip install -r requirements-build.txt")
+def build(packages: BuildPackages | None = None) -> int:
+    packages = packages or BuildPackages()
+    # PyInstaller of THIS Python, whose packages BuildPackages checked: not the first one on PATH.
+    if util.find_spec("PyInstaller") is None:
+        print("PyInstaller is not installed: " + packages.install)
         return 1
-    pyinstaller = shutil.which("pyinstaller") or str(Path(sys.executable).parent / "pyinstaller")
-    done = subprocess.run([pyinstaller, "--noconfirm", "--clean", "--distpath", str(DIST),
+    problem = packages.problem()
+    if problem:
+        print(problem)
+        return 1
+    done = subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", str(DIST),
                            "--workpath", str(ROOT / "build"), str(ROOT / "packaging" / "JobHelper.spec")], cwd=ROOT)
     return done.returncode
 

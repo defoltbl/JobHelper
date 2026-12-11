@@ -7,6 +7,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 
 ## Unreleased
 
+- **Building the app:** the build now stops when an unknown package is installed. The built app no longer carries Pillow or setuptools. Before, leftover packages could go into the app.
 - **Usage card:** the timer that asks Claude every minute now runs only while the JobHelper window is in front. A window on another Space or behind other apps no longer asks. When the window comes to the front and the figures are more than 10 minutes old, it still asks. Before, a hidden window kept asking Claude.
 - **New Jobs:** **Mark applied** keeps the list open, and the row leaves it. A copy of the same role from another board is no longer deleted: it moves to **Not interested**, and **Restore** brings it back (a restored copy is not moved again). The message says "Moved to Applications (waiting). Also removed the linkedin copy of the same role – it is under Not interested." and names each board as the Source column shows it. Before, the copy was deleted.
 - **New Jobs:** the group chips (**all**, **not interested** …) also show when New Jobs is empty but jobs are under **Not interested**. Before, they were hidden and you could not reach those jobs.
