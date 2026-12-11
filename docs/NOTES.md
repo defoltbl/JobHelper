@@ -68,6 +68,11 @@ A few decisions worth highlighting, each with the problem that led to it.
   installs it on your Mac. If you give a built JobHelper.app to another person, add the LGPL
   text and a notice that the app uses Qt and PySide6, and let that person replace those
   libraries. The built app also contains the Claude Code program, which has its own terms.
+- The built app also contains the start program (bootloader) of PyInstaller. PyInstaller is
+  under the GPL-2.0-or-later. An exception lets apps contain its start program and the files
+  that load the app. Thus these files do not put the GPL on JobHelper.app. The run-time hooks
+  and run-time modules of PyInstaller in the app are under the Apache-2.0. If you give the app
+  to another person, add that licence text too.
 
 **Finding and scoring jobs**
 
