@@ -211,9 +211,9 @@ def cmd_sync(args) -> int:
     days = args.days or config.scan_days()
     _say_reading_inbox(f", last {days} days – read-only, nothing is sent or deleted …")
     stats = scan_inbox(jobs, days)
-    pruned = agent5_responses.after_scan(jobs)         # leads now applied to are dropped
+    pruned = agent5_responses.after_scan(jobs)         # leads now applied to go to Not interested
     if pruned:
-        print(f"  · removed {len(pruned)} lead(s) from new_jobs you've applied to")
+        print(f"  · moved {len(pruned)} lead(s) to Not interested: you've applied to them")
     store.save_jobs(jobs)
     agent4_tracker.render_all(jobs)
     agent5_responses.build_report(jobs)
@@ -288,11 +288,11 @@ def cmd_repair_statuses(_args) -> int:
 
 def cmd_prune(_args) -> int:
     jobs = store.load_jobs()
-    removed = agent2_search.prune_applied_leads(jobs)
+    moved = agent2_search.prune_applied_leads(jobs)
     store.save_jobs(jobs)
     agent4_tracker.render_all(jobs)
-    print(f"Removed {len(removed)} lead(s) from new_jobs you've already applied to:")
-    for j in removed:
+    print(f"Moved {len(moved)} lead(s) to Not interested, as you've already applied to them:")
+    for j in moved:
         print(f"   {j['company']} – {j['title']}")
     return 0
 
@@ -484,7 +484,7 @@ def main() -> int:
     p_sync.set_defaults(func=cmd_sync)
 
     sub.add_parser("rebuild", help="Regenerate the Excel table").set_defaults(func=cmd_rebuild)
-    sub.add_parser("prune", help="Remove new_jobs leads you've already applied to").set_defaults(func=cmd_prune)
+    sub.add_parser("prune", help="Move leads you've already applied to into Not interested").set_defaults(func=cmd_prune)
     sub.add_parser("repair-statuses", help="Fix jobs whose status the app does not know (they show in no list)").set_defaults(func=cmd_repair_statuses)
 
     p_resp = sub.add_parser("responses", help="Show rejection/response analytics (Agent 5)")

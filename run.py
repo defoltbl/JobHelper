@@ -133,7 +133,7 @@ def _pipeline(args: argparse.Namespace, saved: dict) -> int:
     # ── Prune leads for roles you've already applied to ─────────────────
     pruned = agent2_search.prune_applied_leads(jobs)
     if pruned:
-        print(f"   🧹 removed {len(pruned)} lead(s) you've already applied to")
+        print(f"   🧹 moved {len(pruned)} lead(s) to Not interested: you've already applied to them")
         store.save_jobs(jobs)
 
     # ── Import your own cover letters (link + seed past applications) ────
