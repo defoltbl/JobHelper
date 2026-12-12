@@ -47,7 +47,7 @@ SYSTEM = (
     "experience that is not in the master CV. Use an en dash (–), never an em dash, "
     "and no emojis. You have no tools and no file access here: do not try to open, "
     "unzip, edit or convert any file. Another program builds the .docx from your "
-    "answer. Reply once, with only the JSON object. " + llm.POSTING_RULE
+    "answer. Reply once, with only the JSON object. " + llm.POSTING_RULE + " " + llm.PERSON_RULE
 )
 
 PROMPT = """Write the new PROFILE text and KEY SKILLS rows for the job posting below. The
@@ -126,15 +126,14 @@ def unverified_terms(master_text: str, posting: str = "") -> list[str]:
             terms.append(term)
     path = config.CV_INSTRUCTION
     if path.exists():
-        m = re.search(r"Not in the master[^:]*:\s*(.+?)\.\s", path.read_text(encoding="utf-8"))
+        m = re.search(r"Not in the master[^:]*:\s*(.+?)\.(?:\s|\Z)", path.read_text(encoding="utf-8"))   # the file may end the list
         if m:
             for raw in m.group(1).split(","):
                 for t in re.split(r"/", raw):
                     t = re.sub(r"\b(administration)\b", "", t).strip()
                     if t and t not in terms:
                         terms.append(t)
-    low = master_text.lower()
-    return [t for t in terms if not re.search(rf"(?<![a-z0-9]){re.escape(t.lower())}(?![a-z0-9])", low)]
+    return [t for t in terms if not mentions(master_text, t)]
 
 
 _FILLER = set("""the and for with you your our are will have has this that from into about over under more most very also such than then
@@ -642,7 +641,7 @@ def tailor(job: dict[str, Any], cv_text: str, master_path) -> str:
     profile, skills, role_short, feedback = "", [], "", ""
     for _attempt in range(2):
         data = llm.ask_json(PROMPT.format(
-            rules=load_rules(cv_text), cv_text=cv_text[:12000],
+            rules=load_rules(cv_text), cv_text=llm.untrusted("cv", cv_text[:12000]),
             master_rows="\n".join(f"- {r}" for r in m_rows) or "(none)",
             **llm.posting_parts(job),
             description=llm.untrusted("posting", description), feedback=feedback, max_profile=MAX_PROFILE_CHARS,

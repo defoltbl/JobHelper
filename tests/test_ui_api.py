@@ -343,6 +343,20 @@ def test_job_window_says_why_a_good_score_has_no_documents(api):
     assert api.job_detail("h")["hold"] == ""
 
 
+def test_job_window_says_why_a_letter_came_without_its_cv(api):
+    """A search wrote the letter but not the CV: the reason was saved, and the window hid it because a letter was there."""
+    why = "The CV could not be written: Word could not open the master CV. Write it again from this window."
+    store.save_jobs([store.new_job(id="c", title="Dev", company="Acme", match_score=80, status="letter_ready",
+                                   cover_letter_file="L_c.docx", hold=why)])
+    jobs = store.load_jobs()
+    jobs[0]["hold"] = why
+    store.save_jobs(jobs)
+    assert api.job_detail("c")["hold"] == why
+    jobs[0]["tailored_cv_file"] = "CV_c.docx"                        # both documents: nothing is missing to explain
+    store.save_jobs(jobs)
+    assert api.job_detail("c")["hold"] == ""
+
+
 # ── show a document in its folder ───────────────────────────────────────────
 def test_show_in_folder_reveals_the_pdf_when_there_is_one(api, monkeypatch):
     shown = []
@@ -855,7 +869,8 @@ def test_a_failure_while_writing_documents_is_said_and_changes_nothing(isolate_d
     monkeypatch.setattr(agent3_letters, "_make_letter", lambda *a: (_ for _ in ()).throw(RuntimeError("no connection")))
     api = ui_api.Api()
     result = api.write_documents("a")
-    assert result["ok"] is False and result["msg"] == "The letter could not be written: no connection. Write it again from this window."
+    assert result["ok"] is False and result["msg"] == ("The CV could not be written: no connection. The letter could not be "
+                                                       "written: no connection. Write them again from this window.")
     job = store.find(store.load_jobs(), "a")
     assert job["status"] == "found" and not job["tailored_cv_file"] and not job["cover_letter_file"]
     monkeypatch.setattr(agent3_letters, "generate_for", lambda *a, **k: (_ for _ in ()).throw(llm.LimitReached("Claude's 5-hour limit is used up.")))

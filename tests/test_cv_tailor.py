@@ -68,6 +68,20 @@ def test_unverified_tech_is_rejected_and_stripped():
     assert new_rows[0]["items"] == "Docker, Docker Compose (multi-service stacks)"
 
 
+def test_a_never_claim_list_at_the_very_end_of_the_rules_is_read(isolate_data):
+    """#146: the list needed a space after its last period, so a rules file that ended right there read nothing."""
+    config.CV_INSTRUCTION.write_text("## 2. Skills\nNot in the master CV: Zabbix, Nagios/Icinga administration.", encoding="utf-8")
+    terms = cv_tailor.unverified_terms("Jane Doe\nAnalyst – Python, SQL")
+    assert {"Zabbix", "Nagios", "Icinga"} <= set(terms)
+    assert "Zabbix" not in cv_tailor.unverified_terms("Jane Doe\nMonitoring with Zabbix")
+
+
+def test_a_term_the_cv_names_only_inside_a_longer_word_stays_unverified(isolate_data):
+    """#146: one whole-word rule (claims.mentions) for both lists; the CV's own word drops a term, a longer word does not."""
+    terms = cv_tailor.unverified_terms("Jane Doe\nBuilt Bashful tools; streamed events with KAFKA.")
+    assert "Bash" in terms and "Kafka" not in terms
+
+
 def test_clean_removes_em_dash_and_emoji():
     assert cv_tailor.clean("Azure — App Service 🚀") == "Azure – App Service"
 

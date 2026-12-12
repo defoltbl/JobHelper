@@ -84,7 +84,7 @@ def test_scoring_again_sends_the_same_text_for_a_posting_without_one(isolate_dat
 
 def test_a_limit_wait_is_one_object_for_scoring_and_writing():
     waits, calls = [], []
-    wait = agent3_letters.LimitWait(waits.append)
+    wait = llm.LimitWait(waits.append)
 
     def step():
         calls.append(1)

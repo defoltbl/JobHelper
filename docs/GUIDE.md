@@ -1698,7 +1698,7 @@ question (Table 12.1).
 | An advert or newsletter that only shares a common word with a company's name ("International", "Praha"), or mentions a brand somewhere in its text | No |
 
 Claude then reads each chosen message and decides whether it is an invitation, a rejection, an
-offer, or an automatic confirmation. A message that turns out to be none of these is not filed.
+offer, or an automatic confirmation. A message that Claude says is not a reply is not filed. The exception is a message that matches a job you track and whose words are a clear rejection: it is filed as a rejection. The app also remembers such a message in its own list, so it does not ask about it again. The mailbox does not change. When Claude's answer about a message cannot be read, the app asks again at the next scans, up to three times in all. Then it files the message by its words and does not ask about it again. A message that matches a job you track can be filed as a rejection, an interview, a test task, an offer, a confirmation or other. A message with no job is filed only when it is a clear rejection.
 
 ### When a scan fails
 
