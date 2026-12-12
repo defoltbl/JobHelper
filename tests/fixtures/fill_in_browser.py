@@ -11,7 +11,8 @@ setup: {"details": {...}, "jobs": [...], "job_id": "", "answers": {"question": [
         "choices": {"question": "the option or number Claude would choose"},
         "edit": {"field id": "what the person types over the assistant's answer, before asking it to remember"},
         "files": {"tailored_cvs/CV_Vantor.pdf": 3000} (files made in the data folder, with this many bytes), "opened": "id of the job whose posting was opened from the app",
-        "review": true, "problems": [what Claude would find in the review], "skip": ["words of fields to leave out"]}
+        "review": true, "problems": [what Claude would find in the review], "skip": ["words of fields to leave out"],
+        "slow_read": ms (files.html reads each chosen file this much later: the state waits for the page's own work)}
 out:   {"result": what Api.assistant_fill returned, "state": every field's value afterwards,
         "sent": bool, "clicked": bool, "asked": the questions that went to Claude}
 """
@@ -52,7 +53,7 @@ STATE = r"""
   }
   walk(document);
   return JSON.stringify({fields: out, sent: !!window.sent, clicked: !!window.clicked, kept: window.state || null,
-                         menus: window.chosen || {}, opened: window.opened || []});
+                         menus: window.chosen || {}, opened: window.opened || [], busy: window.busy || 0});
 })()
 """
 
@@ -151,7 +152,7 @@ def main() -> int:
         """The page's fields as STATE reads them, waited for: right after the app changed the page, the engine can answer
         nothing for a moment, and one such empty answer failed a test at random (#65)."""
         began = time.monotonic()
-        deadline, tries = began + STATE_TOTAL, 0
+        deadline, tries, busy = began + STATE_TOTAL, 0, False
         while time.monotonic() < deadline:    # a total time: an engine that gives no answer at all cannot hold it longer
             tries += 1
             if blanks:                  # the test's empty answer, in place of the page's
@@ -164,10 +165,15 @@ def main() -> int:
                 said = run(STATE, deadline - time.monotonic())
             if said:
                 try:
-                    return {**json.loads(said), "tries": tries}
+                    state = json.loads(said)
                 except json.JSONDecodeError:
-                    pass
+                    state = None
+                if state is not None and not state["busy"]:     # work the page still does (a file it reads) ends first (#143)
+                    return {**state, "tries": tries}
+                busy = bool(state and state["busy"])
             pause(STATE_WAIT)
+        if busy:
+            raise RuntimeError(f"The page was still busy after {STATE_TOTAL:.0f} seconds ({tries} tries): its own work never ended.")
         raise RuntimeError(f"The page gave no state in {STATE_TOTAL:.0f} seconds ({tries} tries, "
                            f"{time.monotonic() - began:.1f} s waited): its engine stopped answering.")
 
@@ -184,6 +190,8 @@ def main() -> int:
         def go():
             if silent:                  # the test of a silent engine reads only the state: no form work before it to wait for
                 page_state()
+            if setup.get("slow_read"):     # for a test: each file the page reads arrives this many ms late (#143)
+                run("window.slowRead = %d" % int(setup["slow_read"]))
             api = ui_api.Api()
             if setup.get("opened"):
                 api.open_url = None

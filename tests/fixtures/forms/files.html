@@ -21,16 +21,20 @@
   <button id="send" type="submit" onclick="window.clicked = true">Apply</button>
 </form>
 <script>
-  window.state = {};
+  window.state = {}; window.busy = 0;                      // busy: file reads not yet done (the test area waits for 0, #143)
+  window.slowRead = window.slowRead || 0;                  // a test can make each read take this many ms longer
   document.querySelectorAll('input[type=file]').forEach(function (el) {
     el.addEventListener('change', function () {            // what a page does with a chosen file: it reads it
       var file = el.files[0];
       if (!file) return;
+      window.busy++;
       file.arrayBuffer().then(function (buf) {
+        return new Promise(function (done) { setTimeout(function () { done(buf); }, window.slowRead); });
+      }).then(function (buf) {
         var bytes = new Uint8Array(buf), sum = 0;
         for (var i = 0; i < bytes.length; i++) sum = (sum + bytes[i]) % 65521;
         window.state[el.id] = {name: file.name, size: file.size, type: file.type, sum: sum};
-      });
+      }).finally(function () { window.busy--; });
     });
   });
 </script>
