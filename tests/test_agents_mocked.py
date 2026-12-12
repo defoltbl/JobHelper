@@ -198,7 +198,7 @@ def test_no_documents_are_written_for_a_posting_without_a_company(isolate_data, 
     nameless, named = jobs
     assert nameless["cover_letter_file"] == "" and nameless["status"] == "found" and nameless["match_score"] == 75
     assert nameless["hold"] == agent3_letters.NO_COMPANY and nameless.get("doc_attempts", 0) == 0
-    assert named["company"] == "Thales DIS s.r.o" and named["status"] == "letter_ready" and "hold" not in named   # name found in the text
+    assert named["company"] == "Thales DIS s.r.o" and named["status"] == "letter_ready" and not named.get("hold")   # name found in the text
     assert stats["letters"] == 1 and len(wrote) == 1
     assert "no company name in the posting" in capsys.readouterr().out
 
@@ -210,7 +210,7 @@ def test_the_hold_is_lifted_once_the_company_is_known(isolate_data, monkeypatch)
     assert job["hold"] and job["cover_letter_file"] == ""
     job["company"] = "Acme"                                           # you filled it in, or a later search found it
     agent3_letters.process([job], {}, threshold=60)
-    assert "hold" not in job and job["status"] == "letter_ready"
+    assert not job.get("hold") and job["status"] == "letter_ready"
 
 
 # ── the app's own checks on a score ─────────────────────────────────────────

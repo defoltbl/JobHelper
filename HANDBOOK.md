@@ -198,6 +198,21 @@ data/                your data; only the *.example.* files are in git
 
 ### Things that are easy to get wrong
 
+- **A reply is `is_response` `True` or the text "true"** (`agent5_responses.process_inbox`). The string "false" is true
+  in Python, so any other value is no reply. A mail that Claude does not call a reply is filed as a rejection by its
+  wording only when it matches a tracked job; otherwise the app only remembers it as read (`_file_by_wording`).
+- **A retry of a model answer has a cap.** The limit wait is `llm.LimitWait` (`MOST_WAITS`); only an unreadable answer about
+  a mail is a try: it is counted in the `tries` table and stops at `agent5_responses.MOST_TRIES`. Then the wording
+  decides: all the wording rules for a mail with a tracked job, only a clear rejection for a mail with no job. Other
+  errors (a paid key, a crash of the Claude program) use up no try, and a paid key stops the scan. Never
+  write a loop with no end around `llm.ask`.
+- **The person's own text is fenced in four places so far:** the practice feedback, the form review, the adapted CV
+  and the profile note. The cover letter, the form answers, the interview preparation and the CV reading still send the
+  CV without the fence (a follow-up). The text goes to a prompt inside `llm.untrusted`
+  with the labels in `llm.PERSON_LABELS` (`cv`, `practice`), and the system prompt says `llm.PERSON_RULE`. A JSON error
+  never quotes the reply, as it can hold the CV.
+- **One rule for "the CV names this term":** `claims.mentions` (whole word). A plain substring check lets "Sapwick"
+  clear "SAP". `cover_letter.unverified_terms` and `cv_tailor` both ask it.
 - **The app is built only from locked packages.** PyInstaller puts into the app whatever its code can import from
   this Python, also a package some other tool brought along (Pillow came in that way through old pystray and pywebview
   installs). `build_app.BuildPackages` refuses a package in neither `requirements.lock` nor `requirements-build.lock`,
@@ -703,9 +718,11 @@ data/                your data; only the *.example.* files are in git
   one of its longer names in `_INSIDE` ("Golang", "GitHub", "PyQt", "PySpark", "VueJS"); an abbreviation in capitals
   counts anywhere ("SQL" in "PostgreSQL").
   `enforce` drops a KEY SKILLS item the master does not back, so a rule that is too strict loses real skills unseen.
-- **A document that could not be written says why** (`agent3_letters.failed_note` into `job["hold"]`), never a bare "try
-  again". The job window shows `hold` only while there is no letter (`api_jobs`), so a failed CV is named only in the
-  message of Write; the CV and the letter share one `hold`, and the later failure is the one kept.
+- **A document that could not be written says why** (`agent3_letters.DocumentFailures` into `job["hold"]`), never a bare "try
+  again". The rule for what the window shows belongs to `agent3_letters.shown_hold` (`api_jobs.job_detail` only asks it): no letter, the line
+  shows; a letter but no adapted CV, it shows unless it says nothing was written (`NO_COMPANY`, `NO_TEXT`); both
+  documents, no line. The CV and the letter share one `hold`: when both fail, the line keeps both reasons. Each pass
+  that writes documents clears the old line.
 - **"Not known" is not "signed out"** (`SystemService.connections`: `claude_unsure`, `claude_msg`): a `claude auth status`
   that times out or cannot be run says so, a run is refused without offering Account, the start-up check leaves Claude
   out (`selfCheckFor`), and the welcome card offers **Check again** (busy, `checkingAgain`, until the answer). A run start

@@ -1,10 +1,10 @@
-"""Agent 5 — analyze application responses and build a database.
+"""Agent 5 – analyze application responses and build a database.
 
 Reads inbox replies (read-only), classifies each as rejection / interview /
 offer / assessment / acknowledgment, extracts a categorised rejection reason
 when present, stores everything in a SQLite database (data/responses.db), and
-updates the tracked job's status. Then produces analytics — response rate,
-rejection-reason breakdown — as a console report and an Excel file.
+updates the tracked job's status. Then produces analytics – response rate,
+rejection-reason breakdown – as a console report and an Excel file.
 """
 from __future__ import annotations
 
@@ -51,17 +51,6 @@ def email_text(sender: str, subject: str, body: str) -> str:
     return llm.untrusted("email", f"From: {str(sender)[:HEADER_SHOWN]}\nSubject: {str(subject)[:HEADER_SHOWN]}\nBody:\n{str(body)[:BODY_SHOWN]}")
 
 
-def _ask_waiting(on_limit, call):
-    """Run one model step; on a hit limit wait (if the caller can) and try again."""
-    while True:
-        try:
-            return call()
-        except llm.LimitReached as e:
-            if on_limit is None:
-                raise
-            on_limit(e)
-
-
 STAGES = ("rejection", "interview", "assessment", "offer", "acknowledged", "other")
 # A date to remember that an email put on the job (not you): a newer email may move it.
 EVENT_FROM_EMAIL = "email"
@@ -69,6 +58,7 @@ _TEXTS = ("company", "role", "rejection_reason", "rejection_category", "sentimen
 _MOST = {"company": 120, "role": 120, "rejection_reason": 300, "next_step": 300, "summary": 300}   # Claude's words, kept short
 _MOST_OTHER = 200                         # any other text field Claude fills in
 HEADER_SHOWN, BODY_SHOWN = 300, 3000      # how much of a sender, a subject and a body Claude is shown
+MOST_TRIES = 3                            # unreadable answers about one email before its wording decides (each is a call)
 
 
 def tidy(result: dict[str, Any]) -> dict[str, Any]:
@@ -221,7 +211,8 @@ def _file_reply(msg: dict[str, Any], result: dict[str, Any], guess: dict[str, An
     if guess:
         cur = guess.get("status", "found")
         new_status = email_client.status_after(cur, stage)
-        if new_status and not set_by_hand_since(guess, msg["date"]):
+        # a second rejection for a rejected job is no change: no second note, no new date, no count
+        if new_status and new_status != cur and not set_by_hand_since(guess, msg["date"]):
             if cur in store.LEAD_STATUSES and not guess.get("date_applied"):
                 # the company wrote back, so you applied: the reply's day is the best date known
                 arrived = db.received_at(msg["date"])
@@ -378,6 +369,23 @@ def _read_before(msg: dict[str, Any], stored: dict[str, dict[str, Any]]) -> bool
     return True
 
 
+def _says_reply(is_response: Any) -> bool:
+    """The model's "is_response" as a yes: True or the text "true" (any case); anything else ("false", None, 1) is no."""
+    return is_response is True or (isinstance(is_response, str) and is_response.strip().lower() == "true")
+
+
+def _file_by_rules(msg: dict[str, Any], guess: dict[str, Any] | None, jobs: list[dict[str, Any]], stats: ScanStats,
+                   any_stage: bool, needs_job: bool) -> None:
+    """File an email by its wording alone – by any stage the rules find, or only when it clearly says rejection – then
+    mark it read either way (filed and saved before it counts as read). With needs_job, a mail no tracked job matched
+    is only marked read: outside mail never adds a record with no job."""
+    text = f"{msg['subject']}\n{msg['body']}"
+    if (guess or not needs_job) and (any_stage or email_client.rejection_wording(text)):
+        _file_reply(msg, {**classify_by_rules(text), "summary": msg["subject"]}, guess, stats)
+        store.save_jobs(jobs)
+    db.mark_seen(msg["msg_id"])
+
+
 def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
                   progress=None, on_limit=None) -> ScanStats:
     """Scan inbox, store responses in the DB, and update job statuses.
@@ -387,6 +395,7 @@ def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
     emails = fetched.messages
     stats = ScanStats(scanned=len(emails), asked=0, warnings=fetched.warnings)
     stored = {r["msg_id"]: r for r in db.all_responses()}
+    wait = llm.LimitWait(on_limit)
     for n, msg in enumerate(emails):
         if progress:
             progress(n, len(emails))
@@ -401,7 +410,7 @@ def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
         guess = email_client.match_job(msg["sender"], msg["subject"], msg["body"], jobs)
         stats.asked += 1
         try:
-            result = _ask_waiting(on_limit, lambda: llm.ask_json(
+            result = wait(lambda: llm.ask_json(
                 PROMPT.format(
                     company=llm.posting_parts(guess, "unknown")["company"],
                     email=email_text(msg["sender"], msg["subject"], msg["body"]),
@@ -410,16 +419,25 @@ def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
                 system=SYSTEM,
                 tag="agent5_responses",
             ))
-        except llm.STOPS_A_RUN:
+        except (*llm.STOPS_A_RUN, llm.PaidApiRefused):
             raise                      # not this email's fault: pause or end the scan, it stays unread (a stuck Claude would cost 5 minutes per email)
-        except Exception as e:  # noqa: BLE001 - one answer that cannot be read: this email is asked again next scan
+        except ValueError as e:  # an answer came back and cannot be read (empty, refused, not JSON): one try of this email
+            from . import trouble
+            trouble.note("reading one email with Claude", RuntimeError(type(e).__name__))
+            if db.add_try(msg["msg_id"]) >= MOST_TRIES:     # never asked for ever: the wording decides, on its job any stage
+                trouble.note("reading one email with Claude", f"no readable answer after {MOST_TRIES} tries, read by its wording")
+                _file_by_rules(msg, guess, jobs, stats, any_stage=bool(guess), needs_job=False)
+            continue
+        except Exception as e:  # noqa: BLE001 - the call itself failed (a crash, an overload): asked again next scan, no try
             from . import trouble
             trouble.note("reading one email with Claude", RuntimeError(type(e).__name__))
             continue
 
-        if not isinstance(result, dict) or not result.get("is_response"):
-            db.mark_seen(msg["msg_id"])  # spent the call – don't reclassify next time
-            continue                   # an answer that is not what was asked for must not end the scan
+        if not isinstance(result, dict) or not _says_reply(result.get("is_response")):
+            # spent the call – don't reclassify next time; an answer that is not what was asked for must not end the scan,
+            # and a clear rejection the model missed ("false", {}) is still filed on its job
+            _file_by_rules(msg, guess, jobs, stats, any_stage=False, needs_job=True)
+            continue
         if guess and str(result.get("role") or "").strip():
             # the model read the role from the body: pick that posting among the company's, not just any of them
             guess = email_client.best_job_for_company_role(guess["company"], str(result["role"]), jobs) or guess
@@ -459,7 +477,7 @@ def repair_unread_bodies(jobs: list[dict[str, Any]], emails: list[dict[str, Any]
             db.upsert_response(rec)
             stats["rejections_found"] += 1
             job = by_id.get(rec.get("job_id") or "")
-            if job and job.get("status") != "rejected":
+            if job and job.get("status") != "rejected" and not set_by_hand_since(job, msg["date"]):   # your later status stays
                 job["status"] = "rejected"
                 job["last_update"] = date.today().isoformat()
                 store.add_note(job, "Rejection found on re-reading an earlier email.")

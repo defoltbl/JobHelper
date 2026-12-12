@@ -147,3 +147,24 @@ def test_the_app_reads_ahead_every_posting_and_the_cv(isolate_data, monkeypatch)
     seen = []
     monkeypatch.setattr(keywords, "read_ahead", lambda texts, pause=0.004: seen.extend(texts) or len(texts))
     assert ui_api.Api().read_ahead() == 3 and seen == ["Python and SQL", "", "Java developer"]
+
+
+@pytest.mark.parametrize("text", [
+    "Add 500 ml of water and rest for an hour.",
+    "The rest of the team works on a node in the network graph.",
+    "Each node keeps the rest of its data; dose: 5 ml.",
+])
+def test_short_names_that_are_ordinary_words_count_only_as_written(text):
+    """"500 ml" counted as Machine Learning, "the rest of the team" as REST and "a node" as Node.js."""
+    assert keywords.extract(text) == []
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("ML Engineer: machine learning in production", ["Machine Learning"]),
+    ("Experience with ML and a RESTful service", ["Machine Learning", "REST"]),
+    ("restful services on node.js", ["REST", "Node.js"]),
+    ("We build a rest api in nodejs", ["REST", "Node.js"]),
+    ("Backend in Node and REST", ["Node.js", "REST"]),
+])
+def test_the_written_forms_of_short_names_still_count(text, expected):
+    assert keywords.extract(text) == expected
