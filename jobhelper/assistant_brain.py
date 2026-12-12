@@ -285,7 +285,8 @@ def asks(action: dict[str, Any], job: dict[str, Any] | None) -> str:
 # ── skills that are a Claude call of their own ──────────────────────────────
 BRIEF_SYSTEM = ("You brief one person before they apply to or talk with a company. You only use the facts given: the posting, the "
                 "person's own notes and the company's earlier messages. What they do not say, you do not say. At most six short "
-                "sentences, plain words, no lists, no emojis; an en dash, never an em dash. " + llm.POSTING_RULE)
+                "sentences, plain words, no lists, no emojis; an en dash, never an em dash. " + llm.POSTING_RULE + " "
+                + llm.PERSON_RULE + " " + llm.EMAIL_RULE)
 
 BRIEF_PROMPT = """Company: {company}
 Role: {title} ({location})
@@ -350,9 +351,7 @@ REVIEW_PROMPT = """The role: {title} at {company}
 The posting says about pay: {pay}
 
 The person's CV:
----
 {cv_text}
----
 
 Facts the person gave:
 {facts}
@@ -368,17 +367,15 @@ REPLY_SYSTEM = ("You draft a short email reply for one job applicant to send the
                 "no subject line. You only use the facts given. Whatever you do not know (a time, a date, a name, a phone number) "
                 "is written in square brackets for the person to fill in, like [time that suits you]. Never promise or claim "
                 "anything the facts do not show. Use an en dash, never an em dash; no emojis. Reply with only the email text. "
-                + llm.POSTING_RULE)
+                + llm.POSTING_RULE + " " + llm.EMAIL_RULE + " " + llm.HINT_RULE)
 
 REPLY_PROMPT = """The role: {title} at {company}
 The applicant's name: {name}
 
 The company's last message ({when}, {stage}):
-Subject: {subject}
-What it says: {summary}
-What they ask for next: {next_step}
+{message}
 
-What the applicant wants to say: {how}"""
+{how}"""
 
 POSTING_SYSTEM = ("You copy facts out of a web page that may be a job posting. You only copy what the page states: never add or guess. "
                   "Reply with only the JSON object. " + llm.POSTING_RULE)
@@ -406,13 +403,16 @@ def _plain(text: Any, most: int = 1500) -> str:
 
 
 def brief(job: dict[str, Any], notes: dict[str, Any], replies: list[dict[str, Any]]) -> str:
-    mine = "\n".join(f"- {k}: {v}" for k, v in (notes or {}).items() if str(v).strip()) or "(none)"
+    longest = max(planner.NOTE_LIMITS.values())                 # a key with no limit of its own (the company's name)
+    mine = "\n".join(f"- {k}: {_plain(v, planner.NOTE_LIMITS.get(k, longest))}" for k, v in (notes or {}).items() if str(v).strip())
     said = "\n".join(f"- {db.received_at(r.get('received_date', '')).date().isoformat()} ({r.get('stage', '')}): {_plain(r.get('summary') or r.get('subject'), 300)}"
-                     for r in replies[:6]) or "(none)"
+                     for r in replies[:6])
     return _plain(llm.ask(BRIEF_PROMPT.format(**llm.posting_parts(job, "not stated"),
                                               status=str(job.get("status", "")).replace("_", " "),
                                               posting=llm.untrusted("posting", str(job.get("description") or "").strip()[:6000] or "(no posting text was saved)"),
-                                              notes=mine, replies=said), system=BRIEF_SYSTEM, tag="assistant"))
+                                              notes=llm.untrusted("mine", mine) if mine else "(none)",
+                                              replies=llm.untrusted("email", said) if said else "(none)"),
+                          system=BRIEF_SYSTEM, tag="assistant"))
 
 
 def advice(numbers: dict[str, Any]) -> str:
@@ -433,12 +433,15 @@ def feedback(job: dict[str, Any], cv_text: str, question: str, basis: str, answe
 
 
 def reply(job: dict[str, Any], message: dict[str, Any], how: str, name: str) -> str:
-    """A reply to the company's last message, for the person to copy and send themselves."""
+    """A reply to the company's last message, for the person to copy and send themselves. What the company wrote is
+    fenced as mail; what the person wants to say is their wish for the text (cover_letter.RewriteHint)."""
+    said = (f"Subject: {_plain(message.get('subject'), 200)}\n"
+            f"What it says: {_plain(message.get('summary'), 800) or '(no summary stored)'}\n"
+            f"What they ask for next: {_plain(message.get('next_step'), 300) or '(nothing stated)'}")
+    how = cover_letter.RewriteHint(how).prompt_line() or "What the applicant wants to say: a polite, positive answer to what they ask."
     text = llm.ask(REPLY_PROMPT.format(**llm.posting_parts(job), name=name or "[your name]",
                                        when=db.received_at(message.get("received_date", "")).date().isoformat(), stage=message.get("stage") or "message",
-                                       subject=_plain(message.get("subject"), 200), summary=_plain(message.get("summary"), 800) or "(no summary stored)",
-                                       next_step=_plain(message.get("next_step"), 300) or "(nothing stated)",
-                                       how=_plain(how, 300) or "a polite, positive answer to what they ask"), system=REPLY_SYSTEM, tag="assistant")
+                                       message=llm.untrusted("email", said), how=how), system=REPLY_SYSTEM, tag="assistant")
     return en_dashes(str(text or "")).strip()[:2000]
 
 
@@ -462,7 +465,8 @@ def review(job: dict[str, Any] | None, cv_text: str, facts: str, fields: list[di
         return []
     listing = "\n".join(f"- {f['label']}: {str(f['value'])[:600]}" for f in held[:60])
     data = llm.ask_json(REVIEW_PROMPT.format(**llm.posting_parts(job, "not known"),
-                                             pay=pay or "nothing", cv_text=llm.untrusted("cv", cv_text[:10000]), facts=facts, fields=llm.untrusted("questions", listing)),
+                                             pay=pay or "nothing", cv_text=llm.untrusted("cv", cv_text[:10000]),
+                                             facts=llm.untrusted("mine", facts), fields=llm.untrusted("questions", listing)),
                         system=REVIEW_SYSTEM, tag="assistant")
     names = {f["label"].lower(): f["label"] for f in held}
     out = []

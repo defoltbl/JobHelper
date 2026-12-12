@@ -1414,7 +1414,7 @@ def test_an_answer_is_rewritten_on_request_shown_first_and_saved_after_your_yes(
     monkeypatch.setattr(llm, "ask_json", ask)
     out = api.assistant_talk("make my answer to why northwind more formal")
     assert out["action"] == "confirm" and out["preview"] == "Your reporting is built on SQL, which I use every day." and "Replace the answer to “Why Northwind?”" in out["ask"]
-    assert "What the candidate wants changed: more formal" in seen["prompt"]
+    assert "<hint>\nmore formal\n</hint>" in seen["prompt"], "the wish goes in fenced as the person's hint"
     assert store.find(store.load_jobs(), "nw1")["form_answers"]["items"][0]["answer"].startswith("Because"), "shown, not saved"
     assert api.assistant_confirm(out["pending"])["ok"]
     assert store.find(store.load_jobs(), "nw1")["form_answers"]["items"][0]["answer"] == "Your reporting is built on SQL, which I use every day."

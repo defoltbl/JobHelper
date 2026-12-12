@@ -207,11 +207,17 @@ data/                your data; only the *.example.* files are in git
   decides: all the wording rules for a mail with a tracked job, only a clear rejection for a mail with no job. Other
   errors (a paid key, a crash of the Claude program) use up no try, and a paid key stops the scan. Never
   write a loop with no end around `llm.ask`.
-- **The person's own text is fenced in four places so far:** the practice feedback, the form review, the adapted CV
-  and the profile note. The cover letter, the form answers, the interview preparation and the CV reading still send the
-  CV without the fence (a follow-up). The text goes to a prompt inside `llm.untrusted`
-  with the labels in `llm.PERSON_LABELS` (`cv`, `practice`), and the system prompt says `llm.PERSON_RULE`. A JSON error
-  never quotes the reply, as it can hold the CV.
+- **The person's own text is always fenced:** the practice feedback, the form review, the adapted CV, the profile
+  note, the cover letter, the form answers and choices, the interview preparation, the CV reading and the company
+  brief. The text goes to a prompt inside `llm.untrusted` with the labels in `llm.PERSON_LABELS` (`cv`, `practice`,
+  `mine`; `mine` is what the person wrote beside the CV: notes about their work, their details, their notes about a
+  company), and the system prompt says `llm.PERSON_RULE`. A new prompt with the person's text does the same. A mail goes in only inside `email` tags
+  (the company brief, the reply draft, the interview preparation) with `llm.EMAIL_RULE`; the person's wish for a rewrite
+  (form answer, reply draft) goes in as a `<hint>` (`cover_letter.RewriteHint`) with `llm.HINT_RULE`. The stored form
+  answer in a rewrite and the person's details (`config.facts_block`, capped at `config.MAX_EXPERIENCE_NOTES`) go in
+  inside `mine` in the letter, the form answers, the interview preparation and the form review. `llm.untrusted` takes
+  every app tag (`llm.OWN_TAGS`) out of text inside any fence, so a posting cannot open the person's `mine` fence, and
+  it refuses a label not in `llm.OWN_TAGS`. A JSON error never quotes the reply, as it can hold the CV.
 - **One rule for "the CV names this term":** `claims.mentions` (whole word). A plain substring check lets "Sapwick"
   clear "SAP". `cover_letter.unverified_terms` and `cv_tailor` both ask it.
 - **The app is built only from locked packages.** PyInstaller puts into the app whatever its code can import from

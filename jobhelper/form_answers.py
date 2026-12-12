@@ -29,15 +29,13 @@ SYSTEM = (
     "candidate's CV and the facts given: never invent experience, employers, numbers, dates or "
     "technologies. Answers are in the first person, written style, short: one to four sentences "
     "unless the question asks for more. Use an en dash with spaces, never an em dash, and no "
-    "emojis. Reply with only the JSON object. " + llm.POSTING_RULE
+    "emojis. Reply with only the JSON object. " + llm.POSTING_RULE + " " + llm.PERSON_RULE + " " + llm.HINT_RULE
 )
 
 PROMPT = """Answer the questions of this job's application form for the candidate.
 
 Master CV (the only source of truth about the candidate):
----
 {cv_text}
----
 
 Job:
 - Title: {title}
@@ -127,8 +125,10 @@ def _salary_line(job: dict[str, Any]) -> str:
 
 
 def _with_notes(cv_text: str, notes: str) -> str:
-    """The CV the model reads, with the person's "More about your work" notes, which count as true like the CV."""
-    return cv_text[:12000] + (f"\n\nMore about the candidate's work, in their own words (true; use it like the CV):\n{notes}" if notes else "")
+    """The CV the model reads, with the person's "More about your work" notes, which count as true like the CV: each
+    fenced as the person's own text. The checks of the answer read the raw CV and notes, never this."""
+    return llm.untrusted("cv", cv_text[:12000]) + ("\n\nMore about the candidate's work, in their own words (true; use it like "
+                                                   "the CV):\n" + llm.untrusted("mine", notes) if notes else "")
 
 
 def _unbacked_check(answer: str, unverified: list[str]) -> str:
@@ -165,7 +165,7 @@ def generate(job: dict[str, Any], cv_text: str, questions: list[str], notes: str
         data = llm.ask_json(PROMPT.format(
             cv_text=_with_notes(cv_text, notes), **llm.posting_parts(job),
             description=llm.untrusted("posting", (job.get("description") or "").strip()[:4000] or "(No posting text was saved; use the title and the CV.)"),
-            facts=config.facts_block(cv_text), salary=_salary_line(job), questions=llm.untrusted("questions", numbered), feedback=feedback),
+            facts=llm.untrusted("mine", config.facts_block(cv_text)), salary=_salary_line(job), questions=llm.untrusted("questions", numbered), feedback=feedback),
             system=SYSTEM, tag="form_answers")
         items = _clean(data, questions)
         if not any(i["answer"] for i in items):
@@ -201,21 +201,16 @@ REWRITE_PROMPT = """Rewrite ONE answer of a job application form the way the can
 keep every fact and add none.
 
 Master CV (the only source of truth about the candidate):
----
 {cv_text}
----
 
 Job: {title} at {company}
 
 The form's question: {question}
 
 The answer as it is now:
----
 {answer}
----
 
-What the candidate wants changed: {how}
-
+{hint}
 Return JSON with exactly this shape:
 {{"answer": "<the rewritten answer, first person>"}}"""
 
@@ -225,13 +220,14 @@ def rewrite(job: dict[str, Any], cv_text: str, question: str, answer: str, how: 
     Raises ValueError when there is nothing to rewrite or the reply is unusable."""
     if not str(answer or "").strip():
         raise ValueError("There is no answer to rewrite yet. Draft it first.")
+    wish = cover_letter.RewriteHint(how)
     data = llm.ask_json(REWRITE_PROMPT.format(
         cv_text=_with_notes(cv_text, notes), **llm.posting_parts(job), question=llm.untrusted("questions", str(question).strip()[:MAX_QUESTION]),
-        answer=str(answer).strip()[:MAX_ANSWER], how=" ".join(str(how).split())[:300]), system=SYSTEM, tag="form_answers")
+        answer=llm.untrusted("mine", str(answer).strip()[:MAX_ANSWER]), hint=wish.prompt_line()), system=SYSTEM, tag="form_answers")
     new = cover_letter.clean(str((data or {}).get("answer", "") if isinstance(data, dict) else "")).strip()[:MAX_ANSWER]
     if not new:
         raise ValueError("The model returned no answer.")
-    known = cover_letter.figure_sources(job, cv_text, own=(notes, _salary_line(job), str(how)))
+    known = cover_letter.figure_sources(job, cv_text, own=(notes, _salary_line(job), wish.own))     # what it leaves out backs nothing
     flagged_before = set(_invented(str(answer), known, str(question)))        # an earlier answer backs only what it may
     alone, with_old = _invented(new, known, str(question)), set(_invented(new, known, str(question), str(answer)))
     figures = [f for f in alone if f in flagged_before or f in with_old]
