@@ -852,7 +852,9 @@ def test_a_long_hostile_iban_gap_or_mixed_word_is_read_at_once(value):
     form_fill.PrivateShape(value)
     _reviewed({"label": "Notes", "value": value})
     form_fill._private({"label": value, "hint": value, "name": value, "id": value})
-    assert time.perf_counter() - start < 1.5
+    # ~0.6 s here, and it grows in line with the length; CI is ~3x slower (1.5 s failed there once), and a pattern that
+    # grows with the square of the length takes minutes at this size, so 4 s still catches one (the same bound as above)
+    assert time.perf_counter() - start < 4.0
 
 
 # K. round 3: bracket hints, more Cyrillic forms, modifier letters, CJK next to Latin words
