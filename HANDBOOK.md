@@ -159,6 +159,7 @@ data/                your data; only the *.example.* files are in git
   `FETCH_TOTAL` seconds in all, checked every `READ_PIECE` bytes (#98); `web.Page.url` is its address after the
   redirects, and a body with no character set is read as requests guesses it. Left on purpose: the checked address is not pinned in the request (the app reads pages for
   one person only), and a proxy set in the environment is still used. `textfmt.fold` is the one accent fold.
+- **One posting that cannot be read is left out, not the board** (#146): `posting.Posting` reads a posting field by field and raises `BadPosting`; `posting.read_each` counts the left-out ones in the log. `web.Deadline` (`DETAILS_TOTAL`, 120 s) limits the reading of the postings' pages for each source in one search. LinkedIn, rate limited (429) or silent on a later page, is named by `LinkedInSource.failures()` as `PartlyRead`.
 - **A source that fails is never "nothing found"** (#76): `agent2_search._collect` names it in the log and in
   `failed` (a career site of many through `JobSource.failures()`); with no answer at all it raises `SourcesDown`.
   A career site read only in part (a later page gave no answer) keeps the postings it read and is still named in
@@ -325,9 +326,14 @@ data/                your data; only the *.example.* files are in git
 - **Postings are scored only through `agent3_letters.Scorer`** (the batch prompt, the J-id answers, the one-by-one
   retry, the limit wait). A caller says only what it keeps (`record`). A job that got its documents ends with
   `mark_ready`, in a search and in `generate_for`.
+- **A mail is read to 2 MB; a reply goes to an application first.** `Mailbox.MAX_MESSAGE_BYTES` (IMAP partial `BODY.PEEK`); `email_client._likelier` orders jobs at one company and role: application before lead, then furthest along, newest (`match_job`, `job_of_company`). The widget's summary after the weekly run is `WeeklyRun.after`: its fault is logged, never the run's code.
 - **A browser is a `chrome.Browser`**: its names, its switch, its messages and its AppleScript. A new browser is one
   more entry in `chrome.BROWSERS`; code that needs a browser's field asks the object, never a position in a tuple.
-- **Two company names are one company only through `email_client.same_company`.** Never compare
+- **Two company names are one company only through `email_client`.** `same_company(a, b)` is the loose rule: is
+  this name at that company. `surely_same_company(a, b)` is the strict rule that groups jobs for a reply: equal
+  `norm_company`, or all `company_tokens` of one name are in the other ("Acme" and "Acme Robotics s.r.o." yes, "Red Hat"
+  and "Red Bull Racing" no). `match_job` groups jobs with it, so a reply goes to the application and not to a lead with
+  a longer name of the same company; `job_of_company` prefers a surely-same name before `_likelier`. Never compare
   by "any shared word": "Accenture Czech Republic" and "PwC Czech Republic" share one. A legal form
   ("spol. s r.o.", "Corp", "LLC", "Limited") is never a word of the name: `email_client.LEGAL_WORDS`
   is the one list, for the company key and for the name words.
@@ -443,7 +449,7 @@ data/                your data; only the *.example.* files are in git
 - **One missing file in My details keeps the others** (`details.load` checks each file row on its own).
 - **Word files and PDFs hide text from `git grep`.** The first privacy check missed a real CV in
   `tests/fixtures/*.docx` because the text is zipped. `scripts/push_check.py` opens them, and the
-  pre-push hook runs it on every push. The repository will be public.
+  pre-push hook runs it on every push. The repository will be public. It never passes what it could not read: a Word file or PDF it cannot open is a finding, git giving less than asked stops the push (#146), and an unreadable master CV is said in the output.
 - **In the sandbox, "home" is the widget's container.** `homeDirectoryForCurrentUser` / `NSHomeDirectory()`
   point to ~/Library/Containers/<widget id>/Data; the real home comes from `getpwuid(getuid())`. The
   temporary-exception path in the entitlements is relative to the real home. After installing a new

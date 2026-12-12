@@ -381,18 +381,17 @@ NO_BRING_BACK = {"duplicate", "already applied", "closed"}
 
 def _with_earlier(rows: list[dict[str, Any]], failed: list[str], jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The new rows, then the earlier list's rows of the sources this search could not read (`failed`, as _collect
-    names them: "jobs.cz", "careers (Fabrikam)"), so a source that was down does not empty what it had filtered out
-    (#76). A posting that is now in the job list or among the new rows is not kept twice."""
+    names them: "jobs.cz", "careers (Fabrikam)", "linkedin (rate limited)"; each job_sources.Unread says which rows it
+    keeps), so a source that was down does not empty what it had filtered out (#76). A posting that is now in the job
+    list or among the new rows is not kept twice."""
+    unread = [job_sources.Unread.named(entry) for entry in failed]
+
     def key(row):
         return (row.get("job") or {}).get("id") or row.get("url") or (row.get("title"), row.get("company"))
 
     def from_failed(row):
         source = str(row.get("source") or (row.get("job") or {}).get("source") or "").split("/")[0]
-        for entry in failed:
-            name, _, part = entry.partition(" (")
-            if source == name and (not part or str(row.get("company") or "") == part[:-1]):
-                return True
-        return False
+        return any(entry.covers(source, str(row.get("company") or "")) for entry in unread)
     have = {key(r) for r in rows} | {j.get("id") for j in jobs}
     return rows + [r for r in load_dropped()["rows"] if key(r) not in have and from_failed(r)]   # save_dropped keeps
     # the first MAX_DROPPED: the new rows come first, so it is the oldest kept ones that go
@@ -465,9 +464,9 @@ def _collect(sources: list, queries: list[str], where: str, per_query: int, prog
                 print(f"  ! {name} could not be read for '{q}' ({type(e).__name__}); the other sources go on")
                 broke = True
         print(f"  · {name}: +{got} new listings")
-        parts = [] if broke else [type(part)(f"{name} ({part})") for part in src.failures()]   # a source that failed as a whole is named
-        # once; a part read only in part stays job_sources.PartlyRead
-        failed.extend(f for f in ([name] if broke else parts) if f not in failed)
+        unread = [src.unread()] if broke else [src.unread(part) for part in src.failures()]   # a source that failed as a
+        # whole is named once; each part says which earlier Filtered out rows it keeps (job_sources.Unread)
+        failed.extend(f for f in unread if f not in failed)
     if steps and not answered:
         raise SourcesDown(f"No job source could be read ({', '.join(failed)}). Check the internet connection, or "
                           "search again later.")

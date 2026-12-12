@@ -43,7 +43,7 @@ Six rules shape the whole code base, and every change must keep them (Table 1.1)
 | Rule | What it means in the code |
 |---|---|
 | The subscription, never the paid API | `llm.ask` refuses to run while `ANTHROPIC_API_KEY` or another setting in `config.PAID_SETTINGS` is set. The Claude program reads no settings file of the person. No code path calls the API directly |
-| The mailbox is read-only | Folders are opened read-only and messages are fetched with `PEEK`. Nothing sends, deletes, moves or marks mail |
+| The mailbox is read-only | Folders are opened read-only and messages are fetched with `PEEK`, at most 2 MB each. Nothing sends, deletes, moves or marks mail |
 | Nothing is claimed that the CV does not show | Every written text is checked in plain code against the CV after the model wrote it |
 | The person's own letters are never changed | Only letters the app wrote may be replaced or moved |
 | Nothing is deleted | Data is backed up before a bulk change; documents are moved to an encrypted backup, old copies to the Trash |
@@ -120,7 +120,7 @@ Table 2.4 lists what reaches outside the Mac.
 | Technology | Used for | Why it was chosen |
 |---|---|---|
 | `requests` with `beautifulsoup4` and `lxml` | Reading the job boards and company career sites | The boards have no common interface, so their public pages are read as a browser would read them, at a modest pace. No search needs a key or an account |
-| `imaplib`, from Python itself | Reading replies | IMAP works with almost all mail providers. It can open a mailbox read-only. This keeps the promise of the app: it never sends, deletes or marks mail. `email_client.Mailbox` is the only way the app reads a mailbox. It opens each folder read-only, reads with PEEK and always signs out. It has no method that writes. Every connection checks the server's certificate (`email_client.tls_context`), so no other server can get the password |
+| `imaplib`, from Python itself | Reading replies | IMAP works with almost all mail providers. It can open a mailbox read-only. This keeps the promise of the app: it never sends, deletes or marks mail. `email_client.Mailbox` is the only way the app reads a mailbox. It opens each folder read-only, reads with PEEK and always signs out. It reads at most the first 2 MB of a message (`Mailbox.MAX_MESSAGE_BYTES`). The text comes before the attachments. It has no method that writes. Every connection checks the server's certificate (`email_client.tls_context`), so no other server can get the password |
 | An app password instead of a sign-in window | Access to the mailbox | The person can cancel it at the provider at any time, without a change to the real password. The app needs no registration with each provider |
 
 ### Privacy and the Mac
@@ -430,7 +430,9 @@ checks all of it against the CV in one place.
 ### What an email scan does with a message
 
 Figure 6.3 shows the way of one message. The mailbox is opened read-only, and rules decide
-without a call which messages are worth a question to Claude.
+without a call which messages are worth a question to Claude. The scan reads at most the first
+2 MB of each message. `email_client.match_job` files a reply under the job at the same company and
+role. An application comes before a saved job (a lead). Then the job furthest along comes first. Then the newest.
 
 ![What an email scan does with a message](img/code_scan.png)
 
@@ -458,7 +460,7 @@ Table 6.3 groups the other modules by what they are for.
 
 | Group | Modules | What they do |
 |---|---|---|
-| Reading postings | `job_sources`, `scrapers_cz`, `scrapers_intl`, `scrapers_remote`, `scrapers_ats`, `scrapers_page`, `web` | Each board, feed or API is one `JobSource` with the same interface: find, reset, available, failures. Each source has one kind; `SourceChoice` alone decides which kinds a setting reads. One scraper module per kind of site; `web` says how the app introduces itself to all of them. `web` also reads a link from a posting only on the public internet (`public_address`, `public_get`). `web` limits a name lookup (`LOOKUP_TIMEOUT`) and a whole page (`public_page`: `MAX_PAGE`, `FETCH_TOTAL`). jobs.cz and prace.cz share one `LmcBoard`. A site that turns programs away is left alone |
+| Reading postings | `job_sources`, `posting`, `scrapers_cz`, `scrapers_intl`, `scrapers_remote`, `scrapers_ats`, `scrapers_page`, `web` | Each board, feed or API is one `JobSource` with the same interface: find, reset, available, failures. Each source has one kind; `SourceChoice` alone decides which kinds a setting reads. One scraper module per kind of site; `web` says how the app introduces itself to all of them. `web` also reads a link from a posting only on the public internet (`public_address`, `public_get`). `web` limits a name lookup (`LOOKUP_TIMEOUT`) and a whole page (`public_page`: `MAX_PAGE`, `FETCH_TOTAL`). jobs.cz and prace.cz share one `LmcBoard`. A site that turns programs away is left alone. `posting.Posting` reads one posting of a board's API field by field. A posting that it cannot read (`BadPosting`) is left out and counted in the search log. The other postings stay. The pages of the postings of jobs.cz, prace.cz and LinkedIn are read within `web.DETAILS_TOTAL` seconds for each source in one search (`web.Deadline`). The postings left keep no text. When LinkedIn answers HTTP 429, or stops answering on a later page, the search stops asking it and names it under "Read only in part" |
 | Rules without a model call | `filters`, `prefilter`, `language`, `places`, `keywords`, `salary`, `merge`, `followup`, `planner` | Level, years, language, location, profession, pay, duplicates, reminders. `places.RemoteReach` decides which remote jobs fit, for the search and for Options. `filters.Placement`, made once per search, says whether a posting is in the right place and why not. Its `home` is the country of the search. `planner.EventCheck` checks a date to remember and names the field of a refusal |
 | Writing | `word_document`, `about_you`, `claims`, `cv_tailor`, `cover_letter`, `letters`, `form_answers`, `interview_prep`, `prep_doc`, `pdf` | The adapted CV, the letter, form answers, the interview documents (one for HR, one technical). `WordDocument` opens a .docx and saves it with only the text changed; every other part stays byte for byte. `claims.ClaimCheck` checks that a text in your voice claims nothing more than the CV. Its terms include the posting's skills that the CV does not show (`keywords.claimable_missing`). A golden set of cases (`tests/fixtures/letter_evals.json`, run by `tests/test_letter_evals.py`) measures these checks. The letter, the form answers and the interview preparation all use it. `cover_letter.LetterNotes` gives the notes a finished letter shows in the job window. The assistant reads the same notes (`LetterNotes.open_text`) in its list of jobs. `claims.EmployerCheck` keeps work with its employer. It also finds an employer that no source names (`invented`). `cover_letter.make_template` makes a letter template from the CV's head (`LetterHead`, which also says why it can make none). `cv_tailor.MasterSkills` keeps the shape of KEY SKILLS. `claims.unbacked_figures` finds a figure that no source gives; the adapted CV's profile, the letter and the form answers use it. `about_you.AboutYou` holds the facts of the About you window; `WorkNotes` makes the notes for each job into the one text that the app reads. `WorkNotes.name_problem` is the one rule for a job's name (empty, or longer than `MAX_JOB_NAME`); the window and the saving ask it |
 | Mail | `email_client`, `mailhosts` | Reading mailboxes read-only; which server a mailbox is read from. A fetch gives `Fetched`: the messages, and a warning for each folder or mailbox it could not read |
@@ -477,7 +479,9 @@ gets a PATH with the usual folders of the Claude CLI and Homebrew.
 `app_qt.main()` sees `--weekly` before it opens a window and calls `weekly.main()`. `WeeklyRun` runs
 two steps: `run.py --reuse-profile`, then `status.py sync --summary`. Each step writes into
 `weekly_jobhelper.log` in the data folder. A step that fails is written in the log, and the next
-step still runs.
+step still runs. After the two steps, `WeeklyRun.after` writes the summary for the widget. An error
+there goes into the log, with keys and address queries hidden. It never changes the code of the run.
+`ScrubbedLog.isatty` answers "no", so a step that asks whether it prints to a terminal prints plain lines.
 
 The weekly run and the window never change the job list at the same time. `store.RunLock` is a
 file lock (`.jobs.lock` in the data folder). `WeeklyRun` waits up to `WeeklyRun.WAIT` seconds for
@@ -570,6 +574,13 @@ problems:
 
 The check also reads the text inside Word files and PDFs. The report gives the kind of problem and
 its place, but never the private word itself.
+
+The check never passes what it could not read. A Word file or PDF that it cannot open is a finding
+by name, and it stops the push. Git can fail to give every file. It can exit with an error, miss an
+object, give fewer objects than asked for, or cut an object short. Then the check prints "Push check:
+could not read everything a push would publish" and stops the push. When it cannot read the master
+CV, it says so in its output: the details of the CV are not checked. It still checks the other
+details. The hook quotes its paths with `shlex`.
 
 ### The macOS widget
 

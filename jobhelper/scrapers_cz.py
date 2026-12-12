@@ -199,16 +199,6 @@ def _fetch_detail(url: str) -> tuple[str, str]:
     return description, company
 
 
-def _add_details(jobs: list[dict[str, Any]]) -> None:
-    """Fetch each posting's page: its text, and the company when the list did not give one."""
-    for job in jobs:
-        description, company = _fetch_detail(job["url"])
-        job["description"] = description
-        if company and not (job.get("company") or "").strip():
-            job["company"] = company
-        time.sleep(_DETAIL_DELAY)
-
-
 # ── jobs.cz ─────────────────────────────────────────────────────────────────
 def parse_jobs_cz(html_text: str, where: str, limit: int = 1000) -> list[dict[str, Any]]:
     """Pure parser: search-page HTML → job records (no network, no descriptions)."""
@@ -220,7 +210,9 @@ def parse_jobs_cz(html_text: str, where: str, limit: int = 1000) -> list[dict[st
             continue
         jid = a.get("data-jobad-id") or ""
         href = a.get("href", "")
-        detail_url = f"https://www.jobs.cz/rpd/{jid}/" if jid else href
+        if not jid and not href:
+            continue                            # no address: nothing to read or apply at
+        detail_url = f"https://www.jobs.cz/rpd/{jid}/" if jid else urljoin("https://www.jobs.cz/", href)   # "/rpd/1/" too
         footer = [x.get_text(" ", strip=True) for x in card.select(".SearchResultCard__footerItem")]
         company = footer[0] if footer else ""
         logo = card.select_one(".CompanyLogo img")
@@ -249,7 +241,7 @@ def parse_prace_cz(html_text: str, where: str, limit: int = 1000) -> list[dict[s
     for card in articles[:limit]:
         a = card.select_one("a[data-testid=advert-link]")
         href = a.get("href", "")
-        detail_url = href if href.startswith("http") else f"https://www.prace.cz{href}"
+        detail_url = urljoin("https://www.prace.cz/", href)      # "/nabidka/…" and "//firma.jobs.cz/…" too
         detail_url = detail_url.split("?")[0]
         m = re.search(r"nabidka/([0-9a-f-]+)", href)
         jid = m.group(1) if m else store.url_id(detail_url)
@@ -275,13 +267,19 @@ def prace_cz(keyword: str, where: str, limit: int, with_description: bool = True
 # ── the search pages of both: one loop ─────────────────────────────────────
 class LmcBoard:
     """A board of LMC's platform (jobs.cz, prace.cz): its search pages for a city, read page by page until
-    `limit` postings are found, then each posting's own page. The boards differ only in their address, the name
-    of the search field and how a result card looks."""
+    `limit` postings are found, then each posting's own page – all of these for one search, for all its roles,
+    within web.DETAILS_TOTAL (#146). The boards differ only in their address, the name of the search field and how a
+    result card looks."""
 
     PAGES = 5               # about 30 cards a page
 
     def __init__(self, address: str, field: str, parse: Callable[[str, str, int], list[dict[str, Any]]]) -> None:
         self._address, self._field, self._parse = address, field, parse
+        self._details_time = web.Deadline(web.DETAILS_TOTAL)
+
+    def forget(self) -> None:
+        """A new search: its postings' pages get their whole time again."""
+        self._details_time.forget()
 
     def search(self, keyword: str, where: str, limit: int, with_description: bool = True) -> list[dict[str, Any]]:
         url = self._address.format(city=_slug(where))
@@ -305,8 +303,21 @@ class LmcBoard:
             time.sleep(_DETAIL_DELAY)
         jobs = jobs[:limit]
         if with_description:
-            _add_details(jobs)
+            self._add_details(jobs)
         return jobs
+
+    def _add_details(self, jobs: list[dict[str, Any]]) -> None:
+        """Fetch each posting's page: its text, and the company when the list did not give one. Once this search's
+        time for them is up, the postings left keep no text, as one whose page could not be read (#146)."""
+        for done, job in enumerate(jobs):
+            if self._details_time.passed():
+                print(self._details_time.kept_without_text(job["source"], len(jobs) - done))
+                return
+            description, company = _fetch_detail(job["url"])
+            job["description"] = description
+            if company and not (job.get("company") or "").strip():
+                job["company"] = company
+            time.sleep(_DETAIL_DELAY)
 
 
 JOBS_CZ = LmcBoard("https://www.jobs.cz/prace/{city}/", "q[]", lambda html, where, limit: parse_jobs_cz(html, where, limit))

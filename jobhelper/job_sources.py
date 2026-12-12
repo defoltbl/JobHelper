@@ -63,19 +63,58 @@ class JobSource(ABC):
     def reset(self) -> None:
         """Forget what an earlier search read. A source that keeps nothing has nothing to forget."""
 
+    # Does a part `failures` names stand for one company (a career site of many)? Else it is a reason that touches
+    # all of this source (LinkedIn rate limited), and all of its earlier Filtered out rows stay.
+    parts_are_companies = True
+
     def failures(self) -> list[str]:
         """The parts of this source a search could not read although the source answered (one company's career site
         of many), as the log names them. Most sources fail as a whole, with an error from `find`."""
         return []
+
+    def unread(self, part: str = "") -> Unread:
+        """This source, or one of the parts `failures` names, as the search names what it could not read."""
+        kind = PartlyRead if isinstance(part, PartlyRead) else Unread
+        return kind(self.name, part, company=self.parts_are_companies)
 
     @abstractmethod
     def find(self, query: str, where: str, per_query: int) -> list[dict[str, Any]]:
         """The postings for one search role in one place, as job records."""
 
 
-class PartlyRead(str):
-    """A part of a source (one company's career site) that gave postings but was not read whole: still named among
-    the parts not read, so its Filtered out rows stay, but said as "read only in part" (#145 S1)."""
+class Unread(str):
+    """What a search could not read, as the log and the end of the search name it (`JobSource.unread`): a whole source
+    ("jobs.cz"), one company of a source ("careers (Fabrikam)"), or a source for a reason that touches all of it
+    ("linkedin (rate limited)"). It decides which of the earlier Filtered out rows stay: those of its company, or else
+    all of its source's (#76, #146)."""
+
+    source: str
+    company: str                        # "" = every row of the source
+
+    def __new__(cls, source: str, part: str = "", company: bool = True) -> Unread:
+        """`part` names a company when `company` is true; else it is the reason the source was not read whole."""
+        entry = super().__new__(cls, f"{source} ({part})" if part else source)
+        entry.source, entry.company = source, str(part) if company else ""
+        return entry
+
+    @classmethod
+    def named(cls, entry: str) -> Unread:
+        """An entry given as text only ("careers (Fabrikam)"): a part in brackets names a company, as it did before
+        the sources said it themselves."""
+        if isinstance(entry, Unread):
+            return entry
+        source, _, part = entry.partition(" (")
+        return cls(source, part.removesuffix(")"))
+
+    def covers(self, source: str, company: str) -> bool:
+        """Is an earlier Filtered out row of this source and company one this entry keeps?"""
+        return source == self.source and (not self.company or company == self.company)
+
+
+class PartlyRead(Unread):
+    """A part of a source (one company's career site, or LinkedIn once it rate-limited) that gave postings but was not
+    read whole: still named among the parts not read, so its Filtered out rows stay, but said as "read only in part"
+    (#145 S1). A source's `failures` give the part alone (PartlyRead("Fabrikam")); `JobSource.unread` names it whole."""
 
 
 class Board(JobSource):
@@ -105,11 +144,20 @@ class Board(JobSource):
 
 
 class LinkedInSource(JobSource):
-    """LinkedIn's public job search, limited to recent postings when Options asks for that."""
+    """LinkedIn's public job search, limited to recent postings when Options asks for that. When it gave postings and
+    then stopped answering (rate limited), its failures say so as a part read only in part (#146)."""
+
+    parts_are_companies = False         # its parts are reasons ("rate limited"): all its Filtered out rows stay
 
     def __init__(self, max_age_days: int = 0) -> None:
         super().__init__("linkedin", "linkedin")
         self._max_age_days = max_age_days
+
+    def reset(self) -> None:
+        scrapers_intl.forget()
+
+    def failures(self) -> list[str]:
+        return [PartlyRead(reason) for reason in scrapers_intl.read_in_part()]
 
     def find(self, query: str, where: str, per_query: int) -> list[dict[str, Any]]:
         return scrapers_intl.linkedin(query, where, per_query, max_age_days=self._max_age_days)
@@ -167,8 +215,8 @@ class JoobleSource(JobSource):
 def all_sources(max_age_days: int = 0) -> list[JobSource]:
     """Every source the app knows, in the order a search asks them."""
     return [
-        Board("jobs.cz", scrapers_cz.jobs_cz, "boards", countries=("czechia",)),     # Czech postings only
-        Board("prace.cz", scrapers_cz.prace_cz, "boards", countries=("czechia",)),
+        Board("jobs.cz", scrapers_cz.jobs_cz, "boards", forget=scrapers_cz.JOBS_CZ.forget, countries=("czechia",)),  # Czech
+        Board("prace.cz", scrapers_cz.prace_cz, "boards", forget=scrapers_cz.PRACE_CZ.forget, countries=("czechia",)),  # only
         LinkedInSource(max_age_days),
         Board("remoteok", scrapers_remote.remoteok, "remote", forget=scrapers_remote.forget_remoteok),
         Board("weworkremotely", scrapers_remote.weworkremotely, "remote", forget=scrapers_remote.forget_wwr),

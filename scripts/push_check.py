@@ -18,13 +18,16 @@ The check looks at every commit that a push would send, and at every file in tho
 - an assistant credit line in a commit message;
 - the data folder or a .env file.
 
-What it reports names the kind and the place, never the private word itself.
+What it reports names the kind and the place, never the private word itself. It never passes what it could
+not read: a Word file or PDF it cannot open is reported, an object git does not give stops the check, and a master
+CV it cannot read is named in the output.
 """
 from __future__ import annotations
 
 import argparse
 import io
 import re
+import shlex
 import subprocess
 import sys
 import zipfile
@@ -48,6 +51,7 @@ SECRETS = {
     # also JOOBLE_API_KEY=…, ADZUNA_APP_KEY=…: the secret word may end a longer setting name
     "a password or key in a setting": r"(?i:\b\w*(?:password|passwd|secret|api_key|apikey|app_key|app_id|token))\s*[=:]\s*[\"']?(?P<value>[A-Za-z0-9/+_\-]{16,})",
 }
+UNREADABLE = "a Word file or PDF that could not be read (it may hide a personal detail)"
 CREDIT = re.compile(r"(?im)^\s*(co-authored-by:|.*generated with \[?claude code)")
 SKIP = (".png", ".jpg", ".icns", ".wav", ".lock", ".ico")
 
@@ -64,18 +68,21 @@ class Finding:
 
 @dataclass
 class PrivateWords:
-    """The owner's details to look for, read from their own data (never stored in the repository)."""
+    """The owner's details to look for, read from their own data (never stored in the repository), and what of that
+    data could not be read (said in the output, without its content)."""
     words: list[str] = field(default_factory=list)
+    unread: list[str] = field(default_factory=list)
 
     @classmethod
     def from_data_home(cls) -> "PrivateWords":
         sys.path.insert(0, str(ROOT))
-        from jobhelper import api_core, config
-        text = ""
-        try:
-            text = api_core.CvSource().text() or ""
-        except Exception:  # noqa: BLE001 - without a CV, only the settings and the word list are used
-            pass
+        from jobhelper import agent1_cv, config
+        text, unread = "", []
+        try:                                                # not CvSource: it reads a CV that cannot be read as no CV
+            cv = agent1_cv.find_cv()
+            text = agent1_cv.read_cv_text(cv) if cv else ""
+        except Exception as err:  # noqa: BLE001 - any reader fault: the run names it and checks the settings and the word list
+            unread.append(f"the master CV in the data home ({type(err).__name__})")    # never its file name: it may hold the name
         words: set[str] = set()
         first = next((line for line in text.splitlines() if line.strip()), "")
         words |= {w for w in re.findall(r"[^\W\d_]{3,}", first)}                    # the name on the CV
@@ -89,7 +96,7 @@ class PrivateWords:
         extra = config.HOME.library / "push_check_words.txt"
         if extra.is_file():
             words |= {line.strip() for line in extra.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")}
-        return cls(sorted(w for w in words if len(w) >= 3))
+        return cls(sorted(w for w in words if len(w) >= 3), unread)
 
 
 class PushCheck:
@@ -102,8 +109,8 @@ class PushCheck:
         self._words = [(w, w.lower()) for w in private.words]
         self._secrets = {kind: re.compile(rx) for kind, rx in SECRETS.items()}
 
-    def _git(self, *args: str, binary: bool = False):
-        done = subprocess.run(["git", "-C", str(self._repo), *args], capture_output=True)
+    def _git(self, *args: str, binary: bool = False, stdin: bytes | None = None):
+        done = subprocess.run(["git", "-C", str(self._repo), *args], input=stdin, capture_output=True)
         if done.returncode:
             raise RuntimeError(done.stderr.decode("utf-8", "ignore").strip() or f"git {' '.join(args)} failed")
         return done.stdout if binary else done.stdout.decode("utf-8", "ignore")
@@ -144,7 +151,7 @@ class PushCheck:
             return []
         text = self._text_of(path, data)
         if text is None:
-            return []
+            return [Finding(UNREADABLE, path)]
         found = []
         for kind, rx in self._secrets.items():
             if any(self._random(m) for m in rx.finditer(text)):
@@ -195,7 +202,7 @@ class PushCheck:
                 reader = PdfReader(io.BytesIO(data))
                 meta = " ".join(str(v) for v in (reader.metadata or {}).values())
                 return meta + "\n" + "\n".join((page.extract_text() or "") for page in reader.pages)
-        except Exception:  # noqa: BLE001 - a file that cannot be opened is not text
+        except Exception:  # noqa: BLE001 - any reader fault (a broken file, no pypdf): the caller reports the file
             return None
         return data.decode("utf-8", "ignore")
 
@@ -217,22 +224,26 @@ class PushCheck:
         return list(dict.fromkeys(findings))
 
     def _blobs(self, shas: list[str]):
-        """(sha, content) of every file among `shas`, read through one git process (one per object took minutes)."""
+        """(sha, content) of every file among `shas`, read through one git process (one per object took minutes).
+        Every object asked for must come back, in order: a check that skipped one would pass what it never read."""
         if not shas:
             return
-        done = subprocess.run(["git", "-C", str(self._repo), "cat-file", "--batch"], input="\n".join(shas).encode() + b"\n",
-                              capture_output=True)
-        out, at = done.stdout, 0
-        while at < len(out):
-            end = out.index(b"\n", at)
-            header = out[at:end].split()
-            at = end + 1
-            if len(header) < 3:                              # "<sha> missing"
-                continue
-            size = int(header[2])
-            if header[1] == b"blob":
-                yield header[0].decode(), out[at:at + size]
+        out, at = self._git("cat-file", "--batch", binary=True, stdin="\n".join(shas).encode() + b"\n"), 0
+        for number, sha in enumerate(shas):
+            end = out.find(b"\n", at)
+            header = out[at:end].decode("utf-8", "ignore").split() if end >= 0 else []
+            if header[:1] != [sha]:
+                raise RuntimeError(f"git gave {number} of {len(shas)} objects; the check cannot read the rest")
+            if len(header) != 3:                             # "<sha> missing" (or "ambiguous")
+                raise RuntimeError(f"git cannot read object {sha} ({' '.join(header[1:])})")
+            at, size = end + 1, int(header[2])
+            if len(out) < at + size + 1:
+                raise RuntimeError(f"git gave only part of object {sha}; the check cannot read it")
+            if header[1] == "blob":
+                yield sha, out[at:at + size]
             at += size + 1
+        if at != len(out):
+            raise RuntimeError(f"git gave more than the {len(shas)} objects asked for")
 
     @staticmethod
     def _remote_tips(ranges: list[tuple[str, str]] | None) -> list[str]:
@@ -245,8 +256,9 @@ def install_hook(repo: Path) -> Path:
                                   capture_output=True, text=True, check=True).stdout.strip())
     hook = git_dir / "hooks" / "pre-push"
     hook.parent.mkdir(parents=True, exist_ok=True)
-    hook.write_text(f'#!/bin/sh\n# JobHelper: check what this push would publish (scripts/push_check.py)\n'
-                    f'exec "{sys.executable}" "{Path(__file__).resolve()}" --hook --repo "{git_dir}"\n', encoding="utf-8")
+    command = shlex.join([sys.executable, str(Path(__file__).resolve()), "--hook", "--repo", str(git_dir)])
+    hook.write_text(f'#!/bin/sh\n# JobHelper: check what this push would publish (scripts/push_check.py)\nexec {command}\n',
+                    encoding="utf-8")
     hook.chmod(0o755)
     return hook
 
@@ -265,9 +277,15 @@ def main(argv: list[str]) -> int:
     if args.hook:                                           # git gives: <local ref> <local sha> <remote ref> <remote sha>
         ranges = [(parts[1], parts[3]) for parts in (line.split() for line in sys.stdin) if len(parts) == 4]
     private = PrivateWords.from_data_home()
+    for what in private.unread:
+        print(f"Push check: could not read {what}; its details are not checked.")
     if not private.words:
         print("Push check: no personal details could be read (no CV in the data home); only secrets and emails are checked.")
-    findings = PushCheck(repo, private).run(ranges)
+    try:
+        findings = PushCheck(repo, private).run(ranges)
+    except RuntimeError as err:                             # git failed or gave less than asked: never pass what was not read
+        print(f"Push check: could not read everything a push would publish – {err}. Nothing was pushed.")
+        return 1
     if not findings:
         print("Push check: nothing private found. The push may go ahead.")
         return 0

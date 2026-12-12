@@ -2,10 +2,11 @@
 
 Uses LinkedIn's unauthenticated jobs-guest endpoints, which return plain HTML
 job cards and descriptions. Great for English-language Prague roles. Be polite:
-modest volumes and a short delay. LinkedIn may rate-limit (HTTP 429); the
-provider degrades gracefully when that happens.
+modest volumes and a short delay. LinkedIn may rate-limit (HTTP 429); then the
+postings already found are kept, and the search says LinkedIn was read only in
+part (read_in_part).
 
-Note: Indeed and Glassdoor are intentionally NOT here — both hard-block
+Note: Indeed and Glassdoor are intentionally NOT here – both hard-block
 scraping (Cloudflare / no public API), so a scraper for them would be
 unreliable. LinkedIn's guest endpoint is the one that works.
 """
@@ -25,6 +26,59 @@ _SEARCH = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/searc
 _DETAIL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{id}"
 _TIMEOUT = 20
 _DELAY = 0.4
+
+
+class _RateLimited(Exception):
+    """LinkedIn answered 429 (too many requests): asking it for more pages now only makes the wait longer."""
+
+
+class _Unanswered:
+    """Why this search read LinkedIn only in part (#146): it gave postings, then answered no more – "rate limited"
+    (HTTP 429) or "stopped answering" (a server fault, 5xx, or no answer at all). Each reason once, until a new search
+    forgets them."""
+
+    RATE_LIMITED, STOPPED = "rate limited", "stopped answering"
+
+    def __init__(self) -> None:
+        self._reasons: dict[str, None] = {}          # a dict keeps the order they came in
+
+    def note(self, status: int | None) -> str | None:
+        """Note a failure by its HTTP status (None: no answer at all); the reason, as the log says it. None for any
+        other status: on a later search page, LinkedIn says so past the last result (400), which is no failure."""
+        if status == 429:
+            reason = self.RATE_LIMITED
+        elif status is None or status >= 500:
+            reason = self.STOPPED
+        else:
+            return None
+        self._reasons[reason] = None
+        return reason
+
+    @property
+    def rate_limited(self) -> bool:
+        return self.RATE_LIMITED in self._reasons
+
+    def reasons(self) -> list[str]:
+        return list(self._reasons)
+
+    def clear(self) -> None:
+        self._reasons.clear()
+
+
+_unanswered = _Unanswered()
+_details_time = web.Deadline(web.DETAILS_TOTAL)     # for the postings' own pages of one search, all its roles
+
+
+def forget() -> None:
+    """Forget why an earlier search read LinkedIn only in part, and the time its postings' pages took: each search
+    starts afresh."""
+    _unanswered.clear()
+    _details_time.forget()
+
+
+def read_in_part() -> list[str]:
+    """Why this search read LinkedIn only in part ("rate limited" …); [] when it was read whole."""
+    return _unanswered.reasons()
 
 
 _CZECH_CITIES = {"praha": "Prague", "prague": "Prague", "brno": "Brno", "ostrava": "Ostrava", "plzeň": "Pilsen",
@@ -91,9 +145,11 @@ def _relative_to_date(text: str) -> str:
 
 
 def _fetch_detail(job_id: str) -> tuple[str, bool, str]:
-    """Return (description, is_closed, posted_date_iso) for a LinkedIn posting."""
+    """Return (description, is_closed, posted_date_iso) for a LinkedIn posting. _RateLimited on HTTP 429."""
     try:
         r = requests.get(_DETAIL.format(id=job_id), headers=_HEADERS, timeout=_TIMEOUT)
+        if r.status_code == 429:
+            raise _RateLimited()
         if r.status_code != 200:
             return "", r.status_code in (404, 410), ""
         closed = filters.is_closed(r.text)          # the same words that mark a closed posting everywhere
@@ -131,7 +187,12 @@ def posting_number(job: dict[str, Any]) -> str:
 def read_posting(job: dict[str, Any]) -> tuple[str, bool, str]:
     """(text, closed, posted date) of a LinkedIn job, read from its page; ('', False, '') when it has no number."""
     number = posting_number(job)
-    return _fetch_detail(number) if number else ("", False, "")
+    if not number:
+        return "", False, ""
+    try:
+        return _fetch_detail(number)
+    except _RateLimited:
+        return "", False, ""                    # not read now, which says nothing about whether it is closed
 
 
 def linkedin(keyword: str, where: str, limit: int, with_description: bool = True,
@@ -153,11 +214,13 @@ def linkedin(keyword: str, where: str, limit: int, with_description: bool = True
             if r.status_code != 200:
                 if start == 0:                  # not read at all: the search says so, never "nothing found" (#76)
                     raise requests.HTTPError(f"LinkedIn answered {r.status_code}.")
+                _stopped_after(len(jobs), r.status_code)   # a 400 past the last result is only the end
                 break
         except requests.RequestException:
             if start == 0:
                 raise
-            break                               # a later page: what the earlier ones gave is kept
+            _stopped_after(len(jobs), None)     # a later page: what the earlier ones gave is kept
+            break
         page = parse_linkedin(r.text, where, 1000)
         if not page:
             break
@@ -167,17 +230,40 @@ def linkedin(keyword: str, where: str, limit: int, with_description: bool = True
                 jobs.append(job)
         time.sleep(_DELAY)
     jobs = jobs[:limit]
+    return _add_details(jobs) if with_description else jobs
 
-    if with_description:
-        open_jobs = []
-        for job in jobs:
+
+def _stopped_after(found: int, status: int | None) -> None:
+    """A later search page was not read (its HTTP status, None: no answer): the postings found are kept, and when
+    LinkedIn failed (not only reached the end of its results) the search says it was read only in part."""
+    reason = _unanswered.note(status)
+    if reason:
+        print(f"  ! linkedin stopped answering after {found} postings ({reason}); those are kept")
+
+
+def _add_details(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The postings with their text and date from their own pages, without those that are closed. All of one search
+    within web.DETAILS_TOTAL, and no pages once LinkedIn rate-limits: the postings left keep no text, and are kept
+    (their page was not read, so they cannot be known to be closed) (#146)."""
+    if jobs and _unanswered.rate_limited:          # asking now only makes the wait longer
+        print(f"  ! linkedin is rate limited: {len(jobs)} posting{'' if len(jobs) == 1 else 's'} kept without the text")
+        return jobs
+    open_jobs: list[dict[str, Any]] = []
+    for done, job in enumerate(jobs):
+        if _details_time.passed():
+            print(_details_time.kept_without_text("linkedin", len(jobs) - done))
+            return open_jobs + jobs[done:]
+        try:
             desc, closed, posted = _fetch_detail(job["id"].replace("linkedin-", ""))
-            if closed:
-                continue  # skip postings that no longer accept applications
-            job["description"] = desc
-            if posted and not job.get("date_posted"):
-                job["date_posted"] = posted   # backfill missing dates so recency works
-            open_jobs.append(job)
-            time.sleep(_DELAY)
-        jobs = open_jobs
-    return jobs
+        except _RateLimited:
+            print(f"  ! linkedin stopped answering its postings' pages ({_unanswered.note(429)}); "
+                  f"{len(jobs) - done} kept without the text")
+            return open_jobs + jobs[done:]
+        if closed:
+            continue  # skip postings that no longer accept applications
+        job["description"] = desc
+        if posted and not job.get("date_posted"):
+            job["date_posted"] = posted   # backfill missing dates so recency works
+        open_jobs.append(job)
+        time.sleep(_DELAY)
+    return open_jobs

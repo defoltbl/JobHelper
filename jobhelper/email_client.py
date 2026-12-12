@@ -226,6 +226,12 @@ class Mailbox:
     with PEEK, so nothing is marked, moved or changed. The class has no way to write.
     `connect` makes the connection to the server (tests pass a stand-in)."""
 
+    # The most of one message read: a mail with a big attachment is read only up to here, never whole into memory.
+    # Its text comes before the attachments, so the reply is still read; what is cut off is never looked at.
+    MAX_MESSAGE_BYTES = 2_000_000
+    # PEEK never marks the mail as read; "<0.N>" asks the server for the message's first N bytes only
+    FETCH = f"(BODY.PEEK[]<0.{MAX_MESSAGE_BYTES}>)"
+
     def __init__(self, user: str, password: str, host: str = "", timeout: float = SERVER_TIMEOUT,
                  connect: Callable[[], Any] | None = None) -> None:
         self.user = user
@@ -291,8 +297,8 @@ class Mailbox:
         return _numbers(data)
 
     def message(self, num, folder: str) -> dict[str, Any] | None:
-        """One message of the open folder, read without marking it."""
-        _typ, msg_data = self._imap.fetch(num, "(BODY.PEEK[])")
+        """One message of the open folder, read without marking it, at most its first `MAX_MESSAGE_BYTES`."""
+        _typ, msg_data = self._imap.fetch(num, self.FETCH)
         if not msg_data or not isinstance(msg_data[0], tuple):
             return None
         try:
@@ -489,6 +495,17 @@ def same_company(a: str, b: str) -> bool:
     return bool(shared - GENERIC_COMPANY_WORDS) or ta <= tb or tb <= ta
 
 
+def surely_same_company(a: str, b: str) -> bool:
+    """Are these two names surely one company? Equal once spacing, accents and legal forms are ignored, or every word
+    of one name is in the other ("Acme" and "Acme Robotics s.r.o."). Stricter than `same_company`, where one shared
+    word that is a name is enough ("Red Hat" and "Red Bull Racing"): for when two jobs must count as one company."""
+    na = norm_company(a)
+    if na and na == norm_company(b):
+        return True
+    ta, tb = company_tokens(a), company_tokens(b)
+    return bool(ta and tb) and (ta <= tb or tb <= ta)
+
+
 def norm_company(company: str) -> str:
     """A stable identity key for a company name, even when it has no usable
     tokens (e.g. "HP Inc." -> "hp", "NN Group" -> "nn"). Accents, brackets,
@@ -505,10 +522,13 @@ def norm_company(company: str) -> str:
 
 
 def job_of_company(company: str, jobs: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The first tracked job at this company (None when the name has no word to match by, or none is at it)."""
+    """The tracked job at this company a reply is most likely about: a job surely at this company before one that only
+    shares a word with its name ("Red Bull Racing" for "Red Hat"), then `_likelier` (an application before a lead);
+    None when the name has no word to match by, or no job is at it."""
     if not company_tokens(company):
         return None
-    return next((j for j in jobs if same_company(company, j.get("company", ""))), None)
+    return max((j for j in jobs if same_company(company, j.get("company", ""))),
+               key=lambda j: (surely_same_company(company, j.get("company", "")), _likelier(j)), default=None)
 
 
 def sender_domain(sender: str) -> str:
@@ -638,7 +658,8 @@ def match_job(sender: str, subject: str, body: str, jobs: list[dict[str, Any]]) 
     footer in a Valeo email can't hijack the match). Among jobs at the same
     company, the one whose title best matches the subject wins – so "Application
     received for SW Tool Developer" links to that exact role, not a sibling
-    posting at the same company.
+    posting at the same company. For the same company and role, an application comes
+    before a lead, then the one furthest along and newest (`_likelier`), wherever it is in the list.
     """
     strong = set(re.findall(r"[a-z0-9]{3,}", f"{sender} {subject}".lower()))
     weak = set(re.findall(r"[a-z0-9]{3,}", (body or "")[:1500].lower()))
@@ -646,7 +667,8 @@ def match_job(sender: str, subject: str, body: str, jobs: list[dict[str, Any]]) 
     # pick the company's "Robotics Software Engineer" posting. The sender's address shows the name.
     domain = sender_domain(sender).rsplit(".", 1)[0].replace(".", "")
     subj_role = {t for t in _role_tokens(subject) if t not in domain}
-    best, best_key = None, (0, 0, 0, (0, 0, ""))
+    found: list[dict[str, Any]] = []                  # each job the mail names
+    score: dict[str, tuple[int, int]] = {}            # how strongly the mail names each of their company names
     for job in jobs:
         toks = company_tokens(job.get("company", ""))
         if not toks:
@@ -661,12 +683,14 @@ def match_job(sender: str, subject: str, body: str, jobs: list[dict[str, Any]]) 
             continue
         in_strong = len(toks & strong)
         in_weak = len(toks & weak)
-        company_score = in_strong * 3 + in_weak
-        role_score = len(_role_tokens(job.get("title", "")) & subj_role)
-        key = (1 if in_strong else 0, company_score, role_score, _likelier(job))
-        if key > best_key:
-            best, best_key = job, key
-    return best
+        found.append(job)
+        score[job.get("company", "")] = (1 if in_strong else 0, in_strong * 3 + in_weak)
+    # the jobs at one company share its best score: a longer name ("Acme Robotics s.r.o.") must not put a lead before
+    # your application at "Acme" – but "Red Bull Racing" is not "Red Hat". Once per name, so one company's many jobs
+    # stay linear. Among them the role in the subject decides, then `_likelier`.
+    group = {name: max(s for other, s in score.items() if surely_same_company(name, other)) for name in score}
+    return max(found, default=None, key=lambda job: (
+        *group[job.get("company", "")], len(_role_tokens(job.get("title", "")) & subj_role), _likelier(job)))
 
 
 def best_job_for_company_role(company: str, subject: str, jobs: list[dict[str, Any]]) -> dict[str, Any] | None:

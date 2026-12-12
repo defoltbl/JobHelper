@@ -427,6 +427,60 @@ def test_one_board_that_cannot_be_read_does_not_end_the_search(monkeypatch, caps
     assert "prace.cz could not be read for 'python' (AttributeError)" in out and "linkedin could not be read" in out
 
 
+def _earlier_row(id, source, company):
+    """A row an earlier search filtered out."""
+    job = store.new_job(id=id, title="Senior Analyst", company=company, source=source, url=f"https://example.com/{id}")
+    return {"title": job["title"], "company": company, "source": source, "group": "level", "reason": "senior", "job": job}
+
+
+def test_a_source_read_only_in_part_keeps_its_earlier_filtered_out_rows(isolate_data, monkeypatch, linkedin_html):
+    """#146: LinkedIn rate-limited after its first page kept none of its earlier Filtered out rows: "rate limited" in
+    "linkedin (rate limited)" was matched as a company. A career site still keeps only its own company's rows, and a
+    source read whole keeps none."""
+    import requests
+    from jobhelper import scrapers_ats, scrapers_cz, scrapers_intl
+
+    class Reply:
+        def __init__(self, status, text="", data=None):
+            self.status_code, self.text, self._data = status, text, data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._data
+
+    def get(url, params=None, **kw):
+        if url == scrapers_intl._SEARCH:                    # LinkedIn gives its first page, then rate-limits
+            return Reply(200, linkedin_html) if params["start"] == 0 else Reply(429)
+        if "fabrikam" in url:                               # one career site is down, the other answers
+            raise requests.ConnectionError("down")
+        if "northwind" in url:
+            return Reply(200, data={"jobs": [{"id": 1, "title": "Analyst", "location": {"name": "Prague"}}]})
+        return Reply(200, "<p>A posting's page.</p>")
+    monkeypatch.setattr(scrapers_intl.requests, "get", get)
+    monkeypatch.setattr(scrapers_intl.time, "sleep", lambda s: None)
+    monkeypatch.setattr(scrapers_ats, "_DELAY", 0)
+    monkeypatch.setattr(scrapers_ats, "load_companies", lambda: [{"name": "Fabrikam", "ats": "greenhouse", "token": "fabrikam"},
+                                                                 {"name": "Northwind", "ats": "greenhouse", "token": "northwind"}])
+    monkeypatch.setattr(scrapers_cz, "jobs_cz", lambda q, where, n: [])            # answers whole, with nothing new
+    agent2_search.save_dropped([_earlier_row("li-old", "linkedin", "Contoso"), _earlier_row("fab-old", "careers", "Fabrikam"),
+                                _earlier_row("nw-old", "careers", "Northwind"), _earlier_row("cz-old", "jobs.cz", "Contoso")])
+    sources = [s for s in job_sources.all_sources() if s.name in ("jobs.cz", "linkedin", "careers")]
+    for src in sources:
+        src.reset()
+    failed = []
+    try:
+        agent2_search._collect(sources, ["analyst"], "Prague", 10, failed=failed)
+        assert failed == ["linkedin (rate limited)", "careers (Fabrikam)"]
+        assert agent2_search.not_read_note(failed) == " Read only in part: linkedin (rate limited). Not read this time: careers (Fabrikam)."
+        agent2_search.take_in([], [], dropped=[], failed=failed)
+        assert [r["job"]["id"] for r in agent2_search.load_dropped()["rows"]] == ["li-old", "fab-old"]
+    finally:
+        for src in sources:
+            src.reset()
+
+
 def test_a_damaged_list_of_filtered_postings_reads_as_empty(isolate_data):
     from jobhelper import config, vault
     config.ensure_dirs()

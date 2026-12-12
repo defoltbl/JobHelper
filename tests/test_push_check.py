@@ -1,5 +1,6 @@
 """The push check: what a git push would publish, on throwaway repositories with an invented owner."""
 import io
+import shlex
 import subprocess
 import sys
 import zipfile
@@ -147,7 +148,7 @@ def test_the_command_line_says_what_it_found_and_fails(repo, monkeypatch, capsys
 
 def test_the_owner_words_come_from_their_own_data_and_never_from_the_repository():
     source = (ROOT / "scripts" / "push_check.py").read_text(encoding="utf-8")
-    assert "CvSource" in source and "push_check_words.txt" in source and "config.IMAP_USER" in source
+    assert "read_cv_text" in source and "push_check_words.txt" in source and "config.IMAP_USER" in source
     assert "jordan" not in source.lower()
 
 
@@ -205,3 +206,88 @@ def test_a_check_without_a_push_skips_what_a_remote_has_too(repo):
     assert _check(repo) == []
     _commit(repo, {"new.txt": "call 777888999\n"})
     assert _check(repo) == ["a personal detail: new.txt:1"]                       # new local work is still checked
+
+
+# ── the check never passes what it could not read ──────────────────────────────
+
+def _faking_cat_file(monkeypatch, change):
+    """Run git for real, but let `change` alter what `git cat-file --batch` gives back."""
+    real = subprocess.run
+
+    def run(cmd, *args, **kwargs):
+        done = real(cmd, *args, **kwargs)
+        return change(done) if "cat-file" in cmd else done
+    monkeypatch.setattr(push_check.subprocess, "run", run)
+
+
+def test_an_object_git_cannot_give_stops_the_check(repo, monkeypatch):
+    """`cat-file` answers "<sha> missing" for an object it cannot find (and exits 0): the file was never read."""
+    _commit(repo, {"secret.txt": "phone 777888999\n"})
+    blob = _git(repo, "rev-parse", "HEAD:secret.txt")
+    real = subprocess.run
+
+    def run(cmd, *args, **kwargs):
+        if "cat-file" in cmd:                                       # gone after rev-list listed it (a race, a broken store)
+            (repo / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+        return real(cmd, *args, **kwargs)
+    monkeypatch.setattr(push_check.subprocess, "run", run)
+    with pytest.raises(RuntimeError, match=f"cannot read object {blob} \\(missing\\)"):
+        _check(repo)
+
+
+def test_git_failing_while_it_gives_the_files_stops_the_check(repo, monkeypatch):
+    _faking_cat_file(monkeypatch, lambda done: subprocess.CompletedProcess(done.args, 128, b"", b"fatal: out of memory"))
+    with pytest.raises(RuntimeError, match="out of memory"):
+        _check(repo)
+
+
+def test_fewer_files_than_asked_for_stops_the_check(repo, monkeypatch):
+    def only_the_first(done):                                       # "<sha> <type> <size>\n<content>\n", then nothing
+        header = done.stdout.split(b"\n", 1)[0]
+        return subprocess.CompletedProcess(done.args, 0, done.stdout[:len(header) + int(header.split()[2]) + 2], b"")
+    _faking_cat_file(monkeypatch, only_the_first)
+    with pytest.raises(RuntimeError, match="git gave 1 of 3 objects"):
+        _check(repo)
+
+
+def test_a_file_cut_short_stops_the_check(repo, monkeypatch):
+    _faking_cat_file(monkeypatch, lambda done: subprocess.CompletedProcess(done.args, 0, done.stdout[:-5], b""))
+    with pytest.raises(RuntimeError, match="only part of object"):
+        _check(repo)
+
+
+def test_the_command_line_refuses_the_push_when_git_fails(repo, monkeypatch, capsys):
+    monkeypatch.setattr(push_check.PrivateWords, "from_data_home", classmethod(lambda cls: OWNER))
+    _faking_cat_file(monkeypatch, lambda done: subprocess.CompletedProcess(done.args, 1, b"", b"fatal: bad object"))
+    assert push_check.main(["--repo", str(repo)]) == 1
+    out = capsys.readouterr().out
+    assert "could not read everything" in out and "bad object" in out and "Nothing was pushed" in out
+
+
+@pytest.mark.parametrize("name, data", [("docs/broken.docx", b"PK not really a zip"), ("docs/broken.pdf", b"%PDF-1.7 cut")])
+def test_a_word_file_or_pdf_that_cannot_be_read_stops_the_push(repo, name, data):
+    _commit(repo, {name: data})
+    assert _check(repo) == [f"{push_check.UNREADABLE}: {name}"]
+
+
+def test_a_master_cv_that_cannot_be_read_is_named_in_the_output(isolate_data, repo, monkeypatch, capsys):
+    """Without the CV the check knows fewer of the owner's details: it says so, but never the file's name or content."""
+    from jobhelper import config
+    config.CV_DIR.mkdir(parents=True, exist_ok=True)
+    (config.CV_DIR / "Jordan_Weber_CV.pdf").write_bytes(b"%PDF-1.7 Jordan Weber 777888999")
+    assert push_check.main(["--repo", str(repo)]) == 0                 # said, not a stop: the settings and secrets are still checked
+    out = capsys.readouterr().out
+    assert "could not read the master CV in the data home" in out
+    assert "Jordan" not in out and "777888999" not in out
+
+
+def test_the_hook_quotes_every_path(tmp_path):
+    """A folder name with a space, a quote or a $ stays one word, and the shell never runs a part of it."""
+    odd = tmp_path / 'my "$HOME" project\'s `x`'
+    odd.mkdir()
+    _git(odd, "init", "-q", "-b", "main")
+    hook = push_check.install_hook(odd)
+    assert subprocess.run(["sh", "-n", str(hook)], capture_output=True).returncode == 0
+    command = hook.read_text().splitlines()[-1]
+    assert shlex.split(command) == ["exec", sys.executable, str(ROOT / "scripts" / "push_check.py"), "--hook", "--repo",
+                                    _git(odd, "rev-parse", "--absolute-git-dir")]

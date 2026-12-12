@@ -367,3 +367,72 @@ def test_two_mails_alike_in_sender_date_and_subject_keep_apart():
     head = b"From: HR <hr@contoso.example>\r\nDate: Mon, 5 Oct 2026 10:15:00 +0200\r\nSubject: Update\r\n\r\n"
     one, two = (email_client._message(head + body, b"1", "me@example.com", "INBOX") for body in (b"You are invited.", b"We chose another."))
     assert one["msg_id"] != two["msg_id"]
+
+
+# ── #146: one message is read up to a size limit, never whole into memory ────
+class _Server:
+    """A mail server with one message that keeps to a partial fetch ("BODY.PEEK[]<0.N>": at most the first N bytes)
+    and refuses anything that could change the mailbox."""
+
+    def __init__(self, raw: bytes):
+        self.raw, self.asked, self.sent = raw, [], 0
+
+    def login(self, user, password):
+        pass
+
+    def fetch(self, num, what):
+        import re
+        self.asked.append(what)
+        part = re.search(r"<0\.(\d+)>", what)
+        data = self.raw[:int(part.group(1))] if part else self.raw
+        self.sent = len(data)
+        return "OK", [(b"1 (BODY[]<0> {%d}" % len(data), data), b")"]
+
+    def logout(self):
+        pass
+
+    def __getattr__(self, name):                       # store, copy, expunge …
+        raise AssertionError(f"reading must not change the mailbox, but called imap.{name}")
+
+
+def _read_one(raw: bytes) -> tuple[dict | None, _Server]:
+    server = _Server(raw)
+    with email_client.Mailbox("me@example.com", "pw", connect=lambda: server) as box:
+        return box.message(b"1", "inbox"), server
+
+
+def _with_attachment(size: int) -> bytes:
+    msg = EmailMessage()
+    msg["From"], msg["Subject"], msg["Message-ID"] = "HR <hr@contoso.example>", "Interview invitation", "<big@contoso.example>"
+    msg.set_content("We would like to invite you to an interview on Tuesday.")
+    msg.add_attachment(b"\0" * size, maintype="application", subtype="pdf", filename="offer.pdf")
+    return msg.as_bytes()
+
+
+def test_a_mail_over_the_limit_is_read_only_up_to_it_and_still_gives_its_text():
+    limit = email_client.Mailbox.MAX_MESSAGE_BYTES
+    raw = _with_attachment(limit * 2)                  # the attachment is cut in the middle of its base64 lines
+    got, server = _read_one(raw)
+    assert len(raw) > limit and server.sent == limit, "never more than the limit leaves the server"
+    assert server.asked == [f"(BODY.PEEK[]<0.{limit}>)"], "PEEK: the mail stays unread"
+    assert got["msg_id"] == "<big@contoso.example>" and got["subject"] == "Interview invitation"
+    assert got["body"].strip() == "We would like to invite you to an interview on Tuesday."
+
+
+def test_a_mail_cut_inside_its_only_text_gives_what_was_read():
+    limit = email_client.Mailbox.MAX_MESSAGE_BYTES
+    html = "<p>We regret to inform you that the role has been filled.</p><img src='data:image/png;base64," + "A" * limit + "'>"
+    msg = EmailMessage()
+    msg["From"], msg["Subject"] = "HR <hr@contoso.example>", "Your application"
+    msg.set_content(html, subtype="html", cte="base64")
+    got, server = _read_one(msg.as_bytes())
+    assert server.sent == limit
+    assert "We regret to inform you" in got["body"] and got["was_html_only"] is True
+    assert got["msg_id"].startswith("made-me@example.com-"), "no Message-ID: an id made from what was read"
+
+
+def test_a_normal_mail_is_read_whole_as_before():
+    raw = _with_attachment(1000)
+    got, server = _read_one(raw)
+    assert server.sent == len(raw) and got == email_client._message(raw, b"1", "me@example.com", "inbox")
+    assert "BODY.PEEK[]" in server.asked[0]

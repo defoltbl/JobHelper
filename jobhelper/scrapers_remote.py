@@ -12,7 +12,7 @@ from typing import Any
 
 import requests
 
-from . import store, textfmt, web
+from . import posting, store, textfmt, web
 
 _HEADERS = web.headers()
 _TIMEOUT = 25
@@ -72,44 +72,63 @@ def _matches(keyword: str, *fields: str) -> bool:
 
 # ── RemoteOK ────────────────────────────────────────────────────────────────
 @lru_cache(maxsize=1)
-def _remoteok_payload() -> tuple[dict[str, Any], ...]:
+def _remoteok_payload() -> tuple[Any, ...]:
     r = requests.get("https://remoteok.com/api", headers=_HEADERS, timeout=_TIMEOUT)
     r.raise_for_status()
     data = r.json()
-    return tuple(item for item in data[1:] if isinstance(item, dict)) if isinstance(data, list) else ()   # [0] is a legal notice
+    if not isinstance(data, list):
+        raise ValueError("RemoteOK answered with something that is not its list.")
+    return tuple(data[1:])                               # [0] is a legal notice
+
+
+class _RemoteOkJobs:
+    """RemoteOK's list read into jobs once for each search (#146), so the log says once how many of its postings were
+    left out, and each keyword gets fresh copies (the search changes the records)."""
+
+    def __init__(self) -> None:
+        self._payload: tuple[Any, ...] | None = None
+        self._jobs: tuple[dict[str, Any], ...] = ()
+
+    def of(self, payload: tuple[Any, ...]) -> list[dict[str, Any]]:
+        if payload is not self._payload:                 # another list (a new search): read it
+            self._jobs = tuple(posting.read_each("RemoteOK", payload, _remoteok_job))
+            self._payload = payload
+        return [dict(job) for job in self._jobs]
+
+    def forget(self) -> None:
+        self._payload, self._jobs = None, ()
+
+
+_remoteok_jobs = _RemoteOkJobs()
 
 
 def forget_remoteok() -> None:
     """Forget RemoteOK's list: each search reads it again."""
     _remoteok_payload.cache_clear()
+    _remoteok_jobs.forget()
+
+
+def _remoteok_job(j: posting.Posting) -> dict[str, Any]:
+    smin = j.amount("salary_min")                         # a board may send words here
+    return store.new_job(
+        id=f"remoteok-{j.ident()}",
+        title=_clean(j.text("position", "title")),
+        company=_clean(j.text("company")),
+        location=_clean(j.text("location") or "Remote"),
+        source="remoteok",
+        url=j.text("url", "apply_url") or f"https://remoteok.com/remote-jobs/{j.text('slug')}",
+        salary=f"from {int(smin):,}".replace(",", " ") if smin else "",
+        description=_clean(j.text("description")),
+        date_posted=j.day("date"),                        # ISO datetime → YYYY-MM-DD
+    )
 
 
 def remoteok(keyword: str, where: str, limit: int, with_description: bool = True) -> list[dict[str, Any]]:
     try:
-        payload = _remoteok_payload()
+        jobs = _remoteok_jobs.of(_remoteok_payload())
     except ValueError:                                   # the board answered with something that is not its list
         raise requests.ConnectionError("RemoteOK answered with something that is not its list.") from None
-    out: list[dict[str, Any]] = []
-    for raw in payload:
-        position = raw.get("position") or raw.get("title") or ""
-        if not _matches(keyword, position):  # match on title only to reduce noise
-            continue
-        smin = raw.get("salary_min")
-        smin = smin if isinstance(smin, (int, float)) and not isinstance(smin, bool) else 0      # a board may send words here
-        out.append(store.new_job(
-            id=f"remoteok-{raw.get('id')}",
-            title=_clean(position),
-            company=_clean(raw.get("company", "")),
-            location=_clean(raw.get("location") or "Remote"),
-            source="remoteok",
-            url=raw.get("url") or raw.get("apply_url") or f"https://remoteok.com/remote-jobs/{raw.get('slug','')}",
-            salary=f"from {int(smin):,}".replace(",", " ") if smin else "",
-            description=_clean(raw.get("description", "")),
-            date_posted=(raw.get("date") or "")[:10],   # ISO datetime → YYYY-MM-DD
-        ))
-        if len(out) >= limit:
-            break
-    return out
+    return [job for job in jobs if _matches(keyword, job["title"])][:limit]   # match on title only to reduce noise
 
 
 # ── We Work Remotely ────────────────────────────────────────────────────────
@@ -150,6 +169,7 @@ def forget_wwr() -> None:
 
 def weworkremotely(keyword: str, where: str, limit: int, with_description: bool = True) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
+    seen: set[str] = set()
     feeds, failed = wwr_feeds(), 0
     for feed in feeds:
         try:
@@ -169,6 +189,9 @@ def weworkremotely(keyword: str, where: str, limit: int, with_description: bool 
                 continue
             m = re.search(r"/remote-jobs/([\w-]+)", it["link"])
             jid = m.group(1) if m else store.url_id(it["link"])
+            if jid in seen:                 # one posting in two of the lists: `limit` counts it once
+                continue
+            seen.add(jid)
             out.append(store.new_job(
                 id=f"wwr-{jid}",
                 title=role,
