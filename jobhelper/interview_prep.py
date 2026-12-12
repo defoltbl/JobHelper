@@ -31,19 +31,16 @@ SYSTEM = (
     "candidate's CV: never invent experience, employers, numbers or technologies. "
     "Answers are in the first person, spoken style, 3-6 sentences. Use an en dash "
     "with spaces, never an em dash, and no emojis. " + STE_RULES + " Reply with only the JSON object. " + llm.POSTING_RULE
+    + " " + llm.PERSON_RULE + " " + llm.EMAIL_RULE
 )
 
 PROMPT = """Prepare the candidate for an interview for the job below.
 
 Master CV (the only source of truth about the candidate):
----
 {cv_text}
----
 
 More about the candidate's work, in their own words (true; use it exactly like the CV; may be empty):
----
 {notes}
----
 
 Job:
 - Title: {title}
@@ -210,16 +207,17 @@ def generate(job: dict[str, Any], cv_text: str, emails: list[dict[str, Any]] | N
     notes = (notes or "").strip()
     unverified = cover_letter.unverified_terms(cv_text + "\n" + notes, job.get("description") or "")
     first_name = cover_letter.candidate_first_name(cv_text)
-    mail_lines = "\n".join(f"- {m.get('stage', '')}: {m.get('summary', '')}" for m in (emails or [])[:6]) or "(nothing yet)"
+    mail_lines = "\n".join(f"- {m.get('stage', '')}: {m.get('summary', '')}" for m in (emails or [])[:6])
+    mail_lines = llm.untrusted("email", mail_lines) if mail_lines else "(nothing yet)"      # what outside senders wrote
     employers, company = claims.EmployerCheck(cv_text), job.get("company", "")
     feedback, prep = "", Preparation({})
     for _attempt in range(2):
         data = llm.ask_json(PROMPT.format(
-            cv_text=cv_text[:12000], **llm.posting_parts(job),
+            cv_text=llm.untrusted("cv", cv_text[:12000]), **llm.posting_parts(job),
             description=llm.untrusted("posting", (job.get("description") or "").strip()[:4000] or "(No posting text was saved; use the title and the CV.)"),
             emails=mail_lines, feedback=feedback, n=QUESTIONS, hr=HR_QUESTIONS, tech=QUESTIONS - HR_QUESTIONS,
-            facts=config.facts_block(cv_text),
-            notes=notes[:config.MAX_EXPERIENCE_NOTES] or "(nothing written yet)"),
+            facts=llm.untrusted("mine", config.facts_block(cv_text)),
+            notes=llm.untrusted("mine", notes[:config.MAX_EXPERIENCE_NOTES]) if notes else "(nothing written yet)"),
             system=SYSTEM, tag="interview_prep")
         prep = Preparation.from_reply(data)
         if not prep.questions:

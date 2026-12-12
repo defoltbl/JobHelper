@@ -234,3 +234,34 @@ def test_a_role_of_common_words_only_still_filters_career_sites(monkeypatch):
     titles = [j["title"] for j in scrapers_ats.careers("QA Engineer", "Brno", 10)]
     assert titles == ["QA Engineer", "Senior QA Engineer"]
     assert [j["title"] for j in scrapers_ats.careers("Python Developer", "Brno", 10)] == [], "a telling word still decides"
+
+
+def test_linkedin_that_stops_answering_after_its_first_page_is_read_only_in_part(monkeypatch, capsys, linkedin_html):
+    """#146: a 429 on LinkedIn's second search page was swallowed, so the search said nothing about what it missed."""
+    from jobhelper import agent2_search, scrapers_intl
+
+    class Reply:
+        def __init__(self, status, text=""):
+            self.status_code, self.text = status, text
+
+    def get(url, params=None, **kw):
+        if url != scrapers_intl._SEARCH:
+            return Reply(200, "<p>A posting's page.</p>")
+        return Reply(200, linkedin_html) if params["start"] == 0 else Reply(429)
+    monkeypatch.setattr(scrapers_intl.requests, "get", get)
+    monkeypatch.setattr(scrapers_intl.time, "sleep", lambda s: None)
+    linkedin = job_sources.LinkedInSource()
+    linkedin.reset()
+    failed = []
+    try:
+        found = agent2_search._collect([linkedin], ["python"], "Prague", 10, failed=failed)
+        assert len(found) == 3 and linkedin.failures() == ["rate limited"]
+        assert isinstance(linkedin.failures()[0], job_sources.PartlyRead)
+        assert failed == ["linkedin (rate limited)"]
+        out = capsys.readouterr().out
+        assert "linkedin stopped answering after 3 postings (rate limited); those are kept" in out
+        assert "Read only in part: linkedin (rate limited)." in out and "Not read this time" not in out
+        linkedin.reset()                                                      # a new search starts afresh
+        assert linkedin.failures() == []
+    finally:
+        scrapers_intl.forget()

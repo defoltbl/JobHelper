@@ -441,12 +441,13 @@ def experience_notes() -> str:
 
 def facts_block(cv_text: str = "") -> str:
     """The same facts as lines for a prompt. Facts that were not entered are
-    named as unknown, so the model leaves them out instead of inventing them."""
+    named as unknown, so the model leaves them out instead of inventing them. Never longer than the notes about your work
+    (a settings file changed by hand must not make a prompt's fence slow)."""
     f = candidate_facts(cv_text)
     lines = [f"- Based in: {f['location'] or 'not stated - do not mention a location'}",
              f"- Right to work: {f['right_to_work'] or 'not stated - do not mention the right to work'}",
              f"- Can start: {f['start'] or 'not stated - do not mention a start date'}"]
-    return "\n".join(lines)
+    return "\n".join(lines)[:MAX_EXPERIENCE_NOTES]
 
 
 def fill_placeholders(text: str, cv_text: str = "") -> str:

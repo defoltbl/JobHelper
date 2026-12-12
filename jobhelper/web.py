@@ -20,6 +20,7 @@ LOOKUP_FAILED_KEPT = 60.0   # seconds a name that could not be looked up is not 
 READ_PIECE = 4096     # bytes read at a time, so the total time is checked often
 MAX_PAGE = 3_000_000  # bytes of a page that are read
 FETCH_TOTAL = 60.0    # seconds one fetch may take in all: a page that sends slowly is not read for ever (#98)
+DETAILS_TOTAL = 120.0  # seconds a source may spend on its postings' own pages in one search, for all its roles (#146)
 # what Python calls "global" but leads back into a private network: NAT64 (a translator in front of IPv4 addresses) and
 # the old IPv6 site-local range
 _NOT_PUBLIC = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("fec0::/10"), ipaddress.ip_network("::/96"),
@@ -123,6 +124,35 @@ def public_get(url: str, params: dict | None = None, headers: dict | None = None
         resp.close()
         url, params = urljoin(url, resp.headers.get("Location") or ""), None
     return None
+
+
+class Deadline:
+    """A time limit for many pages together – one source's postings' own pages in one search, for all its roles
+    (#146): a board that answers each one slowly must not hold up the whole search. It starts at the first page it is
+    asked about, and again after `forget` (a new search). The postings left when it is over keep their list entry
+    without their text, as one whose page could not be read. `clock` is the monotonic clock; a test replaces it."""
+
+    clock = staticmethod(time.monotonic)
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+        self._end: float | None = None          # not started
+
+    def passed(self) -> bool:
+        """Is the time up? The first question starts it."""
+        now = self.clock()
+        if self._end is None:
+            self._end = now + self.seconds
+        return now >= self._end
+
+    def forget(self) -> None:
+        """A new search: the time starts again at its first page."""
+        self._end = None
+
+    def kept_without_text(self, source: str, left: int) -> str:
+        """The log line for the `left` postings of `source` whose page was not read in time."""
+        return (f"  ! {source}: {left} posting{'' if left == 1 else 's'} kept without the text – the postings' pages took "
+                f"more than {self.seconds:.0f} seconds in all")
 
 
 @dataclass(frozen=True)

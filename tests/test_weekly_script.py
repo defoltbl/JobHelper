@@ -212,3 +212,34 @@ def test_the_weekly_log_never_keeps_a_key_or_an_address_query(tmp_path, monkeypa
     text = log.read_text(encoding="utf-8")
     assert "RuntimeError" in text and "fakekey-fakekey-fake" not in text and "token=abc" not in text and "q=secret" not in text
     assert "letter failed: key [hidden] rejected" in text
+
+
+@pytest.mark.parametrize("run_code", [0, 3])
+def test_a_widget_that_fails_after_the_run_keeps_the_run_s_code_and_its_log_keeps_no_key(isolate_data, monkeypatch, run_code):
+    """The widget's summary was written outside any guard: its fault took the place of the run's code."""
+    from jobhelper import trouble, ui_api
+    monkeypatch.setattr(config, "JOOBLE_API_KEY", "fakekey-fakekey-fake")
+    for name in ("run", "status"):
+        monkeypatch.setattr(__import__(name), "main", lambda name=name: run_code if name == "status" else 0)
+
+    def broken(self):
+        raise RuntimeError("GET https://widget.example/fakekey-fakekey-fake?token=abc failed")
+    monkeypatch.setattr(ui_api.Api, "widget_update", broken)
+    assert weekly.main() == run_code
+    text = (isolate_data / weekly.LOG_NAME).read_text(encoding="utf-8")
+    assert "--- writing the summary for the widget ---" in text and "RuntimeError: GET https://widget.example/[hidden] failed" in text
+    assert "fakekey-fakekey-fake" not in text and "token=abc" not in text
+    assert "writing the summary for the widget" in (isolate_data / trouble.LOG_NAME).read_text(encoding="utf-8")
+
+
+def test_a_step_that_asks_whether_it_prints_to_a_terminal_runs_under_the_weekly_log(tmp_path):
+    """The log stood in for sys.stdout without isatty(): a step that asked it ended with AttributeError."""
+    import sys
+
+    def asks():
+        print("coloured" if sys.stdout.isatty() or sys.stderr.isatty() else "plain lines")
+        return 0
+    log = tmp_path / "w.log"
+    assert weekly.WeeklyRun(log, [("asks", asks)]).run() == 0
+    text = log.read_text(encoding="utf-8")
+    assert "--- asks ---\nplain lines" in text and "AttributeError" not in text

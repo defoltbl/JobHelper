@@ -481,14 +481,13 @@ def from_cv(cv_text: str, name: str = "") -> dict[str, str]:
 
 
 LISTS_SYSTEM = ("You copy facts out of a CV into fields. You only copy what the CV states: never add, guess, translate "
-                "or improve anything. A fact the CV does not state stays an empty string. Reply with only the JSON object.")
+                "or improve anything. A fact the CV does not state stays an empty string. Reply with only the JSON object. "
+                + llm.PERSON_RULE)
 
 LISTS_PROMPT = """Copy the jobs and the education out of this CV.
 
 CV:
----
 {cv_text}
----
 
 Rules:
 - one entry per job and one per degree or school, in the order of the CV;
@@ -517,7 +516,7 @@ def lists_from_cv(cv_text: str) -> dict[str, list]:
     text = str(cv_text or "")
     if not text.strip():
         raise ValueError("Your master CV could not be read.")
-    data = llm.ask_json(LISTS_PROMPT.format(cv_text=text[:14000]), system=LISTS_SYSTEM, tag="assistant")
+    data = llm.ask_json(LISTS_PROMPT.format(cv_text=llm.untrusted("cv", text[:14000])), system=LISTS_SYSTEM, tag="assistant")
     plain = " ".join(text.lower().split())
     out: dict[str, list] = {"experience": [], "education": [], "languages": []}
     for name, key in (("experience", "employer"), ("education", "school"), ("languages", "language")):

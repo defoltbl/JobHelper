@@ -7,6 +7,12 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 
 ## Unreleased
 
+- **Push check:** the check before a push now stops the push when it cannot read all that the push would publish. It says "Push check: could not read everything a push would publish – … Nothing was pushed." A Word file or PDF in a commit that it cannot open is named and stops the push. A master CV that it cannot read is named, and the other details are still checked. Before, such a file was skipped and the push could go ahead.
+- **Search:** one posting that a board's API sends in a shape the app cannot read is left out, and the search log says "  ! <source>: N postings could not be read and were left out". The other postings of that board or company are kept. A career site with left-out postings is also named under "Read only in part: careers (<company>)". Before, one such posting lost the whole board or company. Lever dates are now the UTC day, and a We Work Remotely posting that is in two feeds is listed once.
+- **Search:** jobs.cz, prace.cz and LinkedIn read the pages of their postings for at most 120 seconds for each source in one search. The postings left keep their list entry without their text, and the log says how many. Before, a board that answered slowly could hold up the whole search.
+- **Search:** when LinkedIn limits how often the app may ask or stops answering, the search stops asking it and says "Read only in part: linkedin (rate limited)" or "(stopped answering)". The postings it gave are kept, and its earlier **Filtered out** rows stay. Postings from jobs.cz and prace.cz now always get a full web address.
+- **Weekly run:** an error while the widget's summary is written no longer changes the result of the run. It goes into the weekly log, with keys and address queries hidden.
+- **Mail:** an email scan reads at most the first 2 MB of each email. The text comes first, so a reply with a big attachment is still read. A reply goes to your application before a saved job (a lead) at the same company and role, then to the one furthest along and newest. Before, a saved job won when its company name had more words.
 - **Email scan:** a mail that Claude does not call a reply is now filed as a rejection when its words are a clear rejection and it matches a job you track. Otherwise the app only remembers it in its own list. When Claude's answer about a mail cannot be read, the scan asks again at the next scans, at most 3 times in all. Then the app files the mail by its words and does not ask about it again. A mail with no job is filed only when it is a clear rejection. Other errors do not use up a try, and a paid key stops the scan. Before, such a mail could be skipped, or asked about at every scan for ever.
 - **Email scan:** a second rejection for a job that is already rejected adds no second note. The repair of old HTML-only mails no longer overwrites a status you set by hand after that mail. Before, both could change the job.
 - **Job window:** the hold line also shows while the adapted CV is missing, and when the CV and the letter both fail it says why for each. A new pass of writing documents clears an old line. Before, it showed only while the letter was missing, and the letter's reason could hide the CV's.
@@ -14,7 +20,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 - **Skills:** "ML", "REST" and "Node" count as skills only as written ("500 ml", "the rest of the team" and "a node" no longer count). Before, they counted.
 - **Cover letters:** a skill named only as part of another word ("Sapwick" for "SAP") no longer clears a claim. Before, it did.
 - **Claude's limit:** when the limit is still there after 3 waits in one step of scoring, writing or the email scan, the run now stops with the limit message. Before, it could wait for ever.
-- **Safety:** in four places your own text now goes to Claude as data, not as instructions: the practice feedback, the form review, the adapted CV and the profile note. The cover letter, the form answers, the interview preparation and the CV reading do not do this yet. A reply that cannot be read no longer quotes your CV in the error. The saved limit notice is cleaned of keys and addresses. The Claude program starts with the paid key and token settings empty.
+- **Safety:** in four places your own text now goes to Claude as data, not as instructions: the practice feedback, the form review, the adapted CV and the profile note. The cover letter, the form answers and choices, the interview preparation, the CV reading and the company brief now do this too, also for your notes about your work, your details and your notes about a company. Mails in the company brief, the reply draft and the interview preparation, your details and your wishes for a rewrite are now sent as data too. Text from a posting cannot pass for your own notes. A reply that cannot be read no longer quotes your CV in the error. The saved limit notice is cleaned of keys and addresses. The Claude program starts with the paid key and token settings empty.
 - **Building the app:** the build now stops when an unknown package is installed. The built app no longer carries Pillow or setuptools. Before, leftover packages could go into the app.
 - **Usage card:** the timer that asks Claude every minute now runs only while the JobHelper window is in front. A window on another Space or behind other apps no longer asks. When the window comes to the front and the figures are more than 10 minutes old, it still asks. Before, a hidden window kept asking Claude.
 - **New Jobs:** **Mark applied** keeps the list open, and the row leaves it. A copy of the same role from another board is no longer deleted: it moves to **Not interested**, and **Restore** brings it back (a restored copy is not moved again). The message says "Moved to Applications (waiting). Also removed the linkedin copy of the same role – it is under Not interested." and names each board as the Source column shows it. Before, the copy was deleted.
@@ -137,7 +143,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 - **Cover letters:** a job such as "Pianist – Example Conservatory" or "Working Student – Example University" is no longer taken for study, so work at it is checked like work at any other job.
 - **Keyboard:** the **Resume** button is reached with Tab and pressed with Space or Return, and a switch shows an outline when Tab reaches it. **Resume** looks as pale as any other button that cannot be used yet.
 - **About you:** the example date under **You can start** is always a date to come.
-- **Weekly run:** its window title has no picture in front of it.
+- **Weekly run:** an error while the widget's summary is written no longer changes the result of the run. It goes into the weekly log, with keys and address queries hidden.
 - **Letters:** saving an edited letter and making one PDF of the letter and the CV happen in the background, so the window does not stop. A letter that cannot be saved says so.
 - **Documents:** a document or an Excel table that cannot be opened says so. Before, nothing happened.
 - **Job window:** while a search or a scan runs, these actions are refused with a message: **Score again**, writing the documents and merging two jobs. So are form answers, interview preparation and **Rewrite this paragraph**.
@@ -160,8 +166,8 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 - **Search:** the same role written with or without accents, for example "Projektový manažer" and "Projektovy manazer", counts as one role.
 - **Search:** the text of a posting page keeps its accents, also when the page does not say which alphabet it uses.
 - **Search:** the app reads a posting's page only from the public internet, also after a redirect. It never reads this Mac or your local network.
-- **Weekly run:** while the window searches, scans or scores, the weekly run waits up to one hour. It never writes over the jobs that the window saves.
-- **Weekly run:** while it works on your jobs, the window refuses to start a search, a scan or a new score, and to change a job, with a message.
+- **Weekly run:** an error while the widget's summary is written no longer changes the result of the run. It goes into the weekly log, with keys and address queries hidden.
+- **Weekly run:** an error while the widget's summary is written no longer changes the result of the run. It goes into the weekly log, with keys and address queries hidden.
 - **Data protection:** when the Keychain does not answer, the **Data protection** row says that the protected files were not checked. Before, the check was switched off without a word.
 - **Data protection:** a changed rule file stays marked as changed when the Keychain loses its mark. Before, the app could sign the changed file as good.
 - **Restore from backup:** the damaged file is copied aside and stays in place until the backup is written over it in full.
@@ -213,7 +219,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 - **Email scan:** a failed scan says why, for example that the mail server could not be found, instead of always "check your connection".
 - A red message is now also a red box in the search roles, the rewrite note and the salary lines.
 - **Weekly run** and **Countries for remote jobs:** ✕, Esc and **Cancel** ask once before a change is thrown away.
-- **Weekly run:** an empty hour or minute is an error, not 00. The weekly run can be switched off while its time is wrong.
+- **Weekly run:** an error while the widget's summary is written no longer changes the result of the run. It goes into the weekly log, with keys and address queries hidden.
 - **Form answers:** questions you typed and did not draft are no longer lost when you close the window. The **assistant** does the same for a request you typed and did not send.
 - **About you:** **Cancel** asks once before it discards changes, as ✕ and Esc do.
 - **Welcome card:** Esc leaves an email field; a second Esc closes the card.

@@ -60,12 +60,22 @@ def test_a_normal_page_is_read_as_before():
     assert scrapers_cz.parse_detail(generic)[0] == ""                                                 # a careers-site blurb is not the ad
 
 
-def test_details_fill_a_missing_company_but_never_replace_one(monkeypatch):
+@pytest.fixture
+def lmc_boards_forget():
+    """A board's time for its postings' pages lasts one search: each test starts and ends with the whole time."""
+    scrapers_cz.JOBS_CZ.forget()
+    scrapers_cz.PRACE_CZ.forget()
+    yield
+    scrapers_cz.JOBS_CZ.forget()
+    scrapers_cz.PRACE_CZ.forget()
+
+
+def test_details_fill_a_missing_company_but_never_replace_one(monkeypatch, lmc_boards_forget):
     from jobhelper import scrapers_cz, store
     monkeypatch.setattr(scrapers_cz, "_fetch_detail", lambda url: ("Text of the ad in English, long enough.", "Company From The Page"))
     monkeypatch.setattr(scrapers_cz.time, "sleep", lambda s: None)
     jobs = [store.new_job(id="1", title="A", company="", url="https://x/1"), store.new_job(id="2", title="B", company="Listed Name", url="https://x/2")]
-    scrapers_cz._add_details(jobs)
+    scrapers_cz.JOBS_CZ._add_details(jobs)
     assert [j["company"] for j in jobs] == ["Company From The Page", "Listed Name"] and all(j["description"] for j in jobs)
 
 
@@ -468,3 +478,68 @@ def test_the_board_s_own_search_needs_no_name_check(monkeypatch):
     assert scrapers_cz._get("https://www.jobs.cz/prace/praha/", params={"q": "python"}).text == "<html></html>"
     with pytest.raises(scrapers_cz.requests.ConnectionError):
         scrapers_cz._read_link("https://www.jobs.cz/rpd/1/")                   # a posting's link is checked
+
+
+def _slow_jobs_cz(monkeypatch, jobs_cz_html, each):
+    """jobs.cz with its search page, and postings' pages that each take `each` × web.DETAILS_TOTAL on a pretend
+    clock. Returns the addresses of the pages asked for."""
+    now = [0.0]
+    monkeypatch.setattr(web.Deadline, "clock", staticmethod(lambda: now[0]))
+    monkeypatch.setattr(scrapers_cz.time, "sleep", lambda s: None)
+    monkeypatch.setattr(scrapers_cz.requests, "get", lambda url, **kw: type("R", (), {"raise_for_status": lambda self: None,
+                                                                                      "text": jobs_cz_html})())
+    asked = []
+
+    def slow(url):
+        asked.append(url)
+        now[0] += web.DETAILS_TOTAL * each
+        return "Text of the ad in English, long enough.", ""
+    monkeypatch.setattr(scrapers_cz, "_fetch_detail", slow)
+    return asked
+
+
+def test_a_board_s_postings_pages_have_one_time_limit_in_all(monkeypatch, capsys, jobs_cz_html, lmc_boards_forget):
+    """#146: each jobs.cz page had its own time limit but all of them together none, so a slow board held up the search."""
+    asked = _slow_jobs_cz(monkeypatch, jobs_cz_html, 0.6)       # the second page ends after the time is up
+    jobs = scrapers_cz.jobs_cz("python", "Praha", 10)
+    assert len(asked) == 2 and len(jobs) == 3
+    assert [bool(j["description"]) for j in jobs] == [True, True, False], "the posting not read is kept, without its text"
+    assert "jobs.cz: 1 posting kept without the text" in capsys.readouterr().out
+
+
+def test_a_board_s_time_for_its_postings_pages_is_one_for_all_roles_of_a_search(monkeypatch, capsys, jobs_cz_html,
+                                                                                 lmc_boards_forget):
+    """#146: the time limit started again for each search role, so six roles on a slow jobs.cz took six times as long."""
+    from jobhelper import job_sources
+    asked = _slow_jobs_cz(monkeypatch, jobs_cz_html, 0.5)
+    board = next(s for s in job_sources.all_sources() if s.name == "jobs.cz")
+    board.reset()
+    first = board.find("python", "Praha", 10)
+    assert len(asked) == 2 and [bool(j["description"]) for j in first] == [True, True, False]
+    second = board.find("java", "Praha", 10)
+    assert len(asked) == 2, "the second role has no time left for the postings' pages"
+    assert len(second) == 3 and not any(j["description"] for j in second), "its postings are kept, without the text"
+    assert "jobs.cz: 3 postings kept without the text" in capsys.readouterr().out
+    board.reset()                                                # a new search: the whole time again
+    assert [bool(j["description"]) for j in board.find("python", "Praha", 10)] == [True, True, False]
+    assert len(asked) == 4
+    told = []
+    monkeypatch.setattr(scrapers_cz.JOBS_CZ, "forget", lambda: told.append("jobs.cz"))
+    monkeypatch.setattr(scrapers_cz.PRACE_CZ, "forget", lambda: told.append("prace.cz"))
+    for source in job_sources.all_sources():
+        if source.kind == "boards":
+            source.reset()
+    assert told == ["jobs.cz", "prace.cz"], "each board forgets its own time"
+
+
+def test_a_relative_link_becomes_the_board_s_full_address():
+    """#146 Q6: a jobs.cz card without its number kept "/rpd/123/" as its address, which no browser can open."""
+    card = ('<article class="SearchResultCard"><a class="SearchResultCard__titleLink" href="{href}">Python Developer</a>'
+            '</article>')
+    jobs = scrapers_cz.parse_jobs_cz(card.format(href="/rpd/123/") + card.format(href=""), "Praha")
+    assert [j["url"] for j in jobs] == ["https://www.jobs.cz/rpd/123/"], "a card with no address at all is left out"
+    advert = ('<article id="advert-1"><a data-testid="advert-link" href="{href}">Python Developer</a></article>')
+    urls = [j["url"] for j in scrapers_cz.parse_prace_cz("".join(advert.format(href=h) for h in (
+        "/nabidka/1a2b/?rps=1", "//example.jobs.cz/pd/2001421647?x=1", "https://www.prace.cz/nabidka/3c4d/")), "Praha")]
+    assert urls == ["https://www.prace.cz/nabidka/1a2b/", "https://example.jobs.cz/pd/2001421647",
+                    "https://www.prace.cz/nabidka/3c4d/"]

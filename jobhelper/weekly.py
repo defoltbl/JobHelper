@@ -10,7 +10,7 @@ from __future__ import annotations
 import importlib
 import sys
 import traceback
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -49,6 +49,10 @@ class ScrubbedLog:
     def flush(self) -> None:
         self._raw.flush()
 
+    def isatty(self) -> bool:
+        """A log file is no terminal: code that asks before it colours or redraws its output prints plain lines."""
+        return False
+
 
 class WeeklyRun:
     """The steps of the weekly run, and the log they write into."""
@@ -73,9 +77,26 @@ class WeeklyRun:
     def run(self) -> int:
         """Run every step; 0 when all of them ended well, else the code of the last one that did not. The steps hold the
         job list's lock (store.RunLock): the run waits while the window works on the list, and never writes over it."""
+        with self._appending() as out:
+            return self._logged(out)
+
+    def after(self, title: str, action: Callable[[], object]) -> None:
+        """Run `action` once the steps are done (the widget's summary), its output into the log. A fault goes into the log
+        and the log of problems, and never takes the place of the run's own code."""
+        with self._appending() as out, redirect_stdout(out), redirect_stderr(out):
+            try:
+                action()
+            except Exception as e:  # noqa: BLE001 - the run's own code stands; the log says what went wrong
+                trouble.note(title, e)
+                print(f"--- {title} ---", flush=True)
+                out.write(traceback.format_exc())
+
+    @contextmanager
+    def _appending(self):
+        """The log, opened to add to it (never written over), as a ScrubbedLog."""
         self._log.parent.mkdir(parents=True, exist_ok=True)
         with self._log.open("a", encoding="utf-8") as raw:
-            return self._logged(ScrubbedLog(raw))
+            yield ScrubbedLog(raw)
 
     def _logged(self, out) -> int:
         from . import store
@@ -110,9 +131,14 @@ class WeeklyRun:
         return worst
 
 
-def main() -> int:
-    from . import config
-    code = WeeklyRun(config.DATA_DIR / LOG_NAME).run()
+def _widget_update() -> None:
     from . import ui_api
     ui_api.Api().widget_update()                     # the widget shows what the run found
+
+
+def main() -> int:
+    from . import config
+    weekly_run = WeeklyRun(config.DATA_DIR / LOG_NAME)
+    code = weekly_run.run()
+    weekly_run.after("writing the summary for the widget", _widget_update)
     return code

@@ -79,6 +79,10 @@ A few decisions worth highlighting, each with the problem that led to it.
 - The job boards with full support are Czech (jobs.cz, prace.cz); other countries rely on
   LinkedIn, company career sites and the remote boards.
 - A board that changes its pages can stop giving results until its reader is updated.
+- The app reads the pages of the postings of jobs.cz, prace.cz and LinkedIn for at most
+  120 seconds for each source in one search. The other postings have no text until a later search.
+- When LinkedIn limits the requests, the search says "Read only in part: linkedin (rate limited)".
+  It keeps the earlier **Filtered out** rows.
 - The built-in salary estimate covers software roles in Czechia; elsewhere you enter your own
   figure.
 - Russian services are not used: no such mail provider, job board or site.
@@ -89,6 +93,8 @@ A few decisions worth highlighting, each with the problem that led to it.
   connected.
 - The mailbox is only read. The app never sends, deletes or marks a message, so replies are
   written by you.
+- A scan reads at most the first 2 MB of each email. The text comes first, so a reply with a big
+  attachment is still read, but the part after 2 MB is never looked at.
 
 **Documents**
 

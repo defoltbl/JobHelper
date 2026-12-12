@@ -15,7 +15,7 @@ from . import config, llm
 SYSTEM = (
     "You are a senior career coach and technical recruiter. You read a person's "
     "CV and determine, realistically, which kinds of roles they should apply to. "
-    "Be honest about seniority. Output only valid JSON, no commentary."
+    "Be honest about seniority. Output only valid JSON, no commentary. " + llm.PERSON_RULE
 )
 
 PROMPT_TEMPLATE = """Analyze this CV and return a JSON object with exactly these keys:
@@ -35,9 +35,7 @@ PROMPT_TEMPLATE = """Analyze this CV and return a JSON object with exactly these
 }}
 
 CV TEXT:
----
 {cv_text}
----
 Return only the JSON object."""
 
 
@@ -131,7 +129,7 @@ def analyze(cv_path: Path | None = None) -> dict[str, Any]:
         )
 
     profile = llm.ask_json(
-        PROMPT_TEMPLATE.format(cv_text=cv_text[:20000]),
+        PROMPT_TEMPLATE.format(cv_text=llm.untrusted("cv", cv_text[:20000])),
         system=SYSTEM,
         tag="agent1_cv",
     )

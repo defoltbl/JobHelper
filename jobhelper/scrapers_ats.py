@@ -21,11 +21,12 @@ from __future__ import annotations
 import json
 import re
 import time
+from collections.abc import Callable
 from typing import Any
 
 import requests
 
-from . import config, filters, store, textfmt, web
+from . import config, filters, posting, store, textfmt, web
 
 _H = web.headers(language=None, accept="application/json")
 _T = 15
@@ -72,43 +73,32 @@ def _strip_html(raw: str) -> str:
     return textfmt.strip_tags(raw)[:6000]
 
 
-# ── per-ATS fetchers: return a company's open roles as normalized records ──
+# ── per-ATS fetchers: return a company's open roles as normalized records; posting.read_each leaves out one it
+# cannot read (#146: one such posting lost the whole company) ──
 def _greenhouse(name: str, token: str) -> list[dict[str, Any]]:
     r = requests.get(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs",
                      params={"content": "true"}, headers=_H, timeout=_T)
     r.raise_for_status()
-    out = []
-    for j in r.json().get("jobs", []):
-        posted = (j.get("first_published") or j.get("updated_at") or "")[:10]
-        out.append(_norm(f"gh-{token}-{j.get('id')}", j.get("title", ""), name,
-                         (j.get("location") or {}).get("name", ""), j.get("absolute_url", ""),
-                         _strip_html(j.get("content", "")), posted))
-    return out
+    return _each("greenhouse", name, token, r.json().get("jobs", []), lambda j: _norm(
+        f"gh-{token}-{j.ident()}", j.text("title"), name, j.part("location").text("name"), j.text("absolute_url"),
+        _strip_html(j.text("content")), j.day("first_published", "updated_at")))
 
 
 def _lever(name: str, token: str) -> list[dict[str, Any]]:
     r = requests.get(f"https://api.lever.co/v0/postings/{token}",
                      params={"mode": "json"}, headers=_H, timeout=_T)
     r.raise_for_status()
-    out = []
-    for j in r.json():
-        loc = ((j.get("categories") or {}).get("location")) or ""
-        posted = ""
-        if j.get("createdAt"):
-            import datetime
-            posted = datetime.date.fromtimestamp(j["createdAt"] / 1000).isoformat()
-        out.append(_norm(f"lever-{token}-{j.get('id')}", j.get("text", ""), name,
-                         loc, j.get("hostedUrl", ""),
-                         _strip_html(j.get("descriptionPlain") or j.get("description", "")), posted))
-    return out
+    return _each("lever", name, token, r.json(), lambda j: _norm(
+        f"lever-{token}-{j.ident()}", j.text("text"), name, j.part("categories").text("location"), j.text("hostedUrl"),
+        _strip_html(j.text("descriptionPlain", "description")), j.day_of_millis("createdAt")))
 
 
 _SR_PAGE, _SR_PAGES = 100, 20       # SmartRecruiters gives at most 100 postings an answer; read up to 2,000
 
 
-def _smartrecruiters_postings(token: str) -> tuple[list[dict[str, Any]], bool]:
-    """Every page of a company's postings (#76: only the first 100 were read), and whether all of them were read."""
-    out: list[dict[str, Any]] = []
+def _smartrecruiters_postings(token: str) -> tuple[list[Any], bool]:
+    """Every page of a company's postings as sent (#76: only the first 100 were read), and whether all of them were read."""
+    out: list[Any] = []
     for page in range(_SR_PAGES):
         try:
             r = requests.get(f"https://api.smartrecruiters.com/v1/companies/{token}/postings",
@@ -120,9 +110,9 @@ def _smartrecruiters_postings(token: str) -> tuple[list[dict[str, Any]], bool]:
                 raise                                       # the first page: the site could not be read
             print(f"  ! the career site {token} stopped answering after {len(out)} postings; those are kept")
             return out, False
-        if not isinstance(data, dict):
+        content = (data.get("content") or []) if isinstance(data, dict) else None
+        if not isinstance(content, list):
             raise ValueError("SmartRecruiters answered with something that is not a list of postings.")
-        content = [j for j in data.get("content") or [] if isinstance(j, dict)]
         out += content
         total = data.get("totalFound")
         if len(content) < _SR_PAGE or (isinstance(total, int) and len(out) >= total):
@@ -135,27 +125,33 @@ def _smartrecruiters(name: str, token: str) -> list[dict[str, Any]]:
     postings, whole = _smartrecruiters_postings(token)
     if not whole:
         _unread.note(("smartrecruiters", token), name, in_part=True)    # named, and its Filtered out rows are kept
-    out = []
-    for j in postings:
-        loc = " ".join(str(x) for x in [(j.get("location") or {}).get("city"),
-                                        (j.get("location") or {}).get("country")] if x)
-        posted = (j.get("releasedDate") or "")[:10]
-        url = f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}"
-        out.append(_norm(f"sr-{token}-{j.get('id')}", j.get("name", ""), name,
-                         loc, url, "", posted))
-    return out
+
+    def job(j: posting.Posting) -> dict[str, Any]:
+        jid, place = j.ident(), j.part("location")
+        loc = " ".join(x for x in (place.text("city"), place.text("country")) if x)
+        return _norm(f"sr-{token}-{jid}", j.text("name"), name,
+                     loc, f"https://jobs.smartrecruiters.com/{token}/{jid}", "", j.day("releasedDate"))
+    return _each("smartrecruiters", name, token, postings, job)
 
 
 def _recruitee(name: str, token: str) -> list[dict[str, Any]]:
     r = requests.get(f"https://{token}.recruitee.com/api/offers/", headers=_H, timeout=_T)
     r.raise_for_status()
-    out = []
-    for j in r.json().get("offers", []):
-        posted = (j.get("published_at") or "")[:10]
-        out.append(_norm(f"rc-{token}-{j.get('id')}", j.get("title", ""), name,
-                         j.get("location", ""), j.get("careers_url", ""),
-                         _strip_html(j.get("description", "")), posted))
-    return out
+    return _each("recruitee", name, token, r.json().get("offers", []), lambda j: _norm(
+        f"rc-{token}-{j.ident()}", j.text("title"), name, j.text("location"), j.text("careers_url"),
+        _strip_html(j.text("description")), j.day("published_at")))
+
+
+def _each(ats: str, name: str, token: str, items: Any,
+          make: Callable[[posting.Posting], dict[str, Any]]) -> list[dict[str, Any]]:
+    """A company's postings as jobs (posting.read_each). When some could not be read, the site counts as read only in
+    part: it is named at the end of the search, and its Filtered out rows are kept (#146)."""
+    return posting.read_each(_site(name), items, make, lambda _count: _unread.note((ats, token), name, in_part=True))
+
+
+def _site(name: str) -> str:
+    """How the search log names a company's career site."""
+    return f"the career site of {name}"
 
 
 _FETCHERS = {"greenhouse": _greenhouse, "lever": _lever,
@@ -212,13 +208,13 @@ def _company_jobs(name: str, ats: str, token: str) -> list[dict[str, Any]]:
         try:
             _cache[key] = _FETCHERS[ats](name, token)
         except requests.RequestException as e:
-            print(f"  ! the career site of {name} could not be read ({type(e).__name__}); the others go on")
+            print(f"  ! {_site(name)} could not be read ({type(e).__name__}); the others go on")
             _cache[key] = []
             _unread.note(key, name)
         except Exception as e:  # noqa: BLE001 - one career site that answers in a shape nobody expects must not stop the others
             from . import trouble
-            trouble.note(f"reading the career site of {name}", RuntimeError(type(e).__name__))
-            print(f"  ! the career site of {name} answered in a way the app cannot read; the others go on")
+            trouble.note(f"reading {_site(name)}", RuntimeError(type(e).__name__))
+            print(f"  ! {_site(name)} answered in a way the app cannot read; the others go on")
             _cache[key] = []
             _unread.note(key, name)
         time.sleep(_DELAY)

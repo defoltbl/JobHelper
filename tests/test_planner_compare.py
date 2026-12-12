@@ -271,7 +271,7 @@ def test_all_folders_adds_archive_and_spam_read_only(imap):
     assert [(m["msg_id"], m["folder"]) for m in got] == [("<self>", "inbox"), ("<1>", "inbox"), ("<arch>", "archive"), ("<spam>", "spam")]
     selects = [e for e in imap.log if e[0] == "select"]
     assert [s[1].strip('"') for s in selects] == ["INBOX", "[Gmail]/All Mail", "[Gmail]/Spam"] and all(s[2] is True for s in selects)
-    assert all(e[1] == "(BODY.PEEK[])" for e in imap.log if e[0] == "fetch")       # never marks mail as read
+    assert all(e[1] == email_client.Mailbox.FETCH and "BODY.PEEK[" in e[1] for e in imap.log if e[0] == "fetch")  # never marks mail as read
     raw = next(e for e in imap.log if e[0] == "search" and e[2] == "X-GM-RAW")
     assert raw[3] == '"-in:inbox -in:sent -in:drafts -in:chats after:2026/09/07"'
     assert imap.log[-1] == ("logout",) and all(m["mailbox"] == "me@example.com" for m in got)
