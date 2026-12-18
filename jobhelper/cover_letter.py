@@ -139,15 +139,13 @@ def third_person(paragraphs: list[str], first_name: str = "") -> bool:
 
 
 def _issues(paragraph: str, check: ClaimCheck) -> list[tuple[str, str, str]]:
-    """What breaks the letter rules in one paragraph: ("gap", the words, the sentence) and ("claim", the term, the sentence)."""
+    """What breaks the letter rules in one paragraph: ("gap", the words, the sentence) and ("claim", the term, the sentence) for each term."""
     out = []
     for s in claims.sentences(paragraph):
         gap = claims.GAP.search(s)
         if gap:
             out.append(("gap", gap.group(0), s))
-        term = check.claimed_in(s)
-        if term:
-            out.append(("claim", term, s))
+        out += [("claim", term, s) for term in check.claimed_terms(s)]     # every term, not only the first (#149)
     return out
 
 
@@ -235,8 +233,8 @@ def _cut_reason(sentence: str, check: ClaimCheck) -> str:
     back, or a gap the letter admits. One decision for the cut and for the note about it (#113)."""
     if claims.GAP.search(sentence):
         return GAP_CUT
-    term = check.claimed_in(sentence)
-    return f"a sentence about {term}" if term else ""
+    terms = check.claimed_terms(sentence)
+    return f"a sentence about {' and '.join(terms)}" if terms else ""
 
 
 def cut_claims(paragraphs: list[str], unverified: list[str]) -> list[str]:
@@ -749,7 +747,8 @@ def paragraph_problems(text: str, unverified: list[str], first_name: str = "",
 
 
 def letter_warnings(paragraphs: list[str], cv_text: str, company: str = "", posting: str = "") -> list[str]:
-    """What a hand-edited letter no longer follows (shown to the user, never blocking)."""
+    """What a hand-edited letter no longer follows (shown to the user, never blocking). `company` and `posting` are the
+    job's: a figure they give may be repeated, never claimed as the person's amount."""
     out = []
     words, short = sum(len(p.split()) for p in paragraphs), short_by(paragraphs)
     if short:
@@ -758,8 +757,11 @@ def letter_warnings(paragraphs: list[str], cv_text: str, company: str = "", post
         out.append(f"The letter is long: {words} words (the usual range is {MIN_WORDS}-{MAX_WORDS}); it may not fit on one page.")
     unverified, first_name, employers = unverified_terms(cv_text, posting), candidate_first_name(cv_text), claims.EmployerCheck(cv_text)
     impact = claims.ImpactCheck(own_work(cv_text))
+    # the figures LetterNotes names in the job window, said on Save too ("a team of five", #149 L4)
+    sources = figure_sources({"company": company, "description": posting}, cv_text)
     for n, p in enumerate(paragraphs, 1):
-        out += [f"Paragraph {n}: {x}" for x in paragraph_problems(p, unverified, first_name, employers, company, impact)]
+        figures = figure_problems(claims.unbacked_figures(p, *sources, brackets_ok=False), "It")
+        out += [f"Paragraph {n}: {x}" for x in paragraph_problems(p, unverified, first_name, employers, company, impact) + figures]
     return out
 
 
