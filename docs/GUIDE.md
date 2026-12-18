@@ -849,7 +849,15 @@ about your work** in **About you**.
 
 The line **Check the figures in your cover letter** names a number, for example a percentage.
 Your CV and your own notes do not give that number. Keep the figure only if it is true. If it is not true, select
-**Edit letter** and change the sentence.
+**Edit letter** and change the sentence. The line also names a team size in words, for example
+"a team of five". It also names a size such as "hundreds of hours" or "dozens of" that your CV does not give.
+The same line shows after you select **Save**.
+
+The line about a result names a sentence that gives your work a result, for example "greatly
+reduced waiting times". Your CV and your notes must name a result about the same thing. A result
+about another thing does not back it. Keep the sentence only if it is true.
+
+When one sentence claims more than one term that your CV does not show, the line names every term.
 
 The line **Your adapted CV leaves out** names a skill that the app removed so that the CV fits on
 one page. If the skill matters for this job, add it back in the Word file.
@@ -858,6 +866,7 @@ The line **It puts work at an employer where your CV does not show it** names wo
 example "'REST' at Fabrikam". Select **Edit letter** and keep each piece of work with
 the job where you did it. This also holds for a skill that your CV names only in its skills
 part. Claude can say that you learned a skill at a job. That is not work, and it gives no line.
+A sentence that only names a skill and a job side by side gives no line.
 
 The line **It states results your CV does not show** names a result of your work, for example
 "greatly reduced the load". Your CV and your own notes do not give this result. The app already

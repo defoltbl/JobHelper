@@ -653,3 +653,18 @@ def test_a_sentence_the_letter_loses_is_named_in_the_job_window(isolate_data, mo
     assert len(job["letter_cut"]) == cover_letter.LetterNotes.MOST
     cover_letter.note_cut(job, cover_letter.cut_claims(many, [f"Tool{n}" for n in range(12)]), "short: 9 words")
     assert len(job["letter_cut"]) == cover_letter.LetterNotes.MOST and job["letter_cut"][-1] == "the letter is now short: 9 words"
+
+
+def test_every_unbacked_term_of_a_sentence_is_named_in_each_note(isolate_data):
+    """#149 L4: Save, the draft retry and the cut note named only the first term of a sentence that claimed two."""
+    posting = "We schedule our jobs with Airflow and load them into Snowflake."
+    said = "I ran the Airflow schedules that loaded Snowflake tables each night."
+    unverified = cover_letter.unverified_terms(_master_text(), posting)
+    assert {"Airflow", "Snowflake"} <= set(unverified)
+    saved = cover_letter.letter_warnings([said], _master_text(), "Acme", posting)
+    assert any("'Airflow'" in w for w in saved) and any("'Snowflake'" in w for w in saved), saved
+    retry = cover_letter.content_problems([said], unverified)
+    assert any("'Airflow'" in p for p in retry) and any("'Snowflake'" in p for p in retry), retry
+    one = cover_letter.paragraph_problems(said, unverified)
+    assert any("'Airflow'" in p for p in one) and any("'Snowflake'" in p for p in one), one
+    assert cover_letter.cut_claims([said], unverified) == ["a sentence about Airflow and Snowflake"]

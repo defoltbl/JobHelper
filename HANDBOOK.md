@@ -630,7 +630,7 @@ data/                your data; only the *.example.* files are in git
   employers share names neither, and the company written to names no former employer. A sentence that names exactly one employer must not name work the CV gives only to another position. What
   is left goes to `letter_misplaced` (its own amber line, refreshed when you save the letter); a rewrite is sent back
   once, then given. A skill the CV names only in its skills part (under no position) that the letter places at one named
-  former employer is misplaced work too (#149); learning ("at X I learned about Docker", "picked up ... basics") is not. A language (a "Languages:" line) and a soft skill or way of working in the skills part (a quality-shaped word, the labels soft skills, personal, interests, and agile, scrum, kanban, lean, waterfall) are no tools and never give this note. Shortcut: a product named like a quality is missed; "Empathy" on the main skills line is not seen as a quality. A skills-part term is named wherever it stands in the sentence, also as its first word.
+  former employer is misplaced work too (#149); learning ("at X I learned about Docker", "picked up ... basics") is not. A language (a "Languages:" line) and a soft skill or way of working in the skills part (a quality-shaped word, the labels soft skills, personal, interests, and agile, scrum, kanban, lean, waterfall) are no tools and never give this note. A product named like a quality ("Clarity", "Insight") stays a tool; "Empathy" is a quality (`_QUALITIES`). A skills-part term is named wherever it stands in the sentence, also as its first word.
   The same rule reaches the interview preparation and the form answers, and "in my current role" names the CV's current
   position. Measured before it shipped on 74 real letters: the first version flagged 33, this one 0 (it
   reads 2 of the owner's jobs; a degree word late in a title, "(Pre-Diploma Practice)", once hid one).
@@ -703,9 +703,36 @@ data/                your data; only the *.example.* files are in git
   recall 10/12. A result on oneself ("improved my English", "made me faster"), a feeling or state (enjoyed, impressed) and
   "better suited ... than" are no result; more intensifiers count (drastically, massively, hugely, tremendously,
   immensely, radically, "a great deal", "a lot", "I greatly reduced ..."), and "They ..." pointing back is read. Two known
-  gaps, h149-44 and h149-45: a result word the CV uses elsewhere ("reduced order errors") backs "reduced waiting
-  times", because backing is by word, not by object (owner decision: compare objects or not). Not
-  caught: "we greatly improved" (the team), a result with no intensifier, and backing is read anywhere in the CV and
+  gaps, h149-44 and h149-45, are closed (D1, owner, 12 Dec 2026): a result backs only when the CV or notes name a result about
+  the SAME THING (`_thing`, `_about`), not the same word ("reduced order errors" no longer backs "reduced waiting times");
+  result verbs are compared by stem (`_stem`) and by two small families of one direction (lowering: cut, reduce, lower,
+  decrease, shorten, halve; raising: increase, raise, boost, grow), so "cut food waste" backs "greatly reduced food waste"
+  but "cut costs" does not back "increased costs"; improve, save, simplify and speed are not merged. "The number of / amount
+  of / rate of X" is read as about X ("reduced the number of order errors" is backed by "reduced order errors"). A result
+  with a size and no intensifier
+  ("saved hundreds of hours", "dozens of", "thousands of", "millions of") is noted too (D2, owner, 12 Dec 2026), unless the CV
+  gives that size with that thing or a number at least that big right before it ("about 300 invoices" backs "hundreds of invoices").
+  Number words that count people ("a team of five", "a five-person team", "five senior engineers") get the figure check
+  (`claims._counts`); "one", "Q4" and "H2" stay no figures. The Save warnings (`letter_warnings`) name unbacked figures too.
+  Every unbacked term of a sentence is named (`ClaimCheck.claimed_terms`; `claimed_in` is its first). False alarm L3 fixed:
+  an aside opener (Beyond, Besides, Apart from …,) is dropped, so a sentence that only names a skill and an employer
+  gives the skill no work at that employer. The skills heading is a whole heading word ("Toolbox talks" and
+  "Biotechnology" are none); qualities are a fixed list (`EmployerCheck._QUALITIES`). Held-out batch h160-* (54 cases:
+  logistics, nursing, restaurant), written by an independent writer: its misses are gaps. Known limit R6/P1: two true CV facts
+  joined into one result are NOT found in plain code; left for #149 part 2's model check.
+  Round 3 (h160 measured, per kind before (779dccd) → after): impact 3/11 → 8/11 (the 3 misses are joined facts, left for
+  #149 part 2); figures 4/6 → 5/6 (miss h160-13: the CV's "5 %" backs "a team of five drivers", because figures are compared
+  without their unit – a known limit); misplaced 1/8 → 1/8 (duties written as verbs and plain nouns are not placed – a known
+  limit); claimed 3/5 cases → 3/5 (per term only about 3 of 10: niche products and some languages are not in the
+  vocabulary); invented 2/2 → 2/2; false alarms 1/22 → 0/22 after this round (h160-08). Also in this round: a clause that
+  says "there" after a clause that names an employer is tied to that employer again, and a letter-spaced skills heading with
+  equal gaps ("K E Y S K I L L S") opens the skills part again. The h160 batch is spent after this round: the next
+  claim-rule change needs a fresh batch from another writer. Real letters (read-only, 53 letters, 12 Dec 2026, data
+  checksum equal before and after): D1 and D2 added no note; one sentence now names a second term; one unbacked figure also
+  shows after Save. Measured again read-only on 18 Dec 2026 after the fix round (53 letters, data checksum equal before
+  and after): the same two changes and nothing else; the cut and reduce families, the measure words and the "there"
+  tie-back added no note.
+  Not caught: "we greatly improved" (the team), and a result that names no thing is backed anywhere in the CV and
   notes, not next to that work; "my colleagues greatly improved ..." can raise a note.
   A result sentence that opens with "it", "this", "that", "these" or "which" is noted too, when the sentence before it is
   the candidate's own done work ("I documented each step. It made handovers noticeably smoother."). The golden set has
@@ -926,6 +953,8 @@ After every batch of changes, without being asked:
 | A remote job tied to one country is kept only for your country and the countries you add, also with "Anywhere in the world" | Such a job asks you to live in that country or to have the right to work there. "Anywhere" adds only jobs for whole parts of the world ("Remote – APAC"). One rule, `places.RemoteReach`, for the search, Options and the window. |
 | The app knows every country, each with its part of the world | An unknown name was read as "no place": "Remote, South Korea" passed as open to anyone. Codes that are also US state codes (IL, ID, MA …) count as the country for someone who searches there; "City, DE" stays Germany. |
 | Duplicates are removed after all other filters | The copy kept as the duplicate's winner could then be dropped (in Czech, too old), and the other copy was lost with the reason "duplicate". |
+| A letter's result is backed only by a result about the same thing | Owner, 12 Dec 2026 (D1). Backing by the same word let "reduced order errors" clear "greatly reduced waiting times". |
+| A result with a size but no strong word is noted unless the CV gives the size | Owner, 12 Dec 2026 (D2). "Saved hundreds of hours" is a figure claim in words; "about 300 invoices" backs "hundreds of invoices". |
 | The plain letter and the profile note follow the claim rules too | `cover_letter.checked_plain` cuts a sentence that claims what the CV does not show (`enforce`) and names the rest (`LetterNotes`); only a short greeting or closing line (`FRAME_WORDS`, no digits) skips the check, and a body outside `PLAIN_WORDS` is not saved; the profile note goes through `cv_tailor.enforce`. `agent3_letters.posting_fields` fences the posting for every prompt there. One `LetterNotes` sets letter_check, letter_figures, letter_misplaced, letter_impact and letter_invented for the written letter, a save and the plain letter (#78). `LetterNotes.KINDS`/`stored` are the one list of the notes: the job window (`api_jobs`) and the assistant's job rows (`assistant_brain.job_line`, "letter notes", with the rule that a letter is ready only when they say none – #145 A1) ask it. |
 | The rule files and the letter template are optional | Without them the built-in rules are used, and a letter template is made from the head of the CV (`cover_letter.make_template`, marked APP_MADE and brought up to date when the CV's contacts change; a template of your own is never touched, and one that went missing is not replaced). The plain letter is left only when the CV's head gives no name or contacts; `cover_letter.LetterHead.problem` then says which, and the job window shows it where Edit letter would be (#64). |
 | A search role the app does not know is asked about once, not refused | The words it knows grew up with software jobs. |

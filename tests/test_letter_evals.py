@@ -24,7 +24,7 @@ def said(case: dict) -> dict[str, list[str]]:
     person = SET["people"][case["person"]]
     job = store.new_job(id=case["id"], title="Role", company=person["company"], description=person["posting"])
     check = claims.ClaimCheck(cover_letter.unverified_terms(person["cv"], person["posting"]))
-    found = sorted({t for s in claims.sentences(case["text"]) if (t := check.claimed_in(s))})
+    found = sorted({t for s in claims.sentences(case["text"]) for t in check.claimed_terms(s)})     # every term of a sentence
     cover_letter.LetterNotes(job, [case["text"]], person["cv"]).put_on(job)
     return {"claimed": found, "borrowed": job.get("letter_check", []), "figures": job.get("letter_figures", []),
             "misplaced": [note.rsplit(" at ", 1)[-1] for note in job.get("letter_misplaced", [])],      # the employer, not the wording
@@ -129,16 +129,17 @@ def test_the_copy_guard_sees_a_short_sentence_that_opens_a_longer_string():
 
 
 def test_no_held_out_sentence_is_a_development_row():
-    """The held-out h113, h131, h142, h143 and h149 cases stay apart from the development rows in tests/test_claims.py: no string there
+    """The held-out h113, h131, h142, h143, h149 and h160 cases stay apart from the development rows in tests/test_claims.py and
+    tests/test_letter_results.py: no string there
     repeats such a sentence, as it is or nearly (case, punctuation and a word or two aside). The h113 cases whose wording
     was seen in development were rewritten in #131: the guard exempts no case. (The inv-* and older cases are
     development rows by the fixture's own note.)"""
-    tree = ast.parse((Path(__file__).parent / "test_claims.py").read_text(encoding="utf-8"))
-    literals = sorted({n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    trees = [ast.parse((Path(__file__).parent / name).read_text(encoding="utf-8")) for name in ("test_claims.py", "test_letter_results.py")]
+    literals = sorted({n.value for tree in trees for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
                        and len(words_of(n.value)) >= 3})
-    held_out = [c for c in SET["cases"] if c["id"].startswith(("h113", "h131", "h142", "h143", "h149"))]
+    held_out = [c for c in SET["cases"] if c["id"].startswith(("h113", "h131", "h142", "h143", "h149", "h160"))]
     copies = {c["id"]: near_copies(c["text"], literals)[:1] for c in held_out if near_copies(c["text"], literals)}
-    assert not copies, f"sentences copied or nearly copied into tests/test_claims.py: {copies}"
+    assert not copies, f"sentences copied or nearly copied into tests/test_claims.py or tests/test_letter_results.py: {copies}"
 
 
 @pytest.mark.parametrize("case", GAPS, ids=lambda c: c["id"])

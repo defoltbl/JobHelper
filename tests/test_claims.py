@@ -1084,7 +1084,8 @@ def test_a_skill_named_under_that_employer_learned_there_or_wished_for_is_no_mis
 def test_a_result_of_own_work_the_cv_does_not_show_is_noted():
     """#149: an inflated result of the candidate's own work ("vastly quieter") that the CV and the notes do not give."""
     check = claims.ImpactCheck(SKILLS_CV)
-    assert check.unbacked("The Bash scripts I wrote considerably shortened every deployment.") == []      # the CV says "shortened"
+    # the CV says "shortened the release checklist": the same word about another thing backs nothing (owner, #149 part 1)
+    assert check.unbacked("The Bash scripts I wrote considerably shortened every deployment.") == ["considerably shortened"]
     assert check.unbacked("The Ansible roles I wrote considerably simplified each rollout.") == ["considerably simplified"]
     assert check.unbacked("My test plans became the basis of the whole QA process.") == ["became the basis"]
     assert check.unbacked("I rebuilt the alerting, and the nights on call got vastly quieter.") == ["vastly quieter"]
@@ -1226,3 +1227,97 @@ def test_my_current_role_with_its_own_work_learning_a_wish_or_no_present_positio
     assert ended.misplaced("In my current role I rely on Git for every change.") == [], "no position ends now"
     two = claims.EmployerCheck(CURRENT_CV.replace("2021 – 2022", "2021 – now"))
     assert two.misplaced("In my current role I rely on Git for every change.") == [], "two positions end now: unclear"
+
+
+def test_a_skill_set_aside_or_in_a_clause_without_the_employer_is_not_placed_there():
+    """#149 L3: "Beyond API development, … at Fabrikam Labs" was noted as API work there: any skill in a sentence that
+    named one employer was given to it. Only the clauses that name the employer tie work to it, or the whole sentence
+    when an opening phrase names it; an opening "Beyond …," / "Apart from …," / "Besides …," sets its words aside."""
+    check = claims.EmployerCheck(TWO_JOBS)
+    for fine in ("Beyond REST API design, my internship at Fabrikam Labs showed me how much tidy imports matter.",
+                 "Apart from Django work, the months at Fabrikam Labs taught me to document each step.",
+                 "Besides REST APIs, I value what Fabrikam Labs taught me about careful imports.",
+                 "I enjoy shaping REST APIs in Django, and my year at Fabrikam Labs made me patient with messy data.",
+                 "Django is where I feel at home; at Fabrikam Labs I kept the import scripts running."):
+        assert check.misplaced(fine) == [], fine
+
+
+def test_a_skill_in_the_clause_or_the_frame_of_the_employer_is_still_placed_there():
+    check = claims.EmployerCheck(TWO_JOBS)
+    assert check.misplaced("At Fabrikam Labs I tidied the import scripts, and I designed REST APIs for the warehouse.") == \
+        ["'REST', 'APIs' at Fabrikam Labs"], "an opening phrase with the employer frames every clause"
+    assert check.misplaced("Besides the import scripts, at Fabrikam Labs I shipped a REST API.") == ["'REST', 'API' at Fabrikam Labs"]
+    assert check.misplaced("My internship at Fabrikam Labs had me writing REST endpoints in Django.") == \
+        ["'REST', 'Django' at Fabrikam Labs"]
+    assert check.misplaced("I kept the import scripts tidy, but at Fabrikam Labs I also wrote REST endpoints.") == \
+        ["'REST' at Fabrikam Labs"], "the clause that names the employer"
+
+
+def test_a_long_hostile_aside_and_clause_run_is_read_in_linear_time():
+    import time
+    check = claims.EmployerCheck(TWO_JOBS)
+    for hostile in ("Beyond " + "REST API " * 20000 + "at Fabrikam Labs.", "At Fabrikam Labs " + "I built REST, and " * 5000 + "."):
+        start = time.perf_counter()
+        check.misplaced(hostile)
+        assert time.perf_counter() - start < 1.5, hostile[:40]
+
+
+def _skills_under(heading: str, items: str = "Terraform, Grafana") -> claims.EmployerCheck:
+    return claims.EmployerCheck("EXPERIENCE\nSupport Engineer – Tailspin Toys, Ostrava (2022 – present): ran Linux servers.\n"
+                                "QA Intern – Wide World Importers, Ostrava (2021 – 2022): tested apps by hand.\n"
+                                f"{heading}\n{items}\n")
+
+
+def test_only_a_skills_heading_word_opens_the_skills_part():
+    """#149 R5: "skill", "tool" or "technolog" anywhere in a heading opened the skills part ("TOOLBOX TALKS")."""
+    sentence = "At Wide World Importers I set up Terraform modules."
+    for heading in ("SKILLS", "KEY SKILLS", "TECHNICAL SKILLS", "TOOLS", "TOOLS AND TECHNOLOGIES", "K E Y  S K I L L S",
+                    "T O O L S"):
+        assert _skills_under(heading).misplaced(sentence) == ["'Terraform' at Wide World Importers"], heading
+    for heading in ("TOOLBOX TALKS", "BIOTECHNOLOGY", "SKILLSHARE CLASSES", "B I O T E C H N O L O G Y"):
+        assert _skills_under(heading).misplaced(sentence) == [], heading
+    labelled = "EXPERIENCE\nSupport Engineer – Tailspin Toys, Ostrava (2022 – present): ran Linux servers.\n" \
+               "QA Intern – Wide World Importers, Ostrava (2021 – 2022): tested apps by hand.\nMORE ABOUT ME\n"
+    assert claims.EmployerCheck(labelled + "Tools: Terraform\n").misplaced(sentence) == ["'Terraform' at Wide World Importers"]
+    assert claims.EmployerCheck(labelled + "Toolbox talks: Terraform\n").misplaced(sentence) == []
+
+
+def test_a_product_named_like_a_quality_is_a_tool_and_empathy_is_a_quality():
+    """#149 R5: the "-ship", "-ness" … shape dropped a product ("Airship") and kept "Empathy" as a tool."""
+    check = _skills_under("SKILLS", "Airship, Clarity, Empathy, Communication, Time management")
+    assert check.misplaced("At Wide World Importers I sent Airship push campaigns.") == ["'Airship' at Wide World Importers"]
+    assert check.misplaced("At Wide World Importers I read Clarity heatmaps.") == ["'Clarity' at Wide World Importers"]
+    for quality in ("Empathy mattered at Wide World Importers every single day.",
+                    "Communication with buyers at Wide World Importers was daily work.",
+                    "Time at Wide World Importers taught me to test by hand."):
+        assert check.misplaced(quality) == [], quality
+
+
+def test_every_term_a_sentence_claims_is_named():
+    """#149 L4: the note after Save named only Kubernetes from a sentence that claimed Kubernetes and AWS."""
+    check = ClaimCheck(["Kubernetes", "AWS", "Kafka"])
+    sentence = "I moved the billing jobs onto Kubernetes clusters in AWS."
+    assert check.claimed_terms(sentence) == ["Kubernetes", "AWS"]
+    assert check.claimed_in(sentence) == "Kubernetes", "the first of them, as before"
+    assert check.claimed_terms("I would love to try Kubernetes and AWS.") == [] and check.claimed_in("Your team runs Kafka.") == ""
+    assert check.claimed_terms("I have not used Kafka, but I know AWS.", honest_ok=True) == []
+
+
+def test_work_done_there_is_placed_at_the_employer_an_earlier_clause_names():
+    """#149 fix round: a clause that names no employer but points back with "there" is tied to the one named before it."""
+    check = claims.EmployerCheck(TWO_JOBS)
+    assert check.misplaced("Fabrikam Labs taught me to tidy import scripts, and I also designed REST APIs there.") == \
+        ["'REST', 'APIs' at Fabrikam Labs"]
+    for fine in ("I designed REST APIs there, and Fabrikam Labs taught me to tidy import scripts.",
+                 "My months at Fabrikam Labs were short, and there were REST APIs in my studies too."):
+        assert check.misplaced(fine) == [], fine
+
+
+def test_a_letter_spaced_heading_with_even_gaps_opens_the_skills_part():
+    """#149 fix round: "K E Y S K I L L S" joins to "KEYSKILLS", where no whole skills word stands; its last word counts."""
+    sentence = "At Wide World Importers I set up Terraform modules."
+    for heading in ("K E Y S K I L L S", "K E Y  S K I L L S", "T E C H N I C A L S K I L L S",
+                    "T O O L S A N D T E C H N O L O G I E S"):
+        assert _skills_under(heading).misplaced(sentence) == ["'Terraform' at Wide World Importers"], heading
+    for heading in ("TOOLBOX TALKS", "T O O L B O X T A L K S", "B I O T E C H N O L O G Y", "S O F T S K I L L S"):
+        assert _skills_under(heading).misplaced(sentence) == [], heading

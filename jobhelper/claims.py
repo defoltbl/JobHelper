@@ -9,6 +9,7 @@ never as something already done.
 from __future__ import annotations
 
 import bisect
+import itertools
 import re
 from dataclasses import dataclass
 
@@ -661,20 +662,25 @@ class ClaimCheck:
         self.terms = list(unverified or [])
         self._spoken = frozenset(t for t in self.terms if t in keywords.SPOKEN)
 
-    def claimed_in(self, sentence: str, honest_ok: bool = False) -> str:
-        """The first technology this sentence presents as experience ('' if none): claiming wording, "my"/"our" up to
-        two words before it ("my Kafka pipelines"), or a statement of knowing, being or a duty that acts on it ("I know
-        Kafka well", "Responsible for Kafka clusters": _stated, #142); a language said with a level. What a wish names is
-        never a claim; with `honest_ok` an honest bridge is not one either."""
+    def claimed_terms(self, sentence: str, honest_ok: bool = False) -> list[str]:
+        """Every technology this sentence presents as experience, in the order of `terms` ([] if none), so a note names
+        them all ("Kubernetes" and "AWS", #149): claiming wording, "my"/"our" up to two words before it ("my Kafka
+        pipelines"), or a statement of knowing, being or a duty that acts on it ("I know Kafka well", "Responsible for
+        Kafka clusters": _stated, #142); a language said with a level. What a wish names is never a claim; with
+        `honest_ok` an honest bridge is not one either."""
         if honest_ok and HONEST.search(sentence):
-            return ""
+            return []
         said = unwished(sentence)
         spoken = spoken_claims(said) if self._spoken else set()
         claims_any = bool(CLAIM.search(said)) or _done(said, self.terms)
         stated = _stated(said, self.terms)
-        return next((term for term in self.terms if (term in spoken if term in self._spoken else
-                                                     mentions(said, term) and (claims_any or _owned(said, term)
-                                                                               or any(mentions(s, term) for s in stated)))), "")
+        return [term for term in self.terms if (term in spoken if term in self._spoken else
+                                                mentions(said, term) and (claims_any or _owned(said, term)
+                                                                          or any(mentions(s, term) for s in stated)))]
+
+    def claimed_in(self, sentence: str, honest_ok: bool = False) -> str:
+        """The first technology this sentence presents as experience ('' if none): see claimed_terms."""
+        return next(iter(self.claimed_terms(sentence, honest_ok)), "")
 
     def unbacked(self, text: str, honest_ok: bool = False) -> str:
         """The first technology a text presents as experience though the CV lacks it ('' if none)."""
@@ -693,8 +699,12 @@ _MONTH_END = re.compile(r"[\s,(]*\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|o
 _SEPARATOR = re.compile(r"\s[–—|-]\s|,\s")
 # Study, not work: a section of it, a place of it, or a degree as the first word ("BSc, Computer Science – …").
 # "Research Intern (Pre-Diploma Practice) – Diskret" is a job: a degree word later in the line does not count.
-# The part of a CV that lists skills outside any position ("SKILLS", "Technical skills:", "TOOLS AND TECHNOLOGIES", #149)
-_SKILLS_SECTION = re.compile(r"skill|tool|technolog", re.IGNORECASE)
+# The part of a CV that lists skills outside any position ("SKILLS", "Technical skills:", "TOOLS AND TECHNOLOGIES", #149):
+# a heading word, never a piece of one ("Toolbox Talks", "Biotechnology", "Skillshare")
+_SKILLS_SECTION = re.compile(r"\b(?:skills?|tools?|technolog(?:y|ies))\b", re.IGNORECASE)
+# a letter-spaced heading with even gaps ("K E Y S K I L L S") shows no word ends: a skills word last opens the part, so
+# "B I O T E C H N O L O G Y" does not. shortcut: a heading that ends in another word after the skills word stays closed.
+_SKILLS_LAST = re.compile(r"(?:skills?|tools?|technologies)$", re.IGNORECASE)
 _STUDY_SECTION = re.compile(r"(education|studies|certificat|course|training|language|award|publication|conference)", re.IGNORECASE)
 # a course, whatever job it trains for: "Teacher Training Course, …", "Data Analyst Bootcamp, …"
 _COURSE = re.compile(r"\b(training|course|bootcamp|diploma|degree|programme|program|certificate|studies)\b", re.IGNORECASE)
@@ -738,6 +748,17 @@ def singular(word: str) -> str:
 def _heading(line: str) -> bool:
     letters = "".join(ch for ch in line if ch.isalpha())
     return 3 <= len(letters) and len(line) <= 60 and letters.isupper() and ":" not in line
+
+
+def _unspaced(line: str) -> str:
+    """A heading written letter by letter as words ("K E Y  S K I L L S" is "KEY SKILLS": the wider gaps part the words);
+    any other line as it is."""
+    parts = re.split(r"(\s+)", line.strip())
+    letters, gaps = parts[::2], parts[1::2]
+    if len(letters) < 3 or any(len(p) != 1 for p in letters):
+        return line
+    narrow = min(map(len, gaps))
+    return "".join(part if i % 2 == 0 else (" " if len(part) > narrow else "") for i, part in enumerate(parts))
 
 
 def _named_work(line: str) -> set[str]:
@@ -787,15 +808,23 @@ class EmployerCheck:
     # A part or a line of the skills that names no tool: "Soft skills: …", "PERSONAL QUALITIES", "Interests: …" (#149)
     _NO_TOOLS = re.compile(r"\b(?:soft|personal|interest|hobb|strength|qualit)", re.IGNORECASE)
     _LANGUAGES = re.compile(r"(?:spoken\s+|foreign\s+)?languages?", re.IGNORECASE)
-    # A quality or a way of working, not a tool: "Communication", "Teamwork", "Leadership", "Flexibility", "Agile".
-    # shortcut: a product named like one ("Airship") is no tool here; a quality of another shape ("Empathy") still is one.
-    _QUALITY = re.compile(r"[a-z]*(?:ation|ship|ness|ility|ivity|ality|work)|agile|scrum|kanban|lean|waterfall", re.IGNORECASE)
+    # A quality or a way of working, not a tool ("Communication", "Teamwork", "Empathy", "Agile"), or the first word of one
+    # ("Time management", "Problem-solving", "Attention to detail"). A closed list on purpose: a product whose name only
+    # looks like a quality ("Airship", "Clarity", "Insight") stays a tool. shortcut: a quality not listed ("Diligence")
+    # counts as a tool, so a letter that writes it with a capital next to an employer is noted; add it when one is seen.
+    _QUALITIES = frozenset("""communication teamwork leadership empathy flexibility adaptability creativity collaboration
+        cooperation mentoring coaching ownership initiative curiosity patience reliability responsibility punctuality
+        motivation organisation organization organisational organizational presentation negotiation attention detail time
+        problem critical analytical thinking resilience integrity honesty independence accountability professionalism
+        persistence perseverance proactivity proactive openness dependability multitasking prioritisation prioritization
+        planning listening storytelling interpersonal emotional conflict decision public stakeholder written verbal
+        project self team agile scrum kanban lean waterfall""".split())
 
     @classmethod
     def _skill_words(cls, cv_text: str) -> frozenset[str]:
         """The stems of the tools a CV's skills part names, outside every position (#149): each capitalised word under a
         skills heading ("SKILLS" and then "Python, Docker") or after a skills label ("Technical skills: Git, Docker"), a
-        label before a colon left out. Qualities (_QUALITY) and the lines of soft skills or interests name no tool; a
+        label before a colon left out. Qualities (_quality) and the lines of soft skills or interests name no tool; a
         "Languages:" line names only the programming languages the keywords know ("Python, SQL", not "English, Czech")."""
         out: set[str] = set()
         inside = False
@@ -803,8 +832,10 @@ class EmployerCheck:
             line = line.strip()
             label, colon, items = line.partition(":")
             if _heading(line):
-                name = re.sub(r"\s+", "", line)                                      # also "K E Y  S K I L L S"
-                inside = bool(_SKILLS_SECTION.search(name)) and not cls._NO_TOOLS.search(name)
+                name = _unspaced(line)                                               # also "K E Y  S K I L L S"
+                joined = name != line and " " not in name                            # even gaps: "KEYSKILLS"
+                inside = bool(_SKILLS_SECTION.search(name) or (joined and _SKILLS_LAST.search(name))) \
+                    and not cls._NO_TOOLS.search(name)
                 continue
             labelled = bool(colon) and len(label.split()) <= 3
             if labelled and cls._NO_TOOLS.search(label):
@@ -815,8 +846,13 @@ class EmployerCheck:
                 items = line.rsplit(":", 1)[-1]
             spoken = labelled and cls._LANGUAGES.fullmatch(label.strip())
             out |= {singular(w) for w in _WORD.findall(items) if (w[0].isupper() or sum(ch.isupper() for ch in w) >= 2)
-                    and ((w in keywords.VOCABULARY and w not in keywords.SPOKEN) if spoken else not cls._QUALITY.fullmatch(w))}
+                    and ((w in keywords.VOCABULARY and w not in keywords.SPOKEN) if spoken else not cls._quality(w))}
         return frozenset(out)
+
+    @classmethod
+    def _quality(cls, word: str) -> bool:
+        """Whether a word of the skills names a quality or a way of working, not a tool (see _QUALITIES)."""
+        return word.lower() in cls._QUALITIES or singular(word) in cls._QUALITIES
 
     @staticmethod
     def _head_end(line: str) -> int:
@@ -1073,27 +1109,61 @@ class EmployerCheck:
             return True
         return len(words) == 1 and (words[0].lower() in self._AT_IDIOMS or words[0].lower() in lowercase)
 
+    # What ties work to an employer is the clause that names it: a sentence's clauses part at a semicolon, a dash or a
+    # comma before a joining word ("I built REST APIs, and my time at Fabrikam Labs taught me …"). A name in an opening
+    # phrase ("At Fabrikam Labs I …", "While I was with Contoso, I …") frames every clause of the sentence.
+    _JOINT = re.compile(r";|,\s*(?:and|but|so|yet|or|whereas|although|though)\b|\s[–—]\s")
+    _FRAMES = _PREPOSITIONS | frozenset("while whilst when once throughout".split())
+    # an opening phrase that sets a thing aside ("Beyond API development, …"): what it names is not the work of the
+    # sentence, so it is read without it. shortcut: a short list on purpose, add an opener when a letter shows one.
+    _ASIDE = re.compile(r"\s*(?:beyond|besides|apart\s+from|aside\s+from|other\s+than|outside(?:\s+of)?)\s[^,;]*,", re.IGNORECASE)
+    # a clause that points back to the employer named before it ("…, and I built REST APIs there"); "there were" is none
+    _POINTS_BACK = re.compile(r"\bthere\b(?!\s+(?:is|are|was|were|has|have|had|will|would)\b)", re.IGNORECASE)
+
+    def _tied(self, said: str, names_it) -> str:
+        """The part of a sentence (`said`, its wishes cut) that its one employer frames: the clauses that name it
+        (`names_it`) or point back to it with "there" after one that names it, or the whole sentence when an opening
+        phrase names it (see _JOINT)."""
+        clauses = self._JOINT.split(said)
+        opening = _TOKEN.match(clauses[0].lstrip())
+        if opening and opening.group(0).lower() in self._FRAMES and names_it(clauses[0]):
+            return said
+        tied, named = [], False
+        for clause in clauses:
+            names = names_it(clause)
+            if names or (named and self._POINTS_BACK.search(clause)):
+                tied.append(clause)
+            named = named or names
+        return " ".join(tied)
+
     def misplaced(self, text: str, company: str = "") -> list[str]:
         """For each sentence that names one employer and work the CV names under another one, or a skill the CV names
         under no position ("At Fabrikam Labs I ran Docker" when Docker is only in the skills, #149), a note such as
         "'REST', 'APIs' at Fabrikam Labs" (empty: nothing is out of place). Words of `company` (the employer the text
         is written to) name no former employer: "join Contoso Labs" is no "Fabrikam Labs". "In my current role" names the
-        position whose dates end now (none when the CV has no such position, or several). What a wish names and what
-        the sentence says was learned there ("I learned about Docker at …": learns) is no work."""
+        position whose dates end now (none when the CV has no such position, or several). What a wish names, what
+        the sentence says was learned there ("I learned about Docker at …": learns), what an opening phrase sets aside
+        ("Beyond API development, …") and a clause that does not name the employer (_tied) are no work there."""
         target = {singular(w) for w in _WORD.findall(company or "")}
         out = []
         for sentence in sentences(text):
+            aside = self._ASIDE.match(sentence)
+            sentence = sentence[aside.end():] if aside else sentence
             now = self._current if self._current and self._MY_CURRENT.search(sentence) else None
-            named = [p for p in self._positions
-                     if p is now or any(_names(sentence, n) for n in p.names if singular(n) not in target)]
+
+            def names_it(part: str, p: _Position) -> bool:
+                return (p is now and bool(self._MY_CURRENT.search(part))) or \
+                    any(_names(part, n) for n in p.names if singular(n) not in target)
+            named = [p for p in self._positions if names_it(sentence, p)]
             if len(named) != 1:
                 continue                        # no employer, or several: the sentence ties nothing to one of them
             here = named[0]
             others = self._skills.union(*(p.named_work for p in self._positions if p is not here))
             said = unwished(sentence)
             things = _named_work(said)
+            tied = self._tied(said, lambda part: names_it(part, here))
             # a skills-part term written with its capital names a thing wherever it stands, also first ("Docker images …")
-            words = [w for w in dict.fromkeys(_WORD.findall(said)) if singular(w) in others and singular(w) not in here.words
+            words = [w for w in dict.fromkeys(_WORD.findall(tied)) if singular(w) in others and singular(w) not in here.words
                      and (singular(w) in things or (w[0].isupper() and singular(w) in self._skills))
                      and not learns(sentence, w)]
             if words:
@@ -1104,17 +1174,29 @@ class EmployerCheck:
 
 class ImpactCheck:
     """Results a first-person sentence gives the candidate's own work that nothing the person wrote shows (#149): "my
-    scripts greatly reduced the manual work", "the API I built became the foundation for …". The work is the candidate's
-    when "my" or a verb of work said as done comes before the result (_done), with no "your", "their" or "whose" between:
-    "your platform is the backbone" and "I admired how your tools greatly improved …" are no claim, and what a wish says
-    ("I hope to make it noticeably smoother") is none either. A sentence that opens by pointing back ("It made …", "This made …") gives
-    its result to the sentence before it when that one is the candidate's own work with nothing of theirs after it. The result word backs itself when the CV or the person's
-    notes use it ("reduced", "foundation").
+    scripts greatly reduced the manual work", "the API I built became the foundation for …", "I saved hundreds of hours".
+    The work is the candidate's when "my" or a verb of work said as done comes before the result (_done), with no "your",
+    "their" or "whose" between: "your platform is the backbone" and "I admired how your tools greatly improved …" are no
+    claim, and what a wish says ("I hope to make it noticeably smoother") is none either. A clause of its own
+    ("because", "that", "where", a colon) between that start and the result gives the result to someone else, unless a
+    verb said as done comes first (_other_clause): "… caught my attention because the platform greatly improved …" and
+    "a platform that thousands of clinics rely on" are no claim, "I built a tool that saved hundreds of hours" is one.
+    A sentence that opens by pointing back ("It made …", "This made …") gives its result to the sentence before it when
+    that one is the candidate's own work with nothing of theirs after it.
+    A result is backed only by a result about the same thing (owner's decision on #149): the CV or the notes use the result
+    word in any form ("reduce", "reduced") with the thing the letter names (_thing) in that word's own stretch of a line
+    (_about): "reduced order errors" backs "greatly reduced order errors" and "order errors were reduced" does too, but not
+    "massively reduced waiting times". A size ("hundreds of hours") is backed by the same size word with that thing, or by
+    a figure at least that big right before it ("about 300 invoices" backs "hundreds of invoices"). A result that names no
+    thing ("made it far easier") is backed by its word alone.
     shortcut: the ways of saying a big result are a short list on purpose (an intensifier with a past form or a
-    comparative, a result verb with "a great deal" or "a lot", or "became the backbone of"); "we greatly improved" and a
-    result said with no such word are not caught. What the work did to me ("improved my German"), a feeling ("greatly
-    enjoyed") and a fit ("better suited to … than") are no result. The word alone backs a result: "reduced" in the CV
-    backs "greatly reduced waiting times" too."""
+    comparative, a result verb with "a great deal" or "a lot", "became the backbone of", or "hundreds of"); "we greatly
+    improved" and a result said with no such word are not caught. What the work did to me ("improved my German"), a
+    feeling ("greatly enjoyed") and a fit ("better suited to … than") are no result. The thing is one word, the last of
+    its group ("the hours lost" is "lost"), and a line that lists several verbs before their things ("built X and Y,
+    reduced Z") may back a result about the wrong one. A verb said as done before the clause keeps it the candidate's
+    ("I worked at Contoso, a platform that serves millions of users" is noted), and a clause with no such verb before it
+    is someone else's ("My scripts, which handled thousands of orders …" is not)."""
 
     _INTENSIFIER = (r"(?:greatly|significantly|dramatically|noticeably|considerably|substantially|vastly|markedly|far|drastically|"
                     r"massively|hugely|tremendously|immensely|radically)")
@@ -1128,17 +1210,52 @@ class ImpactCheck:
                          + _NOT_ON_ME +
                          r"|\b(?P<did>improved|reduced|cut|saved|increased|lowered|raised|simplified|shortened|boosted|sped)\b"
                          + _NOT_ON_ME + r"\s+(?:[a-z]+\s+)?a\s+(?:great\s+deal|lot)\b"
-                         r"|\b(?:became|become|becomes)\s+(?:the|a|an)\s+(?:[a-z]+\s+)?(?P<role>backbone|foundation|cornerstone|basis)\b)",
+                         r"|\b(?:became|become|becomes)\s+(?:the|a|an)\s+(?:[a-z]+\s+)?(?P<role>backbone|foundation|cornerstone|basis)\b"
+                         r"|\b(?P<size>dozens|hundreds|thousands|millions)\s+of\b)",
                          re.IGNORECASE)
     # a feeling or a state, not a result: "greatly enjoyed", "greatly impressed", "greatly relied on", "greatly shaped"
     _NOT_RESULT = _NOT_DONE | {"relied", "shaped", "deepened", "surprised", "influenced", "valued", "broadened", "widened"}
     _THEIRS_BETWEEN = re.compile(r"\b(?:your|you|their|whose|his|her)\b", re.IGNORECASE)
     _MY = re.compile(r"\bmy\b", re.IGNORECASE)          # "My scripts greatly reduced …": the work is the candidate's
+    # where a clause of its own starts ("because", "that", "where", a colon); "helped us save …" goes on with the work
+    _CLAUSE = (_OWN_CLAUSE - _ME) | {":"}
     # a sentence that opens by pointing back ("It made …", "This habit made …") is about the sentence before it
     _BACK = re.compile(r"\W*(?:it|this|that|these|they|which)\b", re.IGNORECASE)
+    # words that name no thing ("made it far easier"); in "the whole team" the last word, "team", is the thing.
+    # shortcut: a short list on purpose, add a word when a letter shows one.
+    _NOT_THING = frozenset("""the a an this these those that its it their them they our us we my me your you his him her
+        every each all some several many much most few any no both other others such own whole everyone everything something
+        anything nothing great deal lot""".split())
+    # a measure of the thing, not the thing: "the number of order errors" is about "errors".
+    # shortcut: a short list on purpose, add a word when a letter shows one.
+    _MEASURES = frozenset("number amount rate level volume share count frequency risk".split())
+    # the passive's verbs ("order errors were reduced"), and with them the verbs that give a thing its new state ("made the
+    # nights calmer", "the nights got quieter"). shortcut: a short list on purpose, add a verb when a letter shows one.
+    _PASSIVE = frozenset("is are was were be been being got get gets".split())
+    _LINKS = _PASSIVE | frozenset("""made make makes making getting became become becomes kept keep keeps left leave leaves
+        grew grow grows turned turns felt feels seemed seems ran runs""".split())
+    # result verbs of one direction back each other ("cut packing costs" backs "greatly reduced packing costs"), never the
+    # other direction; as stems (_stem). "improve", "save", "simplify" and "speed" stay their own.
+    # shortcut: a short list on purpose, add a verb when one is seen.
+    _SAME_WAY = {**dict.fromkeys("cut reduc lower decreas shorten halv".split(), "lower"),
+                 **dict.fromkeys("increas rais boost grow grew grown".split(), "raise")}
+    # the least a figure right before the thing must be to back a size ("about 300 invoices" backs "hundreds of invoices")
+    _SIZES = {"dozens": 24, "hundreds": 200, "thousands": 2000, "millions": 2_000_000}
 
     def __init__(self, backed: str) -> None:
-        self._backed = {singular(w) for w in _WORD.findall(backed or "")}
+        self._lines = [[t.lower() for t in _THING_TOKEN.findall(_digits(line))] for line in (backed or "").splitlines()]
+        self._at: dict[str, list[tuple[int, int]]] = {}         # each result word's places, by its root (_root)
+        self._counted: dict[str, float] = {}                    # each thing and the biggest figure right before it
+        for n, words in enumerate(self._lines):
+            for k, word in enumerate(words):
+                if word[0].isalpha():
+                    self._at.setdefault(self._root(word), []).append((n, k))
+                elif word[0].isdigit() and not _YEAR.fullmatch(word) and _figure(word).count(".") < 2:     # no year or version
+                    value = float(_figure(word))
+                    # the two words right after it: "250 parcels a shift" counts parcels, not shifts
+                    for thing in itertools.takewhile(lambda w: w[0].isalpha(), words[k + 1:k + 3]):
+                        self._counted[singular(thing)] = max(value, self._counted.get(singular(thing), 0))
+        self._known: dict[tuple[str, bool], frozenset[str]] = {}
 
     def unbacked(self, text: str) -> list[str]:
         """The result phrases of `text` no source backs, as written ("greatly reduced", "became the foundation"); [] when
@@ -1156,12 +1273,19 @@ class ImpactCheck:
             whole = self._own_from(said, len(said))
             after_own = whole >= 0 and not self._THEIRS_BETWEEN.search(said, whole)
             theirs = [m.start() for m in self._THEIRS_BETWEEN.finditer(said)] if own >= 0 else []
-            for result in found:
+            tokens = list(_THING_TOKEN.finditer(said)) if found else []
+            words, starts = [t.group(0).lower() for t in tokens], [t.start() for t in tokens]
+            edges = [bisect.bisect_left(starts, m.start()) for m in found] + [len(words)]
+            other = self._other_clause(words, bisect.bisect_left(starts, own)) if own >= 0 else len(words)
+            for n, result in enumerate(found):
                 k = bisect.bisect_left(theirs, own)
                 if own < 0 or result.start() < own or (k < len(theirs) and theirs[k] < result.start()) \
-                        or (result.group("word") or "").lower() in self._NOT_RESULT:
+                        or (result.group("word") or "").lower() in self._NOT_RESULT \
+                        or other < edges[n] or (result.group("size") and self._subject(words, edges[n])):
                     continue
-                if singular(result.group("word") or result.group("did") or result.group("role")) not in self._backed:
+                last = bisect.bisect_left(starts, result.end())         # the token after the result
+                lo = bisect.bisect_left(starts, found[n - 1].end()) if n else 0
+                if not self._backs(result, self._thing(result, words, edges[n], last, lo, edges[n + 1])):
                     out[" ".join(result.group(0).split())] = None
         return list(out)
 
@@ -1174,6 +1298,136 @@ class ImpactCheck:
         first = FIRST_PERSON.search(said, 0, last)
         return first.end() if first and _done(said[:last]) else -1
 
+    def _other_clause(self, words: list[str], own: int) -> int:
+        """The token where someone else's clause starts after the candidate's work starts at token `own`: the first clause
+        of its own when no verb said as done comes before it; len(words) when none."""
+        for k in range(own, len(words)):
+            if _PAST_WORD.fullmatch(words[k]) and words[k] not in _NOT_DONE:
+                break
+            if words[k] in self._CLAUSE:
+                return k
+        return len(words)
+
+    def _subject(self, words: list[str], at: int) -> bool:
+        """Whether a size at token `at` opens a clause as its subject: "…, and thousands of clinics use it", "where
+        hundreds of guests check in"."""
+        return at == 0 or words[at - 1] in self._CLAUSE or words[at - 1] in _JOINERS or words[at - 1] in _STOPS
+
+    @staticmethod
+    def _word(result: re.Match) -> str:
+        return (result.group("word") or result.group("did") or result.group("role") or result.group("size")).lower()
+
+    def _compares(self, result: re.Match) -> bool:
+        """Whether the result is a comparative ("markedly calmer", "far more"): said of a thing before it."""
+        word = result.group("word") or ""
+        return bool(word) and not (word.lower().endswith("ed") or word.lower() in ("cut", "sped"))
+
+    def _thing(self, result: re.Match, words: list[str], first: int, last: int, lo: int, hi: int) -> str:
+        """What a result in the letter is about, as one singular word ('' when it names none). Its tokens run from
+        `first` to `last`; the walk stays between `lo` and `hi`, the results before and after it. A verb acts on the words
+        after it ("greatly reduced | waiting times | for …"), or on the ones before when it is passive ("waiting times were
+        greatly reduced"); "improved | searching | a great deal" names its thing inside, "saved a lot | of time" after it;
+        a comparative is said of the thing before it ("made the nights | markedly calmer"), else of the one after it ("far
+        fewer | errors"); a role and a size are of what follows ("the foundation for | several tools", "hundreds of |
+        hours")."""
+        if self._compares(result):
+            return self._before(words, first, lo) or self._after(words, last, hi)
+        if result.group("did"):
+            inside = [w for w in words[first + 1:last] if self._names(w)]
+            return singular(inside[0]) if inside else self._after(words, last + (words[last:last + 1] == ["of"]), hi)
+        if result.group("role"):
+            return self._after(words, last + (words[last:last + 1] in (["of"], ["for"], ["to"])), hi)
+        if first > lo and words[first - 1] in self._PASSIVE:
+            return self._before(words, first, lo)
+        return self._after(words, last, hi)
+
+    def _names(self, word: str) -> bool:
+        """Whether a word may name a thing: no function word, pronoun, link verb, adverb or mark."""
+        return (word[0].isalpha() and word not in self._NOT_THING and word not in self._LINKS and word not in _PREPOSITIONS
+                and word not in _SUBJECTS and word not in _OWN_CLAUSE and word not in _JOINERS and not word.endswith("ly"))
+
+    def _after(self, words: list[str], i: int, hi: int) -> str:
+        """The last word of the group a result acts on, from token `i`: it ends at a preposition, a joiner, a mark, a
+        clause of its own, or, after a thing, a past form, an "-ing" word or a new determiner ("several tools | used across
+        …", "driver calls | every month")."""
+        head = ""
+        while i < hi and not (words[i] in _STOPS or words[i] in _JOINERS or words[i] in _PREPOSITIONS
+                              or words[i] in _SUBJECTS or words[i] in _OWN_CLAUSE):
+            if words[i] in self._MEASURES and words[i + 1:i + 2] == ["of"]:     # "the number of | order errors"
+                i += 2
+                continue
+            if head and (_PAST_WORD.fullmatch(words[i]) or _an_ing_verb(words[i]) or words[i] in self._NOT_THING):
+                break
+            if self._names(words[i]):
+                head = words[i]
+            i += 1
+        return singular(head) if head else ""
+
+    def _before(self, words: list[str], i: int, lo: int) -> str:
+        """The thing right before token `i`, past the verbs that link it ("the nights | got | vastly quieter")."""
+        j = i - 1
+        while j >= lo and (words[j] in self._LINKS or words[j].endswith("ly")):
+            j -= 1
+        return singular(words[j]) if j >= lo and self._names(words[j]) else ""
+
+    def _backs(self, result: re.Match, thing: str) -> bool:
+        """Whether the CV or the notes give this result about this thing (see the class)."""
+        stem = self._root(self._word(result))
+        if not thing:
+            return stem in self._at
+        size = (result.group("size") or "").lower()
+        if size and self._counted.get(thing, 0) >= self._SIZES[size]:
+            return True
+        return thing in self._about(stem, self._compares(result))
+
+    def _about(self, stem: str, both: bool) -> frozenset[str]:
+        """The words in the stretch of each place the sources use a result word: after it up to a mark, a subject or
+        another verb in a past form, and before it too for a comparative (`both`) or a passive ("order errors were
+        reduced"). Each line is read once per word asked."""
+        if (stem, both) not in self._known:
+            found: set[str] = set()
+            for n, k in self._at.get(stem, ()):
+                line = self._lines[n]
+                found.update(self._stretch(line, k, 1, stem))
+                if both or (k and line[k - 1] in self._PASSIVE):
+                    found.update(self._stretch(line, k, -1, stem))
+            self._known[(stem, both)] = frozenset(found)
+        return self._known[(stem, both)]
+
+    @classmethod
+    def _stretch(cls, line: list[str], k: int, step: int, stem: str):
+        """The singular words from token `k` in one direction, up to a mark, a subject, a past form or the same word."""
+        j = k + step
+        while 0 <= j < len(line) and not (line[j] in _STOPS or line[j] in _SUBJECTS or _PAST_WORD.fullmatch(line[j])
+                                          or cls._root(line[j]) == stem):
+            yield singular(line[j])
+            j += step
+
+    @classmethod
+    def _root(cls, word: str) -> str:
+        """What a result word is compared by: its stem, or its direction for a verb of one (see _SAME_WAY)."""
+        stem = _stem(word)
+        return cls._SAME_WAY.get(stem, stem)
+
+
+# The words and figures of a text, for what a result is about: "Node.js" and "s.r.o." are one word, "1,200" one figure.
+_THING_TOKEN = re.compile(_TOKEN.pattern + r"|\d+(?:[.,]\d+)*")
+_ENDINGS = ("ing", "ed", "es", "e", "s")
+
+
+def _stem(word: str) -> str:
+    """One form for a result word's inflections: "reduce", "reduces", "reduced", "reducing" are "reduc"; "simplified" and
+    "simplify" are "simplify"; "cutting" is "cut". A comparative keeps its "-er" ("calmer")."""
+    w = word.lower()
+    for ending in _ENDINGS:
+        if w.endswith(ending) and len(w) - len(ending) >= 3:
+            w = w[:-len(ending)]
+            break
+    if len(w) > 3 and w[-1] == w[-2] and w[-1] not in "aeiouls":       # "cutting", "stopped"
+        w = w[:-1]
+    return w[:-1] + "y" if w.endswith("i") else w
+
+
 # A figure, with its thousands groups ("60 000", "60,000", "60.000") read as one number.
 FIGURE = re.compile(r"(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+(?!\d)(?:[.,]\d{1,2}(?!\d))?|\d+(?:[.,]\d+)*")
 # In the text checked, a digit right after a letter is part of a name ("k8s", "S3", "EC2", "Python3"), not a figure it
@@ -1185,7 +1439,28 @@ STATED = re.compile(r"(?P<name>[A-Za-z]\d+(?:\.\d+)*)"
 _UNIT = (r"\s*(?:\+\s*)?(?:years?|yrs|months?|weeks?|days?|hours?|%|per ?cent|users|customers|clients|people|persons?|developers|"
          r"engineers|employees|members|teams?|projects|countries|languages|times|million|thousand|k\b|x\b)")
 _NUMBER_WORDS = {w: str(n) for n, w in enumerate(("two three four five six seven eight nine ten eleven twelve").split(), 2)}  # not "one": "one team"
-_WORDED_AMOUNT = re.compile(r"\b(" + "|".join(_NUMBER_WORDS) + r")\b(?=" + _UNIT + r")", re.IGNORECASE)
+# A number word counts something when a unit comes right after it or one or two words later ("five years", "five senior
+# engineers"), when it ends a team ("a team of five", "a staff of three") or in a hyphen form for people ("a five-person
+# team"): read as digits, the figure check sees it (#149, L4). "five of us" and "two main reasons" count nothing.
+_NUMBER_WORD = re.compile(r"\b(" + "|".join(_NUMBER_WORDS) + r")\b", re.IGNORECASE)
+_NEXT_WORD = re.compile(r"\s+[A-Za-z][A-Za-z-]*")
+_GROUP_OF = re.compile(r"\b(?:teams?|group|crew|staff|squad|department)\s+of\s+$", re.IGNORECASE)
+_PER_HEAD = re.compile(r"-(?:person|people|member|strong)\b", re.IGNORECASE)
+
+
+def _counts(text: str, found: re.Match) -> bool:
+    """Whether the number word `found` counts something (_NUMBER_WORD); a few words around it are read, no more."""
+    if _PER_HEAD.match(text, found.end()) or _GROUP_OF.search(text, max(0, found.start() - 20), found.start()):
+        return True
+    end = found.end()
+    for _ in range(3):
+        if _UNIT_AFTER.match(text, end):
+            return True
+        word = _NEXT_WORD.match(text, end)
+        if not word:
+            return False
+        end = word.end()
+    return False
 
 
 def _figure(text: str) -> str:
@@ -1201,14 +1476,15 @@ _SCALED = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s?(k|K|M|million)\b")
 
 
 def _digits(text: str) -> str:
-    """Number words used as an amount ("five years") and scaled figures ("60k", "1.5M") written as plain digits, so they
-    are checked like "5 years" and "60000"."""
+    """Number words that count something ("five years", "a team of five": _counts) and scaled figures ("60k", "1.5M")
+    written as plain digits, so they are checked like "5 years" and "60000"."""
     from decimal import Decimal
 
     def scaled(m: re.Match) -> str:              # the unit stays: "40k" is still an amount, now 40000 k
         value = Decimal(m.group(1).replace(",", ".")) * (1000 if m.group(2) in ("k", "K") else 1_000_000)
         return f"{value.normalize():f} {m.group(2)}"
-    return _SCALED.sub(scaled, _WORDED_AMOUNT.sub(lambda m: _NUMBER_WORDS[m.group(1).lower()], text or ""))
+    text = text or ""
+    return _SCALED.sub(scaled, _NUMBER_WORD.sub(lambda m: _NUMBER_WORDS[m.group(1).lower()] if _counts(text, m) else m.group(0), text))
 
 
 def _amount(plain: str, figure: str) -> bool:
