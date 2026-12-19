@@ -113,7 +113,7 @@ def facts_block(cv_text: str, mine: dict[str, str], job: dict[str, Any] | None) 
     lines += details.facts(mine)                    # every job (which ones are current), every degree, the salary
     source = str((job or {}).get("source") or "").split("/")[0].strip()
     lines.append(f"- Found the posting on: {source or 'not stated'}")
-    return "\n".join(lines)[:12000]          # as much as the CV beside it: a details file changed by hand stays bounded
+    return "\n".join(lines)[:config.MAX_CV_IN_PROMPT]   # as much as the CV beside it: a details file changed by hand stays bounded
 
 
 _PERMIT = re.compile(r"authori[sz]ed to work|right to work|work (?:permit|authori[sz]ation|visa)|(?:eligible|entitled|allowed|permitted) to work|"
@@ -147,7 +147,7 @@ def decide(choices: list[dict[str, Any]], cv_text: str, mine: dict[str, str], jo
         else:
             lines.append(f"{c['n']}. {c['label']}\n   options: " + " | ".join(str(o) for o in c["options"][:60] if str(o).strip()))
     facts = facts_block(cv_text, mine, job)
-    data = llm.ask_json(PROMPT.format(cv_text=llm.untrusted("cv", cv_text[:12000]), facts=llm.untrusted("mine", facts),
+    data = llm.ask_json(PROMPT.format(cv_text=llm.untrusted("cv", cv_text[:config.MAX_CV_IN_PROMPT]), facts=llm.untrusted("mine", facts),
                                       **llm.posting_parts(job, "not stated"), fields=llm.untrusted("questions", "\n".join(lines))),
                         system=SYSTEM, tag="form_answers")
     by_n = {c["n"]: c for c in todo}

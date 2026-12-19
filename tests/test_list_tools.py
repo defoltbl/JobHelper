@@ -242,7 +242,9 @@ def test_rewrite_retries_once_then_reports_the_reason(api, monkeypatch):
     calls = []
     replies = [{"paragraph": "Alex would like to bring this drive to the team."},
                {"paragraph": "I would like to bring this drive to the team."}]
-    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: calls.append(prompt) or replies[len(calls) - 1])
+    # the rewrite's own calls are counted; the one check of the letter after it (#149, D3) answers "nothing found"
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, tag="", **k: {"items": []} if tag == "letter_facts"
+                        else calls.append(prompt) or replies[len(calls) - 1])
     assert api.rewrite_paragraph("lead", PARAS, 3)["paragraph"] == "I would like to bring this drive to the team."
     assert len(calls) == 2 and "first person" in calls[1]
 
@@ -262,7 +264,9 @@ def test_a_rewrite_keeps_roughly_its_length_and_the_letter_on_one_page(api, monk
     calls = []
     long = " ".join(["I built data pipelines in Python that my team used every day."] * 10)            # 120 words
     replies = [{"paragraph": long}, {"paragraph": "I built data pipelines in Python that my team used every day."}]
-    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: calls.append(prompt) or replies[len(calls) - 1])
+    # the rewrite's own calls are counted; the one check of the letter after it (#149, D3) answers "nothing found"
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, tag="", **k: {"items": []} if tag == "letter_facts"
+                        else calls.append(prompt) or replies[len(calls) - 1])
     assert api.rewrite_paragraph("lead", PARAS, 2)["paragraph"].startswith("I built data pipelines")
     assert len(calls) == 2 and "Too long: 120 words; write at most" in calls[1]
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"paragraph": long})
@@ -345,7 +349,9 @@ def test_a_rewrite_may_use_your_figures_but_not_invent_one(api, monkeypatch):
     store.save_jobs([_lead_with_docs()])
     calls = []
     replies = [{"paragraph": "I built pipelines that saved 37 hours a week."}, {"paragraph": "I built pipelines my team used daily."}]
-    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: calls.append(prompt) or replies[len(calls) - 1])
+    # the rewrite's own calls are counted; the one check of the letter after it (#149, D3) answers "nothing found"
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, tag="", **k: {"items": []} if tag == "letter_facts"
+                        else calls.append(prompt) or replies[len(calls) - 1])
     assert api.rewrite_paragraph("lead", PARAS, 2)["paragraph"] == "I built pipelines my team used daily."
     assert "It states the figure 37" in calls[1]
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"paragraph": "I led a team of 8 people on these pipelines."})

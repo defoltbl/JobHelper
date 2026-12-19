@@ -11,7 +11,7 @@ import re
 from datetime import date
 from typing import Any
 
-from . import config, cover_letter, cv_tailor, filters, llm, pdf, prefilter, store, trouble
+from . import config, cover_letter, cv_tailor, filters, letter_facts, llm, pdf, prefilter, store, trouble
 
 SYSTEM = (
     "You are an expert career coach who writes concise, specific, non-generic "
@@ -222,7 +222,7 @@ def _make_tailored_cv(job: dict[str, Any], cv_text: str, cv_path, fields: dict[s
     if cv_path and str(cv_path).lower().endswith(".docx") and cv_tailor.adaptable(cv_path):
         name = cv_tailor.tailor(job, cv_text, cv_path)
     else:
-        new_profile = llm.document(llm.ask(TAILOR_PROFILE_PROMPT.format(cv_text=llm.untrusted("cv", cv_text[:12000]), **fields),
+        new_profile = llm.document(llm.ask(TAILOR_PROFILE_PROMPT.format(cv_text=llm.untrusted("cv", cv_text[:config.MAX_CV_IN_PROMPT]), **fields),
                                            system=TAILOR_PROFILE_SYSTEM, tag="agent3_letters"))
         if cv_text.strip():               # the Word CV's profile rule: nothing the CV does not show (#78)
             new_profile = cv_tailor.enforce(new_profile, [], cv_tailor.unverified_terms(cv_text, job.get("description") or ""), cv_text)[0]
@@ -306,6 +306,33 @@ def _make_letter(job: dict[str, Any], cv_text: str, cv_path, fields: dict[str, A
     if name.endswith(".docx"):
         pdf.to_pdf(config.LETTERS_DIR / name)        # nothing happens without LibreOffice
     return name
+
+
+def _letter_text(name: str) -> str:
+    """The words of a letter this app wrote: the body paragraphs of a Word letter, the whole text of a plain one."""
+    path = config.LETTERS_DIR / name
+    if path.suffix.lower() == ".docx":
+        return "\n\n".join(cover_letter.read_letter(path)["paragraphs"])
+    return path.read_text(encoding="utf-8")
+
+
+def check_facts(job: dict[str, Any], cv_text: str) -> None:
+    """The one model check of the letter just written for the job (#149, D3), kept on the job under its own key. Without
+    a CV there is nothing to compare with, and no check. A letter that cannot be read or checked keeps the "could not
+    run" state. What stops a run, or a paid key, goes up AFTER that state is on the job: the letter is written, so the job must never
+    give its try back or have the letter written again for it."""
+    if not cv_text.strip():
+        job.pop(letter_facts.LetterFacts.KEY, None)
+        return
+    try:
+        result = letter_facts.LetterFacts.check(cv_text, _letter_text(job["cover_letter_file"]))
+    except letter_facts.STOPS:
+        letter_facts.LetterFacts.put_on(job, letter_facts.LetterFacts.NOT_RUN)
+        raise
+    except Exception as e:  # noqa: BLE001 - an unreadable letter file: shown as the amber "could not compare" line
+        trouble.note("reading a letter to compare it with your CV", e)
+        result = letter_facts.LetterFacts.NOT_RUN
+    letter_facts.LetterFacts.put_on(job, result)
 
 
 LANGUAGE_CAP = 25         # the score a posting gets at most when it requires a language the CV does not show
@@ -455,7 +482,7 @@ def rescore(jobs: list[dict[str, Any]], ids: list[str], profile: dict[str, Any],
         if not apply_score(job, result, cv_text):
             return False
         stats["scored"] += 1
-        if job["match_score"] != before:
+        if before is not None and job["match_score"] != before:      # a first score has nothing before it
             job["score_before"] = before
             stats["changed"].append({"id": job["id"], "title": job.get("title", ""), "company": job.get("company", ""),
                                      "before": before, "after": job["match_score"]})
@@ -566,6 +593,14 @@ def generate_for(job: dict[str, Any], cv_text: str = "", cv_path=None,
         except Exception as e:
             print(f"  ! letter failed for {job['company']}: {e}")
             failures.add("The letter", e)
+
+    if done["letter"]:
+        try:
+            check_facts(job, cv_text)
+        # the letter is written and on the job, and Write documents keeps only a job that comes back: the stop is not
+        # raised here (that would lose the letter and pay for it again); the next call to Claude meets it itself
+        except letter_facts.STOPS as e:
+            print(f"  ! the letter for {job['company']} was not compared with the CV: {e}")
 
     if done["letter"] or done["cv"]:
         mark_ready(job)
@@ -746,6 +781,9 @@ def process(
             tag = "" if job["match_tier"] == "strong" else f"  ({job['match_tier']} – review)"
             cv_note = " + adapted CV" if job.get("tailored_cv_file") else ""
             print(f"  ✓ {job['match_score']:>3}  {job['title']} @ {job['company']}  → letter{cv_note} saved{tag}")
+            # its own step after the letter: a limit wait repeats the check, never the letter; a stop leaves the letter on
+            # the job (it is skipped next time) and its try used, since the letter was written
+            scorer.ask(lambda: check_facts(job, cv_text))
         else:
             print(f"  ~ {job['match_score']:>3}  {job['title']} @ {job['company']}  (letter failed)")
 

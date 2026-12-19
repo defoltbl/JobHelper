@@ -879,7 +879,7 @@ def test_not_interested_hides_the_lead_and_the_filter_restores_it(ui):
 
 def test_letter_editor_edits_rewrites_and_saves(ui, monkeypatch):
     import shutil
-    from jobhelper import cover_letter, llm, store as _store
+    from jobhelper import cover_letter, letter_facts, llm, store as _store
     template = ROOT / "tests" / "fixtures" / "letter_example_deutscheborse.docx"      # never your own template in data/
     monkeypatch.setattr(config, "LETTER_TEMPLATE", config.DATA_DIR / "cover_letter_template.docx")
     shutil.copy2(template, config.LETTER_TEMPLATE)
@@ -895,7 +895,9 @@ def test_letter_editor_edits_rewrites_and_saves(ui, monkeypatch):
     assert dialog.property("opened") is True and ui.js("letterDialog.texts.length") == 5
     assert ui.js("letterDialog.dirty") is False and ui.find("letterSave").property("enabled") is False
 
-    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"paragraph": "I would like to bring the same drive to this team."})
+    found = {"items": [{"quote": "the same drive", "why": "Your CV does not name this drive.", "kind": "effect"}]}
+    monkeypatch.setattr(llm, "ask_json", lambda *a, tag="", **k: found if tag == "letter_facts"      # the check after it (#149)
+                        else {"paragraph": "I would like to bring the same drive to this team."})
     ui.js("letterDialog.rewrite(3)")
     assert ui.js("letterDialog.busyIndex") == 3
     for _ in range(100):
@@ -906,6 +908,8 @@ def test_letter_editor_edits_rewrites_and_saves(ui, monkeypatch):
     assert ui.js("letterDialog.texts[3]") == "I would like to bring the same drive to this team."
     assert ui.js("letterDialog.dirty") is True and "rewritten" in ui.js("letterDialog.info")
     assert cover_letter.read_letter(config.LETTERS_DIR / "L.docx")["paragraphs"][3] == paras[3]     # nothing saved yet
+    shown = "“the same drive” – Your CV does not name this drive."
+    assert ui.js("letterDialog.facts") == [letter_facts.LetterFacts.FOUND, shown], "the check's own amber lines, before Save"
 
     import threading
     gate, real_save = threading.Event(), ui_api.Api.save_letter
@@ -920,6 +924,22 @@ def test_letter_editor_edits_rewrites_and_saves(ui, monkeypatch):
     _until_true(ui, lambda: ui.js("letterDialog.saving") is False)              # saved in the background (#79)
     assert ui.js("letterDialog.err") == "" and ui.js("letterDialog.dirty") is False
     assert cover_letter.read_letter(config.LETTERS_DIR / "L.docx")["paragraphs"][3] == "I would like to bring the same drive to this team."
+    assert ui.js("letterDialog.facts") == [letter_facts.LetterFacts.FOUND, shown] and "notes below" in ui.js("letterDialog.info")
+    def drawn(name):                                                              # a Popup is no item: walk from its content
+        todo, out = [dialog.property("contentItem")], []
+        while todo:
+            item = todo.pop()
+            out.append(item)
+            todo.extend(item.childItems())
+        return [i for i in out if i.objectName() == name and i.property("visible")]
+    fact_rows = lambda: drawn("letterFact")                                       # noqa: E731
+    assert _until_true(ui, lambda: len(fact_rows()) == 2)
+    box = [i for i in drawn("letterPara") if i.property("text") == "I would like to bring the same drive to this team."]
+    assert len(box) == 1
+    box[0].setProperty("text", "I would like to bring my energy to this team.")              # a typed edit in the paragraph box
+    assert ui.js("letterDialog.texts[3]") == "I would like to bring my energy to this team."
+    assert ui.js("letterDialog.facts.length") == 0, "the check read the old text: its quote is gone, so are its lines"
+    assert _until_true(ui, lambda: fact_rows() == [])
     ui.js('letterDialog.setText(0, ""); letterDialog.save()')
     assert "5 paragraphs" in ui.js("letterDialog.err") and dialog.property("opened") is True        # red message, stays open
     ui.js("letterDialog.close()")
@@ -1826,7 +1846,7 @@ def test_the_account_heading_names_the_second_mailbox_that_did_not_sign_in(ui):
         assert "Everything is connected" not in text and "assembly line is ready" in text, "optional: the line still runs"
         assert "replies to it are not read" in text and "–" in text and "—" not in text
         assert welcome.property("mainFailed") is False, "the main mailbox keeps its tick"
-        assert ui.js("color === theme.crit", second) is True, "the second mailbox's row asks the same rule"
+        assert ui.js("color === theme.crit", second) is False, "its red test line says it – one fault, one red item"
         ui.js("welcome.savedMailbox(2)")                       # saved again: the old failure is gone
         assert _until_true(ui, lambda: status.property("text").startswith("Everything is connected"))
         assert ui.js("color === theme.soft", second) is True

@@ -8,7 +8,7 @@ import os
 
 from datetime import date
 
-from . import agent3_letters, config, cover_letter, pdf, store, vault, trouble
+from . import agent3_letters, config, cover_letter, letter_facts, pdf, store, vault, trouble
 from .api_base import _guarded, _stem
 
 
@@ -18,6 +18,9 @@ class LettersService:
     def __init__(self, app, editor, cv, desktop) -> None:
         """`app` is the facade (`ui_api.Api`): what this service needs from the others is asked through it."""
         self._app, self._editor, self._cv, self._desktop = app, editor, cv, desktop
+        # the check of the latest rewrite of each job's letter, with the letter file's paragraphs it was asked on: Save
+        # keeps it while the file is still that letter (nothing is saved at rewrite time)
+        self._checked: dict[str, tuple[list[str], dict]] = {}
 
     # ── editing a letter the app wrote ──────────────────────────
     def letter_path(self, j):
@@ -70,6 +73,7 @@ class LettersService:
             parts = cover_letter.read_letter(self.letter_path(j))
         except Exception:  # noqa: BLE001
             return {"ok": False, "msg": "The letter file could not be read. Open it in Word instead."}
+        self._checked.pop(job_id, None)         # a new edit: a rewrite of an edit that was closed unsaved is not this one
         return {"ok": True, "id": j["id"], "company": j["company"], "title": j["title"], **parts,
                 "min_words": cover_letter.MIN_WORDS, "max_words": cover_letter.MAX_WORDS}
 
@@ -85,6 +89,8 @@ class LettersService:
             return {"ok": False, "msg": f"The letter needs all {cover_letter.BODY_PARAGRAPHS} paragraphs; none may be empty."}
         path = self.letter_path(j)
         parts = cover_letter.read_letter(path)
+        base, checked = self._checked.get(job_id, (None, None))
+        checked = checked if base == parts["paragraphs"] else None      # a rewrite of a letter written again since: not this one
         draft = path.with_name(path.stem + ".editing.docx")
         try:
             cover_letter.build_docx(config.LETTER_TEMPLATE, draft, cover_letter.own_title(self._cv.text()) or parts["title_line"], texts,
@@ -103,16 +109,21 @@ class LettersService:
         if made and pdf.page_count(made) > 1:
             warnings.append("The letter is now longer than one page.")
         notes = cover_letter.LetterNotes(j, texts, self._cv.text())
+        facts: list[str] = []
 
         def saved(all_jobs, job):
             job["last_update"] = date.today().isoformat()
             notes.put_on(job)          # what you just saved: a figure, an employer or a term you took out is no longer named
             cover_letter.note_cut(job, [])        # your own edit replaces the draft the app cut
+            letter_facts.LetterFacts.after_edit(job, "\n\n".join(texts), checked)     # never a new check: only fewer items
+            facts[:] = letter_facts.LetterFacts.lines(job)
         self._editor.change(job_id, saved, render=False)
-        return {"ok": True, "warnings": warnings, "words": sum(len(t.split()) for t in texts)}
+        self._checked.pop(job_id, None)        # used: a later hand edit only drops items
+        return {"ok": True, "warnings": warnings, "words": sum(len(t.split()) for t in texts), "facts": facts}
 
     def rewrite_paragraph(self, job_id, paragraphs, index, hint=""):
-        """Ask Claude for a new version of one paragraph (not saved). One or two calls."""
+        """Ask Claude for a new version of one paragraph (not saved), then check the letter with it in place against your
+        CV, notes and hint (#149, D3). Two or three calls."""
         j = store.find(store.load_jobs(), job_id)
         if not self.editable_letter(j):
             return {"ok": False, "msg": "Only letters the app wrote can be rewritten here."}
@@ -121,10 +132,19 @@ class LettersService:
         if not cv_text.strip():
             return {"ok": False, "msg": "Your master CV could not be read, so the paragraph cannot be checked against it."}
         try:
-            return {"ok": True, "index": int(index),
-                    "paragraph": cover_letter.rewrite_paragraph(j, cv_text, texts, int(index), hint or "")}
+            paragraph = cover_letter.rewrite_paragraph(j, cv_text, texts, int(index), hint or "")
         except Exception as e:  # noqa: BLE001 - shown to the user as the reason
             return {"ok": False, "msg": trouble.said(e)}
+        letter = texts[:int(index)] + [paragraph] + texts[int(index) + 1:]
+        try:
+            checked = letter_facts.LetterFacts.check(cv_text, "\n\n".join(letter), hint or "", paragraph)
+        except letter_facts.STOPS:         # the new paragraph is here and paid for: shown, with the check marked as not run
+            checked = dict(letter_facts.LetterFacts.NOT_RUN)
+        try:
+            self._checked[job_id] = (cover_letter.read_letter(self.letter_path(j))["paragraphs"], checked)
+        except Exception as e:  # noqa: BLE001 - the letter file went away meanwhile: Save says so, the check is not kept
+            trouble.note("reading the letter after a rewrite", e)
+        return {"ok": True, "index": int(index), "paragraph": paragraph, "facts": letter_facts.LetterFacts.lines_of(checked)}
 
     # ── letter and CV in one PDF ────────────────────────────────
     def _pdf_parts(self, j, make: bool = False):
