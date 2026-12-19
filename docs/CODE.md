@@ -81,6 +81,7 @@ Table 2.1 lists what the app itself is written in.
 |---|---|---|
 | Python 3.14 | All the logic | The libraries for Word files, Excel files, mail and web pages are mature in Python, and the official Claude library is a Python library. One language for everything keeps the project small enough for one person |
 | Qt Quick (QML) with PySide6 | The window | It draws a native window on the graphics card, so the robots and the lists move smoothly. It needs no web browser inside the app. An earlier window was a web page, and the app removed it. Two front ends had to stay the same, and the web window was slower and looked foreign on macOS |
+| `shiboken6` (comes with PySide6) | Taking the window down when the app closes (`app_qt.py`) | It is the Qt binding layer that PySide6 needs, and it has the same version. The app calls its `delete` to remove the window and the engine at once, while the bridge still exists. Left to Python, the bridge would go first, and the window would complain on the way out |
 | QML for layout, Python for logic | The split between `ui_qt/` and `jobhelper/` | A QML file only shows things and calls the bridge; it never reads a file. The logic can therefore be tested without a window, and the window can be tested without real data |
 | Threads with Qt signals | Searches, scans and rewrites | Long work must not freeze the window. A worker thread does it and answers through a signal, which Qt delivers on the window's own thread |
 
@@ -218,6 +219,7 @@ Table 3.1 lists the main packages and what each is for.
 |---|---|
 | `claude-agent-sdk` | Driving the Claude Code program, which uses the subscription |
 | `PySide6` | The window (Qt Quick and QML) and the PDF of the documentation |
+| `shiboken6` | Takes the window down at once when the app closes, before the bridge goes (`app_qt.py`). It comes with PySide6, at the same version |
 | `python-docx`, `pypdf` | Reading a CV; writing CVs and letters as Word files |
 | `openpyxl` | The Excel tables |
 | `requests`, `beautifulsoup4`, `lxml` | Reading the job boards |

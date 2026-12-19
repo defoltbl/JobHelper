@@ -5,6 +5,11 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
+## Unreleased
+
+- **Interview preparation:** a question now shows once for each listener in the preparation. The same words count as the same question, whatever the capital letters, spaces or punctuation. HR and a specialist can still each have it. A skills line that Claude starts with "You", "Your" or "The CV shows" is now written in the first person ("I used pytest at …", "My CV shows I built …"), like the rest of the sheet. A preparation that you saved stays as it is. Before, a question could show twice for one listener, and a skills line could mix "you", "I" and "the CV".
+- **Command line:** the command-line search, sync and prune now say that leads you already applied to were moved to Not interested, and the help of prune says "Move leads you've already applied to into Not interested". Before, they said the leads were removed.
+
 ## 1.4.0 – 19 December 2026
 
 - **Cover letters:** after the app writes a letter, or rewrites a paragraph, Claude compares the letter with your CV, your notes under **More about your work** and your rewrite hint. The job window then shows an amber line: "Check your cover letter before you send it. Claude found details your CV and your notes do not show …", and one line for each detail. A detail can be a method, an effect, two separate facts of your CV joined into one result, something your hint asked to leave out, or work at an employer where your CV does not name it. Before, such details were not found. The check does not list words like "strong" or "extensive experience" about work your CV shows. It does not list a detail that your notes under **More about your work** give. It does not list a result said without how it was done when your hint asks to leave the how out.

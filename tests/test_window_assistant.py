@@ -975,20 +975,24 @@ def test_a_long_reply_fits_the_smallest_window(ui):
                         "next_step": "Nothing to do now; they keep the CV for later openings. " * 4,
                         "summary": "They thank you for the time you took and say the team was impressed, and then explain at length. " * 9})
     size = (ui.win.width(), ui.win.height())
-    ui.win.setWidth(940); ui.win.setHeight(620); ui.wait(80)
+    ui.win.setWidth(940); ui.win.setHeight(620)
+    assert _until_true(ui, lambda: (ui.win.width(), ui.win.height()) == (940, 620)), "the window did not reach its small size"
     try:
         ui.js('responseDialog.show("<tall>")'); _until_open(ui, "responseDialog")
-        ui.js("responseDialog.startPicking()"); ui.wait(120)
-        dialog = ui.find("responseDialog")
+        ui.js("responseDialog.startPicking()")
+        dialog, flick, picker = ui.find("responseDialog"), ui.find("respFlick"), ui.find("filePicker")
+        assert _until_true(ui, lambda: picker.property("visible") is True and picker.property("implicitHeight") > 60), "the list never appeared"
+        _until_settled(ui, lambda: (dialog.property("height"), flick.property("height"), flick.property("contentHeight"),
+                                    picker.property("height"), picker.property("implicitHeight")))
         assert dialog.property("opened") is True
         assert dialog.property("height") <= 580, f"the reply window is {dialog.property('height')} high in a window of 620"
-        flick, picker = ui.find("respFlick"), ui.find("filePicker")
         assert flick.property("contentHeight") > flick.property("height") >= 90          # the long text scrolls
         assert picker.property("height") >= picker.property("implicitHeight") > 60       # and the list under it keeps its room
         assert ui.find("pickFilter").property("height") >= 30
     finally:
         ui.js("responseDialog.close()"); _until_closed(ui, "responseDialog")
-        ui.win.setWidth(size[0]); ui.win.setHeight(size[1]); ui.wait(80)
+        ui.win.setWidth(size[0]); ui.win.setHeight(size[1])
+        _until_true(ui, lambda: (ui.win.width(), ui.win.height()) == size)
         with db._connect(write=True) as conn:
             conn.execute("DELETE FROM responses WHERE msg_id = ?", ("<tall>",))
 

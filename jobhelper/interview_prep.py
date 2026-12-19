@@ -283,8 +283,9 @@ class Question:
         return AUDIENCES.index(self.audience), KINDS.index(self.kind)
 
     def key(self) -> tuple[str, str]:
-        """What makes two questions one for the same listener: the words, whatever their case, spaces and punctuation.
-        The same words for the other listener are another question on purpose (answered for them, in their own file)."""
+        """What makes two questions one for the same listener: the words, whatever their case, spaces and punctuation
+        (quotes and end marks too). The same words for the other listener are another question on purpose (answered
+        for them, in their own file)."""
         return self.audience, " ".join(re.sub(r"[^\w\s+#]", " ", self.question.casefold()).split())   # "C", "C++" and "C#" stay apart
 
     def to_dict(self) -> dict[str, str]:
@@ -353,17 +354,57 @@ class Project:
                 "tech": [t.to_dict() for t in self.tech], "result": self.result, "ask": self.ask}
 
 
+# A sentence the model starts in the second person ("You used pytest at …"), and the first person it becomes. A bare
+# "you" inside a sentence can be the listener ("I can show you") and stays. A sentence ends at an end mark or a line
+# break, and may open with a bullet and/or a quote, which stay ("- You used …" -> "- I used …").
+_SENTENCE_GAP = re.compile(r"((?<=[.!?])\s+|\n\s*)")
+_LEAD = r"(?P<lead>(?:[-*•–]\s*)?[\"“'‘]?)"
+_YOU_OPENS = re.compile(_LEAD + r"You(?:(?P<my>r)\b|\s+(?P<be>are|were)(?:n(?P<not>['’])t)?\b|(?P<mark>['’])(?P<short>re|ve|ll|d)\b|\b)")
+_I_AM = {"are": "I am", "were": "I was"}
+_I_AM_NOT = {"are": "I{}m not", "were": "I wasn{}t"}       # {} takes the apostrophe the text used
+# "The CV shows I built …" mixes the CV in the third person with "I": the candidate's own CV is "My CV".
+_CV_OPENS = re.compile(_LEAD + r"The CV(?=\s+(?:shows|states|lists|mentions|names|says|gives)\b)")
+_YOUR = re.compile(r"\byour(?:s|self)?\b")
+_MINE = {"your": "my", "yours": "mine", "yourself": "myself"}
+
+
 @dataclass
 class Skill:
-    """A skill the role asks for, with where the CV shows it."""
+    """A skill the role asks for, with where the CV shows it. Both parts are in the candidate's own voice."""
     skill: str
     proof: str
     detail: str
 
     @classmethod
     def from_reply(cls, sk: dict) -> "Skill | None":
-        skill = cls(_text(sk.get("skill")), _text(sk.get("proof")), _text(sk.get("detail")))
+        skill = cls(_text(sk.get("skill")), cls._in_first_person(_text(sk.get("proof"))), cls._in_first_person(_text(sk.get("detail"))))
         return skill if skill.skill and skill.proof else None
+
+    @staticmethod
+    def _in_first_person(text: str) -> str:
+        """`text` with each sentence that starts with "You" or "Your" in the first person ("You're" -> "I'm", "You aren't"
+        -> "I'm not", with the apostrophe the text used); only there "your", "yours" and "yourself" become "my", "mine"
+        and "myself". A sentence that starts "The CV shows" (states, lists …) starts "My CV" instead."""
+        return "".join(Skill._sentence_in_first_person(part) for part in _SENTENCE_GAP.split(text))
+
+    @staticmethod
+    def _sentence_in_first_person(sentence: str) -> str:
+        if cv := _CV_OPENS.match(sentence):
+            return cv["lead"] + "My CV" + sentence[cv.end():]
+        opens = _YOU_OPENS.match(sentence)
+        if not opens:
+            return sentence
+        if opens["my"]:
+            me = "My"
+        elif opens["not"]:
+            me = _I_AM_NOT[opens["be"]].format(opens["not"])
+        elif opens["be"]:
+            me = _I_AM[opens["be"]]
+        elif opens["short"]:
+            me = "I" + opens["mark"] + ("m" if opens["short"] == "re" else opens["short"])
+        else:
+            me = "I"
+        return opens["lead"] + me + _YOUR.sub(lambda word: _MINE[word[0]], sentence[opens.end():])
 
     def to_dict(self) -> dict[str, str]:
         return {"skill": self.skill, "proof": self.proof, "detail": self.detail}
