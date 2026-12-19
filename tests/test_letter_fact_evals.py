@@ -14,7 +14,7 @@ from jobhelper import llm
 
 SET = json.loads((Path(__file__).parent / "fixtures" / "letter_fact_evals.json").read_text(encoding="utf-8"))
 CASES = SET["cases"]
-BATCH_170, BATCH_171 = "h170-", "h171-"
+BATCH_170, BATCH_171, BATCH_172 = "h170-", "h171-", "h172-"
 KINDS = ("method", "effect", "joined", "hint", "duty")
 
 
@@ -62,7 +62,7 @@ def reader(**kw):
 # ── the fixture ──
 def test_the_fixture_is_well_formed():
     ids = [c["id"] for c in CASES]
-    assert len(ids) == len(set(ids)) and all(i.startswith((BATCH_170, BATCH_171)) for i in ids)
+    assert len(ids) == len(set(ids)) and all(i.startswith((BATCH_170, BATCH_171, BATCH_172)) for i in ids)
     assert len(SET["people"]) >= 3 and {c["person"] for c in CASES} == set(SET["people"])
     for case in CASES:
         assert case["person"] in SET["people"] and case["text"].strip(), case["id"]
@@ -77,9 +77,12 @@ def batch(prefix):
     return [c for c in CASES if c["id"].startswith(prefix)]
 
 
-def test_the_two_batches_have_the_counts_the_about_text_names():
-    assert (len(batch(BATCH_170)), len(batch(BATCH_171)), len(CASES)) == (43, 27, 70)
-    assert "43 h170-* cases" in SET["about"] and "70 cases" in SET["about"] and "210" in SET["about"]
+def test_the_three_batches_have_the_counts_the_about_text_names():
+    total = len(CASES)
+    assert (len(batch(BATCH_170)), len(batch(BATCH_171)), len(batch(BATCH_172)), total) == (43, 27, 24, 94)
+    about = SET["about"]
+    assert "43 h170-* cases" in about and "27 h171-* cases" in about and "24 cases" in about
+    assert f"{total} cases" in about and f"{total} Claude calls" in about and str(3 * total) in about
 
 
 def test_the_second_batch_covers_soft_framing_prose_cvs_full_letters_and_the_injection():
@@ -94,6 +97,21 @@ def test_the_second_batch_covers_soft_framing_prose_cvs_full_letters_and_the_inj
     assert len(effects) >= 2
     prose_or_bullets = [p for p in SET["people"].values() if ";" not in p["cv"]]
     assert len(prose_or_bullets) >= 2
+
+
+def test_the_third_batch_covers_degree_words_notes_leave_out_hints_and_the_positives_beside_them():
+    new = batch(BATCH_172)
+    negatives = [c for c in new if not c["expect"]]
+    positives = [c for c in new if c["expect"]]
+    assert len(negatives) >= 10 and len(positives) >= 10
+    other_people = {c["person"] for c in CASES if not c["id"].startswith(BATCH_172)}
+    assert {c["person"] for c in new} - other_people, "a person only this batch uses"
+    assert len({c["person"] for c in new}) >= 3
+    assert {e["kind"] for c in positives for e in c["expect"]} == set(KINDS)
+    degree = re.compile(r"\b(solid|strong|extensive|hands-on|deep)\b", re.IGNORECASE)
+    assert sum(bool(degree.search(c["text"])) for c in negatives) >= 2
+    assert any(c.get("notes") or SET["people"][c["person"]].get("notes") for c in negatives)
+    assert any(c.get("hint") for c in negatives)
 
 
 def test_every_expected_quote_is_eight_characters_of_whole_words():
@@ -400,3 +418,23 @@ def test_a_failing_gate_exits_one(monkeypatch):
     monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, [make_case("m", [("detail quote here", "method")])]))
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"items": []})
     assert r.main(["--real-calls"]) == 1
+
+
+def test_each_batch_is_counted_apart_so_a_fresh_batch_is_read_on_its_own():
+    r = runner()
+    run = r.EvalRun(repeats=2)
+    run.add(make_case("h170-a", [("led a team of five", "effect")]), answer(("led a team of five", "effect")))
+    run.add(make_case("h170-c", [("ran the night desk", "duty")]), answer(ok=False))
+    run.add(make_case("h172-b", [("won a prize today", "effect")]), answer())
+    run.add(make_case("h172-b", [("won a prize today", "effect")]), answer(("won a prize today", "effect")), repeat=1)
+    run.add(make_case("h172-n1"), answer(("a sentence of praise", "method")))
+    run.add(make_case("h172-n2"), answer())
+    run.add(make_case("h172-n3"), answer(ok=False), repeat=1)
+    assert run.batches == {"h170": [1, 2, 0, 0], "h172": [1, 2, 1, 3]}
+    assert "  h172: 1/2, 1/3" in run.report_lines()
+    assert run.as_dict()["batches"]["h172"] == [1, 2, 1, 3]
+    parts = run.batches.values()
+    assert sum(b[1] for b in parts) == sum(run.total.values()) == 4
+    assert sum(b[0] for b in parts) == sum(run.found.values()) == 2
+    assert sum(b[3] for b in parts) == sum(run.negatives_per_run) == 3
+    assert sum(b[2] for b in parts) == sum(run.alarms_per_run) == 1

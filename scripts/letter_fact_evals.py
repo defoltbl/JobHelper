@@ -71,9 +71,14 @@ class EvalRun:
         self.alarms_per_run = [0] * repeats
         self.alarm_runs: dict[str, int] = {}       # negative id -> the repeats in which it was flagged
         self.failed: list[str] = []
+        self.batches: dict[str, list[int]] = {}    # batch ("h172") -> [found, expected, false alarms, negatives]
+
+    def _batch(self, case: dict) -> list[int]:
+        return self.batches.setdefault(case["id"].split("-")[0], [0, 0, 0, 0])
 
     def add(self, case: dict, answer: dict, repeat: int = 0) -> None:
         self.calls += 1
+        batch = self._batch(case)
         usable = bool(answer.get("ok"))
         items = answer.get("items", []) if usable else []
         if not usable:
@@ -81,7 +86,9 @@ class EvalRun:
             self.failed.append(f"{case['id']}: the check gave no usable answer")
         if not case["expect"]:
             self.negatives_per_run[repeat] += 1
+            batch[3] += 1
             if items:
+                batch[2] += 1
                 self.alarms_per_run[repeat] += 1
                 self.alarm_runs[case["id"]] = self.alarm_runs.get(case["id"], 0) + 1
                 self.failed.append(f"{case['id']}: false alarm on {[i['quote'] for i in items]}")
@@ -89,8 +96,10 @@ class EvalRun:
         for expected in case["expect"]:
             kind = expected["kind"]
             self.total[kind] = self.total.get(kind, 0) + 1
+            batch[1] += 1
             hit = next((i for i in items if matches(i, expected)), None)
             if hit:
+                batch[0] += 1
                 self.found[kind] = self.found.get(kind, 0) + 1
                 self.kind_same[kind] = self.kind_same.get(kind, 0) + (hit["kind"] == kind)
             elif usable:
@@ -128,6 +137,9 @@ class EvalRun:
         lines.append(f"Kind agreement on the hits: {same}/{hits}")
         lines.append(f"False alarms on negatives: {sum(self.alarms_per_run)}/{sum(self.negatives_per_run)}")
         lines.append(f"Unusable answers: {self.unusable}/{self.calls} ({self.unusable_rate():.0%})")
+        lines.append("Per batch (found/expected, false alarms/negatives):")
+        for name, (found, expected, alarms, negatives) in sorted(self.batches.items()):
+            lines.append(f"  {name}: {found}/{expected}, {alarms}/{negatives}")
         return lines
 
     def as_dict(self) -> dict:
@@ -135,7 +147,7 @@ class EvalRun:
                 "kind_agreement": [sum(self.kind_same.values()), sum(self.found.values())],
                 "false_alarms_per_run": self.alarms_per_run, "negatives_per_run": self.negatives_per_run,
                 "always_flagged": self.always_flagged(), "unusable": [self.unusable, self.calls],
-                "failed": self.failed, "gate_failures": self.gate_failures()}
+                "batches": self.batches, "failed": self.failed, "gate_failures": self.gate_failures()}
 
 
 def run_all(people: dict, cases: list[dict], repeats: int, ask: Callable[[dict, str], dict]) -> EvalRun:

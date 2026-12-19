@@ -202,7 +202,7 @@ data/                your data; only the *.example.* files are in git
 
 - **The model check's notes are a hint until a live run passes the gate** (`scripts/letter_fact_evals.py --real-calls`; the
   gate is in section 3, "Model check of the letter"). Never call a note proof, and never run the live set without the
-  owner's yes (70 calls for each repeat).
+  owner's yes (94 calls for each repeat).
 - **The model check of a letter is one call per letter, and a stop after the letter never gives the try back.** The letter
   is already written and paid for: a stop (limit, sign-out, timeout, call cap) during `check_facts` leaves the letter and
   the "could not compare" state, never a second writing of the letter. Never run the check for a hand edit. Its items stay
@@ -765,11 +765,19 @@ data/                your data; only the *.example.* files are in git
   A quote under `LEAST_QUOTE` (8 characters) is dropped. A `hint` item counts only inside the rewritten paragraph. The
   lines show only under a letter the app wrote. The editor drops them when the person types; Save shows the list that
   is still true. The CV in every prompt is cut at `config.MAX_CV_IN_PROMPT` (12,000 characters).
-  Held-out set `tests/fixtures/letter_fact_evals.json` (70 cases: 43 in h170, 27 in h171, hard negatives included), run
-  offline by `tests/test_letter_fact_evals.py` with a faked answer. The live run is `scripts/letter_fact_evals.py
-  --real-calls [--repeats N] [--out file]`: cases × repeats real calls (70 per repeat), only with the owner's yes. The
-  gate: false alarms at most 1 in 15 per run, recall 80 % for method/effect/hint/duty and 70 % for joined, unusable
-  answers at most 5 %. Until a live run passes it, the check's notes are a hint, not a proof.
+  Held-out set `tests/fixtures/letter_fact_evals.json` (94 cases: 43 in h170, 27 in h171, 24 in h172, hard negatives
+  included), run offline by `tests/test_letter_fact_evals.py` with a faked answer. The live run is
+  `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]`: cases × repeats real calls (94 per repeat),
+  only with the owner's yes. The gate: false alarms at most 1 in 15 per run, recall 80 % for
+  method/effect/hint/duty and 70 % for joined, unusable answers at most 5 %. Until a live run passes it, the check's
+  notes are a hint, not a proof.
+  First live run (19 Dec 2026, 3 repeats × 70 cases = 210 calls): recall method 33/33, effect 26/27, hint 18/18,
+  joined 18/18, duty 21/21, false alarms 2/32 per run, 0 unusable; the gate failed on "no negative flagged in every
+  repeat" (h171-n14-accountant, "extensive experience in" two backed duties). Fix: four "NOT unbacked" rules in
+  `LetterFactCheck.SYSTEM` (a detail the notes state; a CV result said alone; words of degree about backed work; a
+  result without the how when the hint leaves the how out). h170 and h171 are spent for tuning. h172 was written
+  after the run by another writer who was told the failure types but not the prompt, so it tests the fix, not general
+  quality; h172 is spent after its first live run. Second run: to be measured.
   **Rewrite hint** (`RewriteHint`, #149): the hint goes into the prompt fenced as data (`<hint>`). A hint that asks to
   leave something out ("not ...", "without ...", "leave out ...", "do not mention ...") is checked in plain code: the new
   paragraph must not name it; one retry, then the dialog says "The new paragraph still names 'X', which your hint asks to
