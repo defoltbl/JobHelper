@@ -236,6 +236,17 @@ def test_every_kind_is_explained_in_the_instructions():
         assert f'"{kind}" –' in letter_facts.LetterFactCheck.SYSTEM
 
 
+@pytest.mark.parametrize("rule", [
+    "the person's own notes about their work",                      # the notes back a detail beside the CV
+    "the notes are as true as the CV",
+    "a result the CV states, said alone without the how",
+    "words of degree about backed work",
+    "without the how: raise no hint item for that result",
+])
+def test_the_instructions_keep_what_is_not_unbacked(rule):
+    assert rule in " ".join(letter_facts.LetterFactCheck.SYSTEM.split())
+
+
 @pytest.mark.parametrize("where", ["one job", "a search"])
 def test_a_paid_key_in_the_check_keeps_the_letter_and_the_not_run_state(writing, monkeypatch, where):
     claude = FakeClaude(check=llm.PaidApiRefused("A paid key is set."), other={"match_score": 85, "match_reason": "fit"})

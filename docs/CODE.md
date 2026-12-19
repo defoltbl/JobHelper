@@ -442,11 +442,11 @@ Some claim rules in short:
 
 `LetterFacts` keeps the result on the job under the key `letter_facts` and gives the lines that the windows show (`FOUND`, `FAILED`). It is separate from `letter_notes`. The lines show only under a letter that the app wrote, not under a letter you imported. The letter editor removes them when you type. **Save** then shows the list that is still true.
 
-The golden set `tests/fixtures/letter_evals.json` has a newest held-out batch, h170. `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]` runs the model check on `tests/fixtures/letter_fact_evals.json` (70 cases: 43 in batch h170, 27 in batch h171). It makes cases × repeats real calls. Run it only with the owner's yes. The gate has three parts. False alarms are at most 1 in 15 per run. Recall is 80 % for `method`, `effect`, `hint` and `duty`, and 70 % for `joined`. Unusable answers are at most 5 %. `tests/test_letter_fact_evals.py` runs the set offline with a faked answer.
+The golden set `tests/fixtures/letter_evals.json` has a newest held-out batch, h170. `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]` runs the model check on `tests/fixtures/letter_fact_evals.json` (94 cases: 43 in batch h170, 27 in batch h171, 24 in batch h172). It makes cases × repeats real calls. The report gives recall and false alarms for each batch apart. A fresh batch is read on its own. Run it only with the owner's yes. The gate has three parts. False alarms are at most 1 in 15 per run. Recall is 80 % for `method`, `effect`, `hint` and `duty`, and 70 % for `joined`. Unusable answers are at most 5 %. `tests/test_letter_fact_evals.py` runs the set offline with a faked answer.
 
 The check runs after `agent3_letters.check_facts` writes a letter (Write documents, a search, the weekly run) and after `api_letters` rewrites a paragraph. It costs exactly one call for each letter, so a rewrite takes two or three calls. A hand edit never runs it. `LetterFacts.after_edit` keeps only the items whose words are still in the saved letter. When the check cannot run, the job keeps the state "could not compare" and the letter stays. A stop (limit, sign-out, timeout, call cap) during the check leaves the letter and this state. The run stops as usual, and the letter is not written again.
 
-The held-out set is `tests/fixtures/letter_fact_evals.json` (43 cases, with hard negatives). `tests/test_letter_fact_evals.py` runs it offline with a prepared answer. `scripts/letter_fact_evals.py --real-calls` runs it against Claude and makes 43 real calls. Start it only when the owner says yes. It refuses while `ANTHROPIC_API_KEY` is set.
+The script refuses to run while `ANTHROPIC_API_KEY` is set.
 
 ### What an email scan does with a message
 

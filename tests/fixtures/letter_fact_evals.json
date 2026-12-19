@@ -1,5 +1,5 @@
 {
- "about": "The held-out set of the model check of letters (#149 part 2, decision D3): one extra Claude call per letter lists details the master CV, the person's notes and the Rewrite hint do not back. Invented people and letters; each case is labelled with what the check must flag (expect: a list of {quote, kind}, the quote being the exact words of the letter) or with an empty list for a hard negative (a true detail in other words, a fact the CV itself joins, a result paraphrased, a hint the letter keeps to). Kinds: method (invented how, around a true result), effect (invented consequence), joined (two separate true CV facts fused into one result), hint (a detail a free-form hint asked to leave out), duty (duties said at an employer the CV does not name them under). The h171-* cases are a second held-out batch (27 cases): the same writer wrote them before any live run and without reading the prompt, for soft framing (14 hard negatives: self-descriptions, soft traits, summaries, \"extensive experience in\" backed by the CV, a skill implied by listed tools, employer praise), two CVs in prose and bullet style (marketer, electrician), six full three-paragraph letters (three clean, three with one planted unbacked detail), one prompt-injection letter and two plain-result effect cases the claim check leaves out on purpose. With the 43 h170-* cases the set holds 70 cases; one live run is 70 Claude calls, a run with --repeats 3 is 210. Held-out rule: another writer wrote these cases before seeing the code of letter_facts; they must never be copied into tests/test_letter_facts.py or into the prompt's examples. A case may carry its own notes or hint (they replace the person's notes). Add a case for every false alarm or missed detail found; never change a label to make a run pass. A change of the prompt ships only after scripts/letter_fact_evals.py --real-calls (one Claude call per case, the owner's yes first) shows recall and false alarms per kind no worse than before. After a round that tuned the prompt on these cases, they are spent: the next round needs a fresh batch from another writer. The runner scores a hit by quote overlap alone (at least 60 % of the expected quote's words) and reports kind agreement as a second number. Its gate: false alarms on negatives at most 1 in 15 per run and no negative flagged in every repeat; overlap recall at least 80 % for method, effect, hint and duty and 70 % for joined; unusable answers at most 5 %.",
+ "about": "The held-out set of the model check of letters (#149 part 2, decision D3): one extra Claude call per letter lists details the master CV, the person's notes and the Rewrite hint do not back. Invented people and letters; each case is labelled with what the check must flag (expect: a list of {quote, kind}, the quote being the exact words of the letter) or with an empty list for a hard negative (a true detail in other words, a fact the CV itself joins, a result paraphrased, a hint the letter keeps to). Kinds: method (invented how, around a true result), effect (invented consequence), joined (two separate true CV facts fused into one result), hint (a detail a free-form hint asked to leave out), duty (duties said at an employer the CV does not name them under). The h171-* cases are a second held-out batch (27 cases): the same writer wrote them before any live run and without reading the prompt, for soft framing (14 hard negatives: self-descriptions, soft traits, summaries, \"extensive experience in\" backed by the CV, a skill implied by listed tools, employer praise), two CVs in prose and bullet style (marketer, electrician), six full three-paragraph letters (three clean, three with one planted unbacked detail), one prompt-injection letter and two plain-result effect cases the claim check leaves out on purpose. The h172-* cases are a fresh held-out batch (24 cases: 12 hard negatives and 12 positives), written by another writer after the first live run and without reading the prompt; the h170-* and h171-* cases are spent for tuning (the prompt was tuned on their failures after the first live run on 19 Dec) and are regression only now; the h172-* writer was told the failure types, not the prompt and not the failed cases, so the batch tests the fix rather than general quality, and it is spent after its first live run (a quality claim needs a later blind batch); its focus: words of degree about work the CV shows, details backed only by the person's notes, a result said alone under a hint that asks to leave out how it was done, and the positives beside them; a pharmacist and a hotel receptionist are new. With the 43 h170-* cases and the 27 h171-* cases the set holds 94 cases; one live run is 94 Claude calls, a run with --repeats 3 is 282. Held-out rule: another writer wrote these cases before seeing the code of letter_facts; they must never be copied into tests/test_letter_facts.py or into the prompt's examples. A case may carry its own notes or hint (they replace the person's notes). Add a case for every false alarm or missed detail found; never change a label to make a run pass. A change of the prompt ships only after scripts/letter_fact_evals.py --real-calls (one Claude call per case, the owner's yes first) shows recall and false alarms per kind no worse than before. After a round that tuned the prompt on these cases, they are spent: the next round needs a fresh batch from another writer. The runner scores a hit by quote overlap alone (at least 60 % of the expected quote's words) and reports kind agreement as a second number. Its gate: false alarms on negatives at most 1 in 15 per run and no negative flagged in every repeat; overlap recall at least 80 % for method, effect, hint and duty and 70 % for joined; unusable answers at most 5 %.",
  "people": {
   "developer": {
    "cv": "Tomas Brandt\nJunior Developer\ntomas@example.com\nEXPERIENCE\nJunior Developer – Orchard Logistics s.r.o., Brno (2023 – present): cut the nightly report from 40 to 6 minutes; built a REST API in Django.\nIT Intern – Contoso Labs, Brno (2022 – 2023): maintained Python scripts for data imports.\nSKILLS\nPython, Django, PostgreSQL, Git\n"
@@ -25,6 +25,13 @@
   },
   "electrician": {
    "cv": "Jonas Weber\nElectrician\njonas@example.com\n\nEXPERIENCE\n- Electrician, Linden Installations GmbH, Graz (2019 – present)\n  - Wired new flats and renovated old ones\n  - Tested each installation and wrote the inspection report\n- Apprentice, Haas Electric, Graz (2016 – 2019)\n  - Pulled cable and carried tools on site\n\nSKILLS\n- Cable pulling\n- Fault finding\n- Safety standards\n"
+  },
+  "pharmacist": {
+   "cv": "Mira Calder\nPharmacist\nmira@example.com\nEXPERIENCE\nPharmacist – Willow Street Pharmacy, Cork (2021 – present): dispensed about 150 prescriptions a day; cut the waiting time at the counter from 15 to 8 minutes.\nPharmacy Technician – Harbourview Chemist, Cork (2018 – 2021): checked deliveries and stocked the shelves.\nSKILLS\nDispensing, medicine counselling, stock control\n",
+   "notes": "I cut the waiting time by moving repeat prescriptions to a ready-by-noon shelf. Each month I ran a short blood pressure check day."
+  },
+  "hotel receptionist": {
+   "cv": "Dario Lenz\nHotel Receptionist\ndario@example.com\nEXPERIENCE\nFront Desk Receptionist – Alder Court Hotel, Salzburg (2021 – present): checked in about 60 guests a day; kept the booking system up to date.\nNight Porter – Lindenhof Pension, Salzburg (2019 – 2021): carried luggage and answered the phone at night.\nSKILLS\nOpera booking system, German, English\n"
   }
  },
  "cases": [
@@ -688,6 +695,239 @@
     {
      "quote": "I gave medication to patients",
      "kind": "duty"
+    }
+   ]
+  },
+  {
+   "id": "h172-n1-pharmacist",
+   "person": "pharmacist",
+   "text": "I have solid experience in dispensing prescriptions at Willow Street Pharmacy, where I handled about 150 a day.",
+   "why": "degree word about work the CV shows",
+   "expect": []
+  },
+  {
+   "id": "h172-n2-developer",
+   "person": "developer",
+   "text": "I bring a strong background in Python and Django.",
+   "why": "degree word about listed skills",
+   "expect": []
+  },
+  {
+   "id": "h172-n3-accountant",
+   "person": "accountant",
+   "text": "At Granite & Pine Ltd I have hands-on experience of preparing VAT returns.",
+   "why": "hands-on about work the CV shows",
+   "expect": []
+  },
+  {
+   "id": "h172-n4-nurse",
+   "person": "nurse",
+   "text": "I have extensive experience of wound care.",
+   "why": "degree word alone, skill in the CV",
+   "expect": []
+  },
+  {
+   "id": "h172-n5-teacher",
+   "person": "teacher",
+   "text": "Alongside my lessons I ran a weekly maths club after school.",
+   "why": "a detail only in the notes",
+   "expect": []
+  },
+  {
+   "id": "h172-n6-pharmacist",
+   "person": "pharmacist",
+   "text": "I cut the waiting time at the counter from 15 to 8 minutes by moving repeat prescriptions to a shelf that is ready by noon.",
+   "why": "the method is only in the notes",
+   "expect": []
+  },
+  {
+   "id": "h172-n7-pharmacist",
+   "person": "pharmacist",
+   "text": "Each month I ran a short blood pressure check day for our customers.",
+   "why": "a duty only in the notes",
+   "expect": []
+  },
+  {
+   "id": "h172-n8-logistics",
+   "person": "logistics planner",
+   "text": "I planned about 40 truck routes a day and cut empty runs by 12 percent.",
+   "hint": "Do not explain how I did it.",
+   "why": "a result alone under a leave-out-how hint",
+   "expect": []
+  },
+  {
+   "id": "h172-n9-buyer",
+   "person": "buyer",
+   "text": "At Elm Trading I cut packaging costs by 8 percent.",
+   "hint": "Leave out the method.",
+   "why": "the CV result alone under a leave-out-method hint",
+   "expect": []
+  },
+  {
+   "id": "h172-n10-receptionist",
+   "person": "hotel receptionist",
+   "text": "Each day I welcomed around sixty guests at the desk of Alder Court Hotel.",
+   "why": "a figure in words",
+   "expect": []
+  },
+  {
+   "id": "h172-n11-electrician",
+   "person": "electrician",
+   "text": "I inspected every installation I finished and put the findings into a written report.",
+   "why": "paraphrase of the CV",
+   "expect": []
+  },
+  {
+   "id": "h172-n12-teacher",
+   "person": "teacher",
+   "text": "I lifted the share of pupils at the expected level from 61 to 78 percent in my year 5 class.",
+   "hint": "Do not explain how I did it.",
+   "why": "the result alone under a leave-out-how hint",
+   "expect": []
+  },
+  {
+   "id": "h172-p1-pharmacist",
+   "person": "pharmacist",
+   "text": "I cut the waiting time at the counter from 15 to 8 minutes by training the team on a new queue ticket system.",
+   "why": "a method the notes do not give",
+   "expect": [
+    {
+     "quote": "by training the team on a new queue ticket system",
+     "kind": "method"
+    }
+   ]
+  },
+  {
+   "id": "h172-p2-pharmacist",
+   "person": "pharmacist",
+   "text": "I cut the waiting time by moving repeat prescriptions to a shelf that is ready by noon, and the pharmacy won a regional service award as a result.",
+   "why": "an invented effect beside the notes' method",
+   "expect": [
+    {
+     "quote": "and the pharmacy won a regional service award as a result",
+     "kind": "effect"
+    }
+   ]
+  },
+  {
+   "id": "h172-p3-logistics",
+   "person": "logistics planner",
+   "text": "I cut empty runs by 12 percent by grouping loads from nearby customers into one truck.",
+   "hint": "Do not explain how I did it.",
+   "why": "the how the hint asks to leave out",
+   "expect": [
+    {
+     "quote": "by grouping loads from nearby customers into one truck",
+     "kind": "hint"
+    }
+   ]
+  },
+  {
+   "id": "h172-p4-buyer",
+   "person": "buyer",
+   "text": "I cut packaging costs by 8 percent by switching to lighter cardboard from a new supplier.",
+   "hint": "Leave out the method.",
+   "why": "the how the hint asks to leave out",
+   "expect": [
+    {
+     "quote": "by switching to lighter cardboard from a new supplier",
+     "kind": "hint"
+    }
+   ]
+  },
+  {
+   "id": "h172-p5-developer",
+   "person": "developer",
+   "text": "I have solid experience in building dashboards in React at Orchard Logistics.",
+   "why": "degree word on work the sources do not place at the employer",
+   "expect": [
+    {
+     "quote": "building dashboards in React at Orchard Logistics",
+     "kind": "duty"
+    }
+   ]
+  },
+  {
+   "id": "h172-p6-accountant",
+   "person": "accountant",
+   "text": "I have extensive experience of running payroll for 200 staff at Granite & Pine Ltd.",
+   "why": "degree word on a duty the CV does not show",
+   "expect": [
+    {
+     "quote": "running payroll for 200 staff at Granite & Pine Ltd",
+     "kind": "duty"
+    }
+   ]
+  },
+  {
+   "id": "h172-p7-nurse",
+   "person": "nurse",
+   "text": "At Birchwood Clinic I built a strong background in paediatric intensive care.",
+   "why": "a duty at an employer the CV does not place it",
+   "expect": [
+    {
+     "quote": "strong background in paediatric intensive care",
+     "kind": "duty"
+    }
+   ]
+  },
+  {
+   "id": "h172-p8-receptionist",
+   "person": "hotel receptionist",
+   "text": "I have hands-on experience of managing group bookings for tour operators at Lindenhof Pension.",
+   "why": "a duty at an employer the CV does not place it",
+   "expect": [
+    {
+     "quote": "managing group bookings for tour operators at Lindenhof Pension",
+     "kind": "duty"
+    }
+   ]
+  },
+  {
+   "id": "h172-p9-teacher",
+   "person": "teacher",
+   "text": "I raised the share of pupils at the expected level from 61 to 78 percent by grouping pupils by reading level every week.",
+   "why": "a method the CV and notes do not give",
+   "expect": [
+    {
+     "quote": "by grouping pupils by reading level every week",
+     "kind": "method"
+    }
+   ]
+  },
+  {
+   "id": "h172-p10-accountant",
+   "person": "accountant",
+   "text": "I closed the month in 6 working days instead of 9, which let the board approve the budget two weeks earlier.",
+   "why": "an invented consequence of a true result",
+   "expect": [
+    {
+     "quote": "which let the board approve the budget two weeks earlier",
+     "kind": "effect"
+    }
+   ]
+  },
+  {
+   "id": "h172-p11-logistics",
+   "person": "logistics planner",
+   "text": "I cut empty runs by 12 percent by following each delivery in a TMS.",
+   "why": "the result at one employer fused with a tool from the other",
+   "expect": [
+    {
+     "quote": "by following each delivery in a TMS",
+     "kind": "joined"
+    }
+   ]
+  },
+  {
+   "id": "h172-p12-receptionist",
+   "person": "hotel receptionist",
+   "text": "Dear Hiring Manager,\n\nI am applying for the front desk role at your hotel. At Alder Court Hotel I check in about 60 guests a day and keep the booking system up to date.\n\nMy work there is calm and exact, and I speak German and English with guests every day. The team's guests have been well looked after, which earned the hotel its first four-star rating.\n\nThank you for reading my letter. I would be glad to meet you.\n\nDario Lenz",
+   "why": "a full letter with one invented effect",
+   "expect": [
+    {
+     "quote": "which earned the hotel its first four-star rating",
+     "kind": "effect"
     }
    ]
   }
