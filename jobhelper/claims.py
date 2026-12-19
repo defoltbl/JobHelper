@@ -9,7 +9,6 @@ never as something already done.
 from __future__ import annotations
 
 import bisect
-import itertools
 import re
 from dataclasses import dataclass
 
@@ -1249,12 +1248,14 @@ class ImpactCheck:
         for n, words in enumerate(self._lines):
             for k, word in enumerate(words):
                 if word[0].isalpha():
-                    self._at.setdefault(self._root(word), []).append((n, k))
+                    if root := self._root_at(words, k):
+                        self._at.setdefault(root, []).append((n, k))
                 elif word[0].isdigit() and not _YEAR.fullmatch(word) and _figure(word).count(".") < 2:     # no year or version
-                    value = float(_figure(word))
-                    # the two words right after it: "250 parcels a shift" counts parcels, not shifts
-                    for thing in itertools.takewhile(lambda w: w[0].isalpha(), words[k + 1:k + 3]):
-                        self._counted[singular(thing)] = max(value, self._counted.get(singular(thing), 0))
+                    # the last word of the group right after it (_after): "250 parcels a shift" counts parcels, not
+                    # shifts, and "3,000 customer orders" counts orders, not customers
+                    thing = self._after(words, k + 1, len(words))
+                    if thing:
+                        self._counted[thing] = max(float(_figure(word)), self._counted.get(thing, 0))
         self._known: dict[tuple[str, bool], frozenset[str]] = {}
 
     def unbacked(self, text: str) -> list[str]:
@@ -1399,9 +1400,19 @@ class ImpactCheck:
         """The singular words from token `k` in one direction, up to a mark, a subject, a past form or the same word."""
         j = k + step
         while 0 <= j < len(line) and not (line[j] in _STOPS or line[j] in _SUBJECTS or _PAST_WORD.fullmatch(line[j])
-                                          or cls._root(line[j]) == stem):
+                                          or cls._root_at(line, j) == stem):
             yield singular(line[j])
             j += step
+
+    @classmethod
+    def _root_at(cls, line: list[str], k: int) -> str:
+        """The root (_root) of the source word at token `k` of a line; '' for a bare "lower", which is no verb of lowering
+        unless "to" or a form of "help" comes right before it ("to lower costs", "helped lower costs"): "a lower price
+        tier" and "Lower back pain" back no "greatly reduced". "lowered", "lowering" and "lowers" stay verbs.
+        shortcut: a CV line that opens with the bare verb ("Lower costs by …") is not read as one."""
+        if line[k] == "lower" and not (k and _stem(line[k - 1]) in ("to", "help")):
+            return ""
+        return cls._root(line[k])
 
     @classmethod
     def _root(cls, word: str) -> str:
@@ -1436,8 +1447,13 @@ FIGURE = re.compile(r"(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+(?!\d)(?:[.,]
 STATED = re.compile(r"(?P<name>[A-Za-z]\d+(?:\.\d+)*)"
                     r"|(?<![\d.,A-Za-z])\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+(?!\d)(?:[.,]\d{1,2}(?!\d))?|(?<![A-Za-z\d])\d+(?:[.,]\d+)*")
 # A figure used as an amount of something: "5 years", "40%", "1,200 users", "3x" – a claim, not a reference ("situation 3").
-_UNIT = (r"\s*(?:\+\s*)?(?:years?|yrs|months?|weeks?|days?|hours?|%|per ?cent|users|customers|clients|people|persons?|developers|"
-         r"engineers|employees|members|teams?|projects|countries|languages|times|million|thousand|k\b|x\b)")
+# A measure (a time, a share, a multiple) stays with its figure (#149): "5 %" in a CV backs "5 %" and "five per cent", never
+# "a team of five" or "5 years". A count of people or things and a scale ("1,200 users", "2 million") back the figure alone.
+_MEASURES = {"year": r"years?|yrs", "month": r"months?", "week": r"weeks?", "day": r"days?", "hour": r"hours?",
+             "percent": r"%|per ?cent", "times": r"times|x\b"}
+_UNIT = (r"\s*(?:\+\s*)?(?:" + "|".join(f"(?P<{name}>{forms})" for name, forms in _MEASURES.items()) +
+         r"|users|customers|clients|people|persons?|developers|engineers|employees|members|teams?|projects|countries|languages|"
+         r"million|thousand|k\b)")
 _NUMBER_WORDS = {w: str(n) for n, w in enumerate(("two three four five six seven eight nine ten eleven twelve").split(), 2)}  # not "one": "one team"
 # A number word counts something when a unit comes right after it or one or two words later ("five years", "five senior
 # engineers"), when it ends a team ("a team of five", "a staff of three") or in a hyphen form for people ("a five-person
@@ -1501,12 +1517,22 @@ _DATE = re.compile(r"(?<![\d.,/])(?:(?:19|20)\d\d[-/.](?:0?[1-9]|1[0-2])(?:[-/.]
                    r"|(?:0?[1-9]|1[0-2])[-/.](?:19|20)\d\d)(?![\d/])")
 
 
-def _known(texts) -> tuple[set[str], set[str]]:
-    """(whole figures, all figures and their parts). The parts of a date or a version back a date or a reference only."""
+def _known(texts) -> tuple[set[str], set[str], dict[str, set[str]]]:
+    """(whole figures, all figures and their parts, the measures each figure said with one has). A figure said with a
+    measure ("5 %", "3 years": _measure) backs that measure alone, so it is no whole figure or part for the rest ("a team
+    of five"). The parts of a date or a version back a date or a reference only."""
     plain = [_digits(text) for text in texts]
     dates = {part.lstrip("0") or "0" for text in plain for d in _DATE.findall(text) for part in re.split(r"[-/.]", d)}
-    whole = {_figure(f) for text in plain for f in FIGURE.findall(_DATE.sub(" ", text))}
-    return whole, whole | dates | {part for f in whole for part in f.split(".")}
+    whole, measured = set(), {}
+    for text in plain:
+        undated = _DATE.sub(" ", text)
+        for found in FIGURE.finditer(undated):
+            unit = _measure(undated, found.end())
+            if unit:
+                measured.setdefault(_figure(found.group(0)), set()).add(unit)
+            else:
+                whole.add(_figure(found.group(0)))
+    return whole, whole | dates | {part for f in whole for part in f.split(".")}, measured
 
 
 def unbacked_figures(text: str, sources=(), references=(), brackets_ok: bool = True) -> list[str]:
@@ -1514,23 +1540,41 @@ def unbacked_figures(text: str, sources=(), references=(), brackets_ok: bool = T
     `sources` are the person's own (CV, notes, facts, what they typed): they back any figure. `references` (the posting,
     the question) may be repeated as a reference – "your team of 50" – but never back an amount the text claims, such
     as "my 5 years". A part in [square brackets] is the person's to fill in and is skipped where `brackets_ok`.
-    A date or a version is known when each of its parts is. Limit: figures are compared, not claims, so a "3" in the
-    person's sources backs every "3"."""
-    (own, own_parts), (_, quoted_parts) = _known(sources), _known(references)
+    A date or a version is known when each of its parts is. A figure a source says with a measure ("5 %") backs only the
+    same figure with the same measure (_known). Limit: figures are compared, not claims, so a bare "3" in the person's
+    sources backs every "3"."""
+    (own, own_parts, own_measured), (_, quoted_parts, quoted_measured) = _known(sources), _known(references)
     body = _digits(re.sub(r"\[[^\]]*\]", "", text or "") if brackets_ok else text or "")
 
-    def backed(figure: str) -> bool:
+    def backed(figure: str, units: set[str]) -> bool:
+        """`units`: the measure of each place the text states the figure ('' for none)."""
         whole, parts = _figure(figure), _figure(figure).split(".")
+        left = units - own_measured.get(whole, set())     # "5 %" of your own backs "five per cent", "3 years" a "3-year plan"
+        if not left:
+            return True
         if _amount(body, figure):                         # an amount you claim: only a whole figure of your own backs it
             return whole in own
-        return whole in own_parts or whole in quoted_parts or (len(parts) > 2 and all(p in own_parts | quoted_parts for p in parts))
-    stated = [m.group(0) for m in STATED.finditer(body) if not m.group("name") and not _version(body, m)]
-    return [f for f in dict.fromkeys(stated) if not backed(f)]
+        return whole in own_parts or whole in quoted_parts or left <= quoted_measured.get(whole, set()) \
+            or (len(parts) > 2 and all(p in own_parts | quoted_parts for p in parts))
+    stated: dict[str, set[str]] = {}                      # each figure once, so the text is searched once per figure
+    for found in STATED.finditer(body):
+        if not found.group("name") and not _version(body, found):
+            stated.setdefault(found.group(0), set()).add(_measure(body, found.end()))
+    return [figure for figure, units in stated.items() if not backed(figure, units)]
 
 
 # a tool's names, as keywords knows them ("Python", "Java", "Node", ".NET"): a dotted number after one is its version
 _TOOLS = frozenset(n for name, spellings in keywords.VOCABULARY.items() for n in (name, *spellings))
 _UNIT_AFTER = re.compile(_UNIT, re.IGNORECASE)
+_MEASURE_AFTER = re.compile(r"-?" + _UNIT, re.IGNORECASE)
+
+
+def _measure(text: str, end: int) -> str:
+    """The measure a figure that ends at `end` is said with ("year", "percent" …: _MEASURES), also in a hyphen form ("a
+    5-year plan"); '' for a count, a scale or no unit. Only the unit right after the figure counts: "5 drivers a year"
+    counts drivers."""
+    found = _MEASURE_AFTER.match(text, end)
+    return (found.lastgroup or "") if found else ""
 
 
 def _version(body: str, found: re.Match) -> bool:
