@@ -179,6 +179,38 @@ def test_a_result_the_letter_states_without_the_cv_has_its_own_line(ui):
     _until_true(ui, lambda: ui.find("letterImpact").property("visible") is False)
 
 
+
+def test_claudes_check_of_the_letter_has_its_own_amber_lines_and_a_calm_failed_line(ui):
+    """#149, D3: the items of the check show in their own line, never in another note's; a check that could not run says so."""
+    from jobhelper import letter_facts
+    facts = letter_facts.LetterFacts
+    letter = config.LETTERS_DIR / "L_lead.docx"
+    letter.write_bytes(b"x")
+    item = {"quote": "by caching every query", "why": "The CV does not say how the report was built.", "kind": "method"}
+
+    def without_letter(jobs, j):
+        j.pop("letter_facts", None)
+        j["cover_letter_file"] = ""
+    try:
+        ui.bridge._api.editor.change("lead", lambda jobs, j: j.update(cover_letter_file="L_lead.docx",
+                                                                      letter_facts={"ok": True, "items": [item]}), render=False)
+        _open_job(ui, "lead")
+        line = ui.find("letterFacts")
+        assert _until_true(ui, lambda: line.property("visible") is True)
+        assert line.property("text") == facts.FOUND + "\n“by caching every query” – The CV does not say how the report was built."
+        assert line.property("font").bold() is True and ui.find("letterImpact").property("visible") is False
+        ui.bridge._api.editor.change("lead", lambda jobs, j: j.update(letter_facts=dict(facts.NOT_RUN)), render=False)
+        ui.js("detailDialog.refresh()")
+        assert _until_true(ui, lambda: line.property("text") == facts.FAILED)
+        assert line.property("font").bold() is False and line.property("lineCount") >= 1 and not line.property("truncated"), "calm, never cut"
+        ui.bridge._api.editor.change("lead", without_letter, render=False)
+        ui.js("detailDialog.refresh()")
+        assert _until_true(ui, lambda: line.property("visible") is False)
+    finally:
+        ui.bridge._api.editor.change("lead", without_letter, render=False)
+        letter.unlink(missing_ok=True)
+
+
 def test_application_only_cards_are_hidden_for_a_new_job_and_nothing_overflows(ui, monkeypatch):
     from jobhelper import planner
     for name in ("cv_lead.docx", "cv_lead.pdf"):

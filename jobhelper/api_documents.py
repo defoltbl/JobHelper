@@ -19,13 +19,23 @@ class DocumentsService:
         """`app` is the facade (`ui_api.Api`): what this service needs from the others is asked through it."""
         self._app, self._editor, self._cv, self._desktop = app, editor, cv, desktop
 
+    def why_not_score(self, j) -> str:
+        """'' when the job window can score this job now (one Claude call); otherwise why not. The one rule of which jobs
+        "Score again" covers: a new job with a score, or a new job not scored yet whose posting's text the app has (a
+        title alone says too little, and the next search scores it anyway)."""
+        if not j or j.get("status") not in store.LEAD_STATUSES:
+            return "Only a new job can be scored. An application keeps the score it had."
+        if j.get("match_score") is None and agent3_letters.text_basis(j) == "title":
+            return "The posting's text is missing, so there is nothing to score yet. Read the posting again or paste its text first."
+        return ""
+
     def rescore_ids(self, job_id=""):
-        """Which jobs "Score again" covers: the one given, or every new job that has a score."""
+        """Which jobs "Score again" covers: the one given, or every new job that has a score ("Score all again")."""
         jobs = store.load_jobs()
         if job_id:
             j = store.find(jobs, job_id)
-            return [j["id"]] if j and j.get("status") in store.LEAD_STATUSES and j.get("match_score") is not None else []
-        return [j["id"] for j in jobs if j.get("status") in store.LEAD_STATUSES and j.get("match_score") is not None]
+            return [j["id"]] if j and not self.why_not_score(j) else []
+        return [j["id"] for j in jobs if j.get("match_score") is not None and not self.why_not_score(j)]
 
     def rescore_plan(self):
         """How much "Score all again" would ask: {jobs, calls}."""
@@ -33,30 +43,35 @@ class DocumentsService:
         return {"jobs": n, "calls": -(-n // max(1, int(config.SCORE_BATCH)))}
 
     def rescore_one(self, job_id):
-        """Score one new job again now (one Claude call). Only the score and its reason change."""
-        ids = self.rescore_ids(job_id)
-        if not ids:
-            return {"ok": False, "msg": "Only a new job that already has a score can be scored again."}
-        profile = agent1_cv.load_profile() or {}
+        """Score one new job now (one Claude call): again, or for the first time. Only the score and its reason change;
+        when Claude gives no usable score, nothing is saved."""
         jobs = store.load_jobs()
+        j = store.find(jobs, job_id)
+        if not j:
+            return {"ok": False, "msg": "That job is not in the list any more."}
+        why = self.why_not_score(j)
+        if why:
+            return {"ok": False, "msg": why}
+        before = j.get("match_score")
+        profile = agent1_cv.load_profile() or {}
         try:
-            stats = agent3_letters.rescore(jobs, ids, profile, self._cv.text())
+            stats = agent3_letters.rescore(jobs, [job_id], profile, self._cv.text())
         except Exception as e:  # noqa: BLE001 - shown to the user as the reason (the limit, no connection)
             return {"ok": False, "msg": trouble.said(e)}
         if not stats["scored"]:
             return {"ok": False, "msg": "Claude gave no usable score. Try again in a moment."}
-        fresh = store.find(jobs, job_id)
         keys = ("match_score", "match_reason", "score_before", "score_capped", "match_tier", "last_update")
 
-        def go(current, j):          # put on a fresh copy: the call took a few seconds
+        def go(current, fresh):          # put on a fresh copy: the call took a few seconds
             for k in keys:
-                if k in fresh:
-                    j[k] = fresh[k]
+                if k in j:
+                    fresh[k] = j[k]
                 else:
-                    j.pop(k, None)
-        self._editor.change(job_id, go)
-        change = stats["changed"][0] if stats["changed"] else None
-        return {"ok": True, "score": fresh["match_score"], "before": change["before"] if change else fresh["match_score"]}
+                    fresh.pop(k, None)
+        saved = self._editor.change(job_id, go)
+        if not saved.get("ok"):
+            return saved
+        return {"ok": True, "score": j["match_score"], "before": before}
 
     def can_write_documents(self, j) -> str:
         """'' when a CV and a letter can be written for this new job now; otherwise why not."""

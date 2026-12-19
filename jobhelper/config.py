@@ -429,6 +429,7 @@ def search_country() -> str:
 
 
 MAX_EXPERIENCE_NOTES = 4000
+MAX_CV_IN_PROMPT = 12000           # characters of a CV in a prompt to Claude: the one limit every prompt reads
 PASTED_POSTING = (200, 20000)       # a posting's text pasted in the job window: the shortest and the longest taken
 
 

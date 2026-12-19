@@ -125,13 +125,30 @@ def test_a_skills_only_tool_placed_in_my_current_role_is_sent_back_once(isolate_
     assert prep["checks"] == []
 
 
-def test_a_skills_only_tool_still_placed_after_the_retry_is_in_the_checks(isolate_data, monkeypatch):
+def test_a_skills_only_tool_still_placed_after_the_retry_is_in_the_checks_in_your_words(isolate_data, monkeypatch):
+    """#149: the saved check used the words the model is sent back with ("the CV does not name that work under that
+    position"); the person reads the job window's words, and the model keeps its own."""
     from jobhelper import llm
-    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: dict(_PLACED))
+    prompts = []
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: prompts.append(prompt) or dict(_PLACED))
     prep = ip.generate({"title": "Python Developer", "company": "Contoso", "description": "Python."}, PLACED_CV)
     assert [c for c in prep["checks"] if "'Git' at Kestrel Freight" in c] == [
-        "The answer to \"How do you work with others?\" puts 'Git' at Kestrel Freight, but the CV does not name that work "
-        "under that position. Keep each piece of work with the job where it was done."]
+        "The answer to \"How do you work with others?\" puts 'Git' at Kestrel Freight, where your CV does not show that "
+        "work. Keep each piece of work with the job where you did it."]
+    assert "puts 'Git' at Kestrel Freight, but the CV does not name that work under that position. Keep each piece of work " \
+        "with the job where it was done." in prompts[1], "the model's feedback keeps its words"
+
+
+def test_a_sheet_edit_that_places_work_wrongly_is_checked_in_your_words(isolate_data):
+    """#149: the check after an edit of the sheet is the person's too, never the model's retry words."""
+    prep = ip.Preparation.from_reply({"summary": "s", "questions": [{"kind": "technical", "question": "Why us?", "why": "",
+                                                                    "answer": "A plain answer."}]}).as_dict()
+    new, err = ip.apply_parts(prep, [{"key": "questions.0.answer", "text": "In my current role I branch and review every change in Git."}],
+                              PLACED_CV, posting="Python.", company="Contoso")
+    assert err == "" and [c for c in new["checks"] if "'Git' at Kestrel Freight" in c] == [
+        "The answer to \"Why us?\" puts 'Git' at Kestrel Freight, where your CV does not show that work. Keep each piece of "
+        "work with the job where you did it."]
+    assert not [c for c in new["checks"] if "the candidate" in c or "the CV does not name" in c]
 
 
 def test_a_question_asked_twice_of_one_listener_is_kept_once():

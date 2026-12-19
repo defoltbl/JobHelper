@@ -9,7 +9,7 @@ import time
 from datetime import date, datetime
 
 from .api_base import _guarded, _stem
-from . import (agent2_search, agent3_letters, textfmt, config, cover_letter, cv_tailor, db, followup, keywords, merge, pdf, planner, salary,
+from . import (agent2_search, agent3_letters, textfmt, config, cover_letter, cv_tailor, db, followup, keywords, letter_facts, merge, pdf, planner, salary,
                store, vault)
 
 
@@ -120,7 +120,7 @@ class JobsService:
             "status": j["status"], "is_lead": j["status"] in store.LEAD_STATUSES,
             "score": j.get("match_score"), "tier": j.get("match_tier", ""),
             "score_before": self._app.score_before(j),
-            "can_rescore": j["status"] in store.LEAD_STATUSES and j.get("match_score") is not None,
+            "can_rescore": not self._app.why_not_score(j),
             # what the score rests on matters while you decide whether to apply; an application is past that
             "basis": agent3_letters.text_basis(j) if j["status"] in store.LEAD_STATUSES and j.get("match_score") is not None else "",
             "can_paste_text": j["status"] in store.LEAD_STATUSES and agent3_letters.text_basis(j) != "",
@@ -149,6 +149,7 @@ class JobsService:
             "can_write_docs": self._app.can_write_documents(j) == "",
             "cv_check": [str(x) for x in (j.get("cv_check") or [])][:cv_tailor.NOTES_SHOWN] if j.get("tailored_cv_file") else [],
             **cover_letter.LetterNotes.stored(j),
+            "letter_facts": letter_facts.LetterFacts.lines(j),       # Claude's check of the letter (#149, D3): its own lines
             "cv_left_out": [str(x) for x in (j.get("cv_left_out") or [])][:cv_tailor.NOTES_SHOWN] if j.get("tailored_cv_file") else [],
             "has_prep": bool((j.get("interview_prep") or {}).get("questions")),
             "prep_edited": bool((j.get("interview_prep") or {}).get("edited")),

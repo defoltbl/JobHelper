@@ -641,7 +641,7 @@ def tailor(job: dict[str, Any], cv_text: str, master_path) -> str:
     profile, skills, role_short, feedback = "", [], "", ""
     for _attempt in range(2):
         data = llm.ask_json(PROMPT.format(
-            rules=load_rules(cv_text), cv_text=llm.untrusted("cv", cv_text[:12000]),
+            rules=load_rules(cv_text), cv_text=llm.untrusted("cv", cv_text[:config.MAX_CV_IN_PROMPT]),
             master_rows="\n".join(f"- {r}" for r in m_rows) or "(none)",
             **llm.posting_parts(job),
             description=llm.untrusted("posting", description), feedback=feedback, max_profile=MAX_PROFILE_CHARS,

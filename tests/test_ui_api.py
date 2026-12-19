@@ -396,8 +396,9 @@ def test_score_again_for_one_job(api, monkeypatch):
                      store.new_job(id="none", title="Dev", company="C")])
     assert api.rescore_ids() == ["e"] and api.rescore_plan() == {"jobs": 1, "calls": 1}
     assert api.job_detail("e")["can_rescore"] is True and api.job_detail("app")["can_rescore"] is False and api.job_detail("none")["can_rescore"] is False
-    for job_id in ("app", "none", "zzz"):
-        assert "Only a new job that already has a score" in api.rescore_one(job_id)["msg"]
+    assert "Only a new job can be scored" in api.rescore_one("app")["msg"]
+    assert "The posting's text is missing" in api.rescore_one("none")["msg"]        # not scored yet, and nothing to score
+    assert "not in the list" in api.rescore_one("zzz")["msg"]
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"match_score": 30, "match_reason": "Another field."})
     assert api.rescore_one("e") == {"ok": True, "score": 30, "before": 80}
     detail = ui_api.Api().job_detail("e")                                      # saved
@@ -411,6 +412,45 @@ def test_score_again_for_one_job(api, monkeypatch):
     assert got["ok"] is False and "limit is used up" in got["msg"] and api.job_detail("e")["score"] == 30      # nothing lost
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"match_score": None})
     assert "no usable score" in api.rescore_one("e")["msg"]
+
+
+def test_a_job_not_scored_yet_is_scored_now_with_one_call(api, monkeypatch):
+    """D4 (#149): Score now in the job window scores a new job that has no score yet, with one Claude call."""
+    from jobhelper import llm
+    text = "We build internal tools in Python and test them well. " * 6
+    store.save_jobs([store.new_job(id="u", title="Dev", company="Acme", description=text),
+                     store.new_job(id="skip", title="Dev", company="Beta", description=text, prefilter="Needs a driving licence."),
+                     store.new_job(id="bare", title="Dev", company="Gamma"),
+                     store.new_job(id="s", title="Dev", company="Delta", match_score=70, description=text)])
+    assert api.rescore_ids() == ["s"]                                             # Score all again: only jobs with a score
+    assert api.job_detail("u")["can_rescore"] is True and api.job_detail("skip")["can_rescore"] is True
+    assert api.job_detail("bare")["can_rescore"] is False
+    calls = []
+
+    def fail(*a, **k):
+        calls.append(1)
+        raise llm.LimitReached("Claude's 5-hour limit is used up (99%). It resets at 22:50.")
+    monkeypatch.setattr(llm, "ask_json", fail)
+    start = store.find(store.load_jobs(), "u")
+    got = api.rescore_one("u")
+    assert got["ok"] is False and "limit is used up" in got["msg"] and len(calls) == 1
+    assert store.find(store.load_jobs(), "u") == start                            # nothing saved, no half state
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"match_score": None})
+    assert "no usable score" in api.rescore_one("u")["msg"] and store.find(store.load_jobs(), "u") == start
+
+    calls.clear()
+
+    def answer(*a, **k):
+        calls.append(1)
+        return {"match_score": 64, "match_reason": "Python tools, as in the CV."}
+    monkeypatch.setattr(llm, "ask_json", answer)
+    assert "The posting's text is missing" in api.rescore_one("bare")["msg"] and calls == []     # refused without a call
+    assert api.rescore_one("u") == {"ok": True, "score": 64, "before": None} and len(calls) == 1
+    detail = ui_api.Api().job_detail("u")
+    assert (detail["score"], detail["reason"], detail["score_before"]) == (64, "Python tools, as in the CV.", None)
+    saved = store.find(store.load_jobs(), "u")
+    assert "score_before" not in saved and not saved.get("cover_letter_file") and not saved.get("tailored_cv_file")
+    assert api.rescore_one("skip")["ok"] is True and api.job_detail("skip")["prefilter"] == ""      # skipped by the pre-filter: scored too
 
 
 # ── what a score rests on, pasted posting text, documents left from a higher score ──

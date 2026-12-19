@@ -213,7 +213,7 @@ def generate(job: dict[str, Any], cv_text: str, emails: list[dict[str, Any]] | N
     feedback, prep = "", Preparation({})
     for _attempt in range(2):
         data = llm.ask_json(PROMPT.format(
-            cv_text=llm.untrusted("cv", cv_text[:12000]), **llm.posting_parts(job),
+            cv_text=llm.untrusted("cv", cv_text[:config.MAX_CV_IN_PROMPT]), **llm.posting_parts(job),
             description=llm.untrusted("posting", (job.get("description") or "").strip()[:4000] or "(No posting text was saved; use the title and the CV.)"),
             emails=mail_lines, feedback=feedback, n=QUESTIONS, hr=HR_QUESTIONS, tech=QUESTIONS - HR_QUESTIONS,
             facts=llm.untrusted("mine", config.facts_block(cv_text)),
@@ -436,11 +436,11 @@ class Preparation:
         third = [where for where, text in said if claims.names_candidate(text, first_name)]
         return bad, third
 
-    def misplaced(self, employers: claims.EmployerCheck, company: str = "") -> list[str]:
+    def misplaced(self, employers: claims.EmployerCheck, company: str = "", say=cover_letter.misplaced_problems) -> list[str]:
         """Work the candidate's voice gives to an employer the CV does not name it under (#149), in the words it is sent
-        back with and marked with."""
+        back with, or in `say`'s (`cover_letter.misplaced_notes`: the person's words, for the saved checks)."""
         return [note for where, text in self.voice() if text.strip()
-                for note in cover_letter.misplaced_problems(text, employers, where, company)]
+                for note in say(text, employers, where, company)]
 
     def mark(self, unverified: list[str], employers: claims.EmployerCheck | None = None, company: str = "") -> None:
         """Mark, in the saved preparation, what still claims more than the CV: each answer, and a list of checks (with
@@ -449,7 +449,7 @@ class Preparation:
             q["check"] = unbacked(q.get("answer", ""), unverified)
         self._data["checks"] = [f"{label} mentions {term} as experience, which is not in your CV."
                                 for label, term in ((label, unbacked(text, unverified)) for label, text in self._sheet_voice()) if term] \
-            + (self.misplaced(employers, company) if employers is not None else [])
+            + (self.misplaced(employers, company, cover_letter.misplaced_notes) if employers is not None else [])
 
 
 def _clean(data: Any) -> dict[str, Any]:

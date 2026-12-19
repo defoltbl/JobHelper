@@ -366,8 +366,13 @@ def test_a_skills_only_tool_placed_in_my_current_role_is_sent_back_once(monkeypa
     assert items[0]["check"] == ""
 
 
-def test_a_skills_only_tool_still_placed_after_the_retry_is_flagged(monkeypatch):
-    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: _reply(("In my current role I ship every service in Docker.", "")))
+def test_a_skills_only_tool_still_placed_after_the_retry_is_flagged_in_your_words(monkeypatch):
+    """#149: the saved check used the model's retry words; the person reads the job window's words, the model its own."""
+    prompts = []
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: prompts.append(prompt)
+                        or _reply(("In my current role I ship every service in Docker.", "")))
     items = form_answers.generate(JOB, PLACED_CV, ["How do you deploy your work?"])
-    assert items[0]["check"] == ("It puts 'Docker' at Kestrel Freight, but the CV does not name that work under that "
-                                 "position. Keep each piece of work with the job where it was done.")
+    assert items[0]["check"] == ("It puts 'Docker' at Kestrel Freight, where your CV does not show that work. Keep each "
+                                 "piece of work with the job where you did it.")
+    assert "puts 'Docker' at Kestrel Freight, but the CV does not name that work under that position. Keep each piece of " \
+        "work with the job where it was done." in prompts[1], "the model's feedback keeps its words"

@@ -118,9 +118,10 @@ Inside the window:
   repost). The *not interested* filter chip in New Jobs lists them with **restore**.
 - **Edit letter** – in the job window, for letters the app wrote (never your own). Edit the five
   paragraphs, or **Rewrite this paragraph** with an optional note about what to change (asks
-  Claude once or twice). Save rewrites the Word file and PDF with the same head, date and
+  Claude two or three times: the third call compares the letter with your CV). Save rewrites the Word file and PDF with the same head, date and
   layout; the previous version is kept in an encrypted backup. Rule breaks in a hand edit
-  are shown as notes, not refused.
+  are shown as notes, not refused. Claude's amber lines go away when you type; Save shows the
+  list that is still true.
 - **Insights** (left column) – worked out on your Mac, no Claude call: which kinds of role and
   which sources got you interviews and which only rejections; how each search keyword performs
   (a keyword whose jobs never reach your letter score is marked *drop?*); and **Skills to
@@ -207,7 +208,10 @@ Inside the window:
   lines: **Your adapted CV leaves out** names a skill cut to fit one page (a one-line skills list
   without labels is only reordered; a skill goes only to fit the page), and **It puts work at an
   employer where your CV does not show it** names work the letter gives to another job than your CV
-  does (it reads job lines such as "Title – Employer (2022 – 2024)").
+  does (it reads job lines such as "Title – Employer (2022 – 2024)"). **Check your cover letter
+  before you send it. Claude found details …** comes from one more Claude call after the app
+  writes or rewrites a letter, never for a letter of your own: it lists a method, an effect, two
+  facts joined into one result, a left-out hint or a duty that your CV and notes do not show.
 - **Also archived mail and spam** (Options, off by default) – the email scan also reads
   the mailbox's archive ("All Mail") and spam folders, never Sent or Drafts, and still
   read-only. Turn it on if replies get archived by a filter or land in spam.
@@ -221,6 +225,8 @@ Inside the window:
   you want starts from the roles read from your CV. A role in another field that merely accepts
   your degree scores 40 at most; a kind you do not want scores 20 at most. A posting whose title
   names a kind you do not want (and none you want) is skipped before scoring, with that reason.
+- **Score now** (job window) – scores a new job that has no score and has posting text (one Claude
+  call). **Score again** does the same for a scored job.
 - **Score again** (job window) and **Score all again** (New Jobs list) – scores a new job, or every
   scored new job, again with the rules as they are now (your direction, the language check).
   One Claude call per job, or one per five when all are done; "all" runs like a search (progress,
@@ -235,8 +241,9 @@ Inside the window:
   for search engines, and nothing else from it. A site that answers with a "prove you are a person"
   page (Jooble) is left alone. If the
   site still gives nothing, **paste the posting's text** there (200 to 20,000 characters). Either
-  way the job is then scored again by itself (one Claude call); if a search is running, press
-  **Score again** when it has finished. A job that was scored again shows "was 55" under its score.
+  way a job with no score gets its score at once, and a scored job is scored again (one Claude
+  call). A job that the pre-filter skipped keeps the new text but is not scored: press **Score now**.
+  If a search is running, press **Score now** (or **Score again**) when it has finished. A job that was scored again shows "was 55" under its score.
 - **Documents from a higher score** – a new job that now scores below "Write letters above" but still
   has a letter and CV is marked in the list. **Move documents to backup** (job window) puts the files
   the app wrote into `data/backups/below_your_limit/`; a letter of your own is never moved.

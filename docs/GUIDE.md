@@ -576,7 +576,7 @@ Table 4.1 lists what a search does, step by step.
 | 3 | **Scout** | Drops what cannot fit, and keeps every dropped posting with its reason |
 | 4 | **Scout** | Reads once more the postings that came back empty, and asks older postings whether they still accept applications |
 | 5 | **Scribe** | Scores what is left, five postings per Claude call |
-| 6 | **Scribe** | Writes an adapted CV and a letter for each posting at or above your limit |
+| 6 | **Scribe** | Writes an adapted CV and a letter for each posting at or above your limit. For each letter, it asks Claude one more time to compare the letter with your CV (section 6) |
 | 7 | **Tracker** | Rebuilds the Excel tables |
 
 What step 3 drops:
@@ -592,7 +592,8 @@ What step 3 drops:
 > **Note**
 > Scoring costs a Claude call. A posting whose title is plainly another profession is marked
 > **skipped** without a call. You can send any skipped posting to scoring yourself with
-> **Score it anyway** in its window.
+> **Score it anyway** in its window. A new job that has the text of its posting but no score
+> shows **Score now** instead.
 
 ### Stop a search
 
@@ -679,7 +680,7 @@ Table 5.2 lists the controls of the New Jobs list.
 | The chips under it | Filter the list. They also show when **New Jobs** is empty but jobs are under **Not interested** |
 | The buttons on a row | Open the posting, the letter and the CV |
 | **mark applied** | Moves the job to Applications. The list stays open |
-| **Score all again** | Scores every job with your current Options. It asks first, because it uses your Claude limit |
+| **Score all again** | Scores every new job that has a score, with your current Options. It asks first, because it uses your Claude limit |
 | **open Excel** | Opens the same list as an Excel table |
 
 ### Review several jobs one by one
@@ -732,8 +733,8 @@ this job (Table 6.1).
 | If the form takes one file | **Make one PDF** | Makes one PDF with the letter first and the CV after it |
 | Answers for this job's form | **Form answers** | Drafts answers for the application form (section 7) |
 
-While a search or a scan runs, the job window does not start some actions: **Score again**,
-writing the documents and merging two jobs. It also does not start form answers, interview
+While a search or a scan runs, the job window does not start some actions. These are **Score now**,
+**Score again**, writing the documents and merging two jobs. It also does not start form answers, interview
 preparation or a paragraph rewrite. A red line tells you to try again when the run is done.
 **Make one PDF** is grey on the job whose file the app makes. When you press it on another job at that time, a red line says that one PDF is already being made for the first job. Wait until it opens, then try again.
 
@@ -785,7 +786,8 @@ Table 6.4 lists the buttons at the bottom of the job window.
 |---|---|
 | **Form answers** | Drafts answers for this job's application form (section 7) |
 | **Fill the form** | Opens the assistant for this job, to fill in the form that is open in your browser (section 9) |
-| **Score it anyway** | Sends a skipped job to scoring |
+| **Score now** | Scores a new job that has no score yet, with one Claude call. It shows when the app has the text of the posting. A job that has a score shows **Score again** in its place |
+| **Score it anyway** | Sends a skipped job to scoring at the next search. It shows only for a skipped job that cannot be scored now, because the text of its posting is missing |
 | **Not interested** | Removes the job from the list. Its documents go to an encrypted backup |
 | **Mark applied** | Moves the job to Applications |
 
@@ -859,6 +861,18 @@ about another thing does not back it. Keep the sentence only if it is true.
 
 When one sentence claims more than one term that your CV does not show, the line names every term.
 
+The line **Check your cover letter before you send it. Claude found details your CV and your notes do not show** comes from one more Claude call. After the app writes or rewrites a letter, Claude compares the letter with your CV, with **More about your work** and with your rewrite hint. Under the line, each detail has its own line. A detail can be:
+
+- How something was done, when your CV does not say how.
+- What the work led to, when your CV does not say it.
+- Two facts of your CV that the letter joins into one result.
+- Something that your rewrite hint asked to leave out.
+- Work at an employer where your CV does not name it.
+
+Keep a detail only if it is true. If it is not true, select **Edit letter** and change the sentence. The app cannot find every such detail. If Claude cannot compare the letter, the letter is still saved. A calm amber line says that Claude could not compare it with your CV this time. Read the letter before you send it.
+
+Claude's lines show only under a letter that the app wrote. They do not show under a letter that you imported. A detail from your rewrite hint counts only inside the rewritten paragraph.
+
 The line **Your adapted CV leaves out** names a skill that the app removed so that the CV fits on
 one page. If the skill matters for this job, add it back in the Word file.
 
@@ -914,7 +928,9 @@ this check.
 3. To have one paragraph written again, type what to change in **For a rewrite**, for example
    "shorter". Then select **Rewrite this paragraph**. If the hint asks to leave something out,
    for example "not Kafka", the new paragraph must not name it. If it still does, a red line
-   says so. Try again, or say the hint another way.
+   says so. Try again, or say the hint another way. After the rewrite, Claude compares the new
+   letter with your CV. Amber lines under the paragraphs name each detail that your CV and your
+   notes do not show.
 4. Select **Save**. The Word file and the PDF are updated.
 
 Figure 7.2 shows the letter editor.
@@ -930,11 +946,11 @@ Table 7.1 lists the controls of the letter editor.
 | Control | What it does |
 |---|---|
 | The word count, top right | Turns amber when the letter is shorter or longer than a letter should be |
-| **Rewrite this paragraph** | Asks Claude for a new version of that paragraph. The new version keeps about the same length, and the letter stays on one page. Nothing is saved until you select **Save** |
+| **Rewrite this paragraph** | Asks Claude for a new version of that paragraph. The new version keeps about the same length, and the letter stays on one page. Then it asks Claude to compare the letter with your CV. A rewrite uses two or three calls. Nothing is saved until you select **Save** |
 | **For a rewrite** | An optional hint for the rewrite |
 | **Open in Word** | Opens the file in Word instead |
 | **Undo my changes** | Puts back the text as it was when you opened the editor |
-| **Save** | Writes the paragraphs into the letter. The head, date, greeting, signature, fonts and layout stay as they are. While the app writes the letter and its PDF, the button says **Saving…** |
+| **Save** | Writes the paragraphs into the letter. The head, date, greeting, signature, fonts and layout stay as they are. A hand edit does not ask Claude again. The amber lines of Claude go away when you type. **Save** shows the list of details whose words are still in the letter. While the app writes the letter and its PDF, the button says **Saving…** |
 | **Close**, the **✕** or the Esc key | Closes the editor. With unsaved changes they ask once |
 
 > **Note**
@@ -950,6 +966,8 @@ have them written when you decide to apply after all, or after the job was score
 2. Under **Why this score**, select **Write CV and letter**. The app asks Claude; this takes
    about a minute.
 3. When the line says **Written**, check both documents as usual.
+
+The letter is then compared with your CV by one more call to Claude. Its amber lines show in the job window.
 
 The app never replaces a letter that you wrote yourself. It writes only what is missing. If
 the text of the posting is missing, the app first asks you to read the posting again
@@ -1023,7 +1041,7 @@ title only** or **scored from a short summary** (Table 8.1).
 3. If that does not help, select **Open posting**. Copy all the text of the posting in your
    browser. Paste it under **Paste the posting's text**, then select **Save text**.
 
-Either way, the job is then scored again by itself.
+Either way, the job is then scored by itself. A job that had no score gets its first score. When Claude gives no score, nothing is saved, and the line says why. The job is not scored while a search or a scan runs. Select **Score now** when the run is done. A job that the pre-filter skipped keeps the new text but gets no score. Select **Score now** to score it. Until then, the **Why this score** card says "Not scored yet. Press Score now above."
 
 ### The score dropped after documents were written
 
@@ -2324,7 +2342,7 @@ Table 18.4 lists ways to use less of your limit.
 |---|---|
 | Keep fewer **Search roles** | Fewer postings to score |
 | Select fewer **Job sources** | Fewer postings to score |
-| Raise **Write letters above** | Fewer documents to write. Writing costs more than scoring |
+| Raise **Write letters above** | Fewer documents to write. Writing costs more than scoring. Each letter also costs one more call, to compare it with your CV |
 | Set **Kinds of role you want** | More postings are skipped before scoring |
 | Choose the **sonnet** model | It uses the limit more slowly than opus |
 

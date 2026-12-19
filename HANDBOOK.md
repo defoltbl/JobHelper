@@ -44,7 +44,7 @@ The **Weekly run** card can do steps 1 and 3 once a week by itself.
 | Set or check what the app takes as your profession | Options → the chips under *Kinds of role you want* |
 | Change the score from which letters are written | Options → *Write letters above* |
 | See why a posting never reached the list | Main screen → *Filtered out* (with **bring back**) |
-| Score a job again with today's Options | Job window → **Score again**; New Jobs → **Score all again** |
+| Score a job with today's Options (a new job with no score: for the first time) | Job window → **Score now** or **Score again**; New Jobs → **Score all again** (jobs that have a score only) |
 | Fix a posting the app could not read | Job window → **Read it again**, or **Paste the posting's text** |
 | Put away documents of a job that fell below your limit | Job window or New Jobs → **Move … to backup**; **Put them back** undoes it |
 | Draft answers for one job's application form | Job window → **Form answers** |
@@ -62,7 +62,8 @@ The **Weekly run** card can do steps 1 and 3 once a week by itself.
 
 - **strong / moderate / stretch**: the score band. **skipped**: the app saw from the title that
   it is another profession, another language or a far higher level, and spent no Claude call
-  on it; **Score it anyway** overrides that.
+  on it; **Score it anyway** overrides that (it shows only when the job cannot be scored now, because its text is
+  missing; otherwise the job window shows **Score now**).
 - **scored from the title only / from a short summary**: the posting's text could not be read
   in full, so the score rests on little. A title-only score is capped at 40 and gets no documents.
 - **was 55**: the score before the job was scored again.
@@ -199,6 +200,13 @@ data/                your data; only the *.example.* files are in git
 
 ### Things that are easy to get wrong
 
+- **The model check's notes are a hint until a live run passes the gate** (`scripts/letter_fact_evals.py --real-calls`; the
+  gate is in section 3, "Model check of the letter"). Never call a note proof, and never run the live set without the
+  owner's yes (70 calls for each repeat).
+- **The model check of a letter is one call per letter, and a stop after the letter never gives the try back.** The letter
+  is already written and paid for: a stop (limit, sign-out, timeout, call cap) during `check_facts` leaves the letter and
+  the "could not compare" state, never a second writing of the letter. Never run the check for a hand edit. Its items stay
+  under `letter_facts`: never mix them into `letter_notes` or another note's line.
 - **A reply is `is_response` `True` or the text "true"** (`agent5_responses.process_inbox`). The string "false" is true
   in Python, so any other value is no reply. A mail that Claude does not call a reply is filed as a rejection by its
   wording only when it matches a tracked job; otherwise the app only remembers it as read (`_file_by_wording`).
@@ -719,7 +727,7 @@ data/                your data; only the *.example.* files are in git
   gives the skill no work at that employer. The skills heading is a whole heading word ("Toolbox talks" and
   "Biotechnology" are none); qualities are a fixed list (`EmployerCheck._QUALITIES`). Held-out batch h160-* (54 cases:
   logistics, nursing, restaurant), written by an independent writer: its misses are gaps. Known limit R6/P1: two true CV facts
-  joined into one result are NOT found in plain code; left for #149 part 2's model check.
+  joined into one result are NOT found in plain code; the model check of D3 (below) reads them.
   Round 3 (h160 measured, per kind before (779dccd) → after): impact 3/11 → 8/11 (the 3 misses are joined facts, left for
   #149 part 2); figures 4/6 → 5/6 (miss h160-13: the CV's "5 %" backs "a team of five drivers", because figures are compared
   without their unit – a known limit); misplaced 1/8 → 1/8 (duties written as verbs and plain nouns are not placed – a known
@@ -740,6 +748,28 @@ data/                your data; only the *.example.* files are in git
   there: a result with no pointing-back word after own work ("Then the night shifts got markedly calmer"), a chain across
   a neutral sentence, and verbs the done-work test does not read ("set up", "joined"). A false alarm is possible:
   "I <did> ... . It became the backbone of ..." said about the company.
+  **Measure of a figure** (D4 round, 19 Dec 2026): a CV figure said with a measure (%, a time span, a multiple) backs only the
+  same figure with the same measure, so the CV's "5 %" no longer backs "a team of five drivers" (the h160-13 gap). A bare
+  "lower" in the CV ("a lower price tier") is no lowering verb; "3,000 customer orders" counts orders. Fresh held-out
+  batch h170 (24 cases in `tests/fixtures/letter_evals.json`, two new people "buyer" and "support"): the next claim-rule
+  change needs another fresh batch.
+  **Model check of the letter** (`letter_facts.LetterFactCheck`, `LetterFacts`; D3, #149 part 2; owner decision): after
+  the app WRITES a letter (`agent3_letters.check_facts`: Write documents, the search, the weekly run) or REWRITES a
+  paragraph (`api_letters` rewrite), ONE Claude call compares the letter with the master CV, the notes ("More about your
+  work") and the hint, and lists details they do not show: kinds method, effect, joined, hint, duty. The answer is JSON,
+  checked in plain code: each quote must be a span of the letter, at most 8 items, a long quote is dropped, a long reason
+  is cut; the inputs go in fenced as data. It is kept under its own key `letter_facts` (shown as its own amber lines in the
+  job window and in the letter editor after a rewrite and after Save). A hand edit never runs it: Save keeps only the items
+  whose words are still in the letter, and writing the letter again replaces them (decision: no new call for a hand
+  edit). When it cannot run, the letter is saved and `LetterFacts.FAILED` shows. A rewrite now costs two or three calls.
+  A quote under `LEAST_QUOTE` (8 characters) is dropped. A `hint` item counts only inside the rewritten paragraph. The
+  lines show only under a letter the app wrote. The editor drops them when the person types; Save shows the list that
+  is still true. The CV in every prompt is cut at `config.MAX_CV_IN_PROMPT` (12,000 characters).
+  Held-out set `tests/fixtures/letter_fact_evals.json` (70 cases: 43 in h170, 27 in h171, hard negatives included), run
+  offline by `tests/test_letter_fact_evals.py` with a faked answer. The live run is `scripts/letter_fact_evals.py
+  --real-calls [--repeats N] [--out file]`: cases × repeats real calls (70 per repeat), only with the owner's yes. The
+  gate: false alarms at most 1 in 15 per run, recall 80 % for method/effect/hint/duty and 70 % for joined, unusable
+  answers at most 5 %. Until a live run passes it, the check's notes are a hint, not a proof.
   **Rewrite hint** (`RewriteHint`, #149): the hint goes into the prompt fenced as data (`<hint>`). A hint that asks to
   leave something out ("not ...", "without ...", "leave out ...", "do not mention ...") is checked in plain code: the new
   paragraph must not name it; one retry, then the dialog says "The new paragraph still names 'X', which your hint asks to
@@ -954,6 +984,8 @@ After every batch of changes, without being asked:
 | The app knows every country, each with its part of the world | An unknown name was read as "no place": "Remote, South Korea" passed as open to anyone. Codes that are also US state codes (IL, ID, MA …) count as the country for someone who searches there; "City, DE" stays Germany. |
 | Duplicates are removed after all other filters | The copy kept as the duplicate's winner could then be dropped (in Czech, too old), and the other copy was lost with the reason "duplicate". |
 | A letter's result is backed only by a result about the same thing | Owner, 12 Dec 2026 (D1). Backing by the same word let "reduced order errors" clear "greatly reduced waiting times". |
+| A model check compares each written or rewritten letter with the CV, the notes and the hint | Owner decision D3 (#149 part 2). Plain code cannot read an invented method or two true facts joined into one result. It costs one more call per letter (a rewrite: two or three). A hand edit never runs it; Save keeps only the details whose words are still in the letter. |
+| A new job with no score and with posting text is scored from its window | Owner decision D4 (#149 part 2). `DocumentsService.why_not_score` is the one rule: **Score now** for an unscored job, **Score again** for a scored one, **Score all again** only scored ones, **Score it anyway** only when the text is missing. Pasting text or a good **Read it again** scores an unscored job at once. |
 | A result with a size but no strong word is noted unless the CV gives the size | Owner, 12 Dec 2026 (D2). "Saved hundreds of hours" is a figure claim in words; "about 300 invoices" backs "hundreds of invoices". |
 | The plain letter and the profile note follow the claim rules too | `cover_letter.checked_plain` cuts a sentence that claims what the CV does not show (`enforce`) and names the rest (`LetterNotes`); only a short greeting or closing line (`FRAME_WORDS`, no digits) skips the check, and a body outside `PLAIN_WORDS` is not saved; the profile note goes through `cv_tailor.enforce`. `agent3_letters.posting_fields` fences the posting for every prompt there. One `LetterNotes` sets letter_check, letter_figures, letter_misplaced, letter_impact and letter_invented for the written letter, a save and the plain letter (#78). `LetterNotes.KINDS`/`stored` are the one list of the notes: the job window (`api_jobs`) and the assistant's job rows (`assistant_brain.job_line`, "letter notes", with the rule that a letter is ready only when they say none – #145 A1) ask it. |
 | The rule files and the letter template are optional | Without them the built-in rules are used, and a letter template is made from the head of the CV (`cover_letter.make_template`, marked APP_MADE and brought up to date when the CV's contacts change; a template of your own is never touched, and one that went missing is not replaced). The plain letter is left only when the CV's head gives no name or contacts; `cover_letter.LetterHead.problem` then says which, and the job window shows it where Edit letter would be (#64). |

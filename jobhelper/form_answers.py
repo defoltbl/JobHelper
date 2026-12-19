@@ -127,7 +127,7 @@ def _salary_line(job: dict[str, Any]) -> str:
 def _with_notes(cv_text: str, notes: str) -> str:
     """The CV the model reads, with the person's "More about your work" notes, which count as true like the CV: each
     fenced as the person's own text. The checks of the answer read the raw CV and notes, never this."""
-    return llm.untrusted("cv", cv_text[:12000]) + ("\n\nMore about the candidate's work, in their own words (true; use it like "
+    return llm.untrusted("cv", cv_text[:config.MAX_CV_IN_PROMPT]) + ("\n\nMore about the candidate's work, in their own words (true; use it like "
                                                    "the CV):\n" + llm.untrusted("mine", notes) if notes else "")
 
 
@@ -187,7 +187,7 @@ def generate(job: dict[str, Any], cv_text: str, questions: list[str], notes: str
     for n, item in enumerate(items):
         unbacked = _unbacked_check(item["answer"], unverified)
         invented = _figures_check(found[n])
-        misplaced = " ".join(cover_letter.misplaced_problems(item["answer"], employers, "It", company))
+        misplaced = " ".join(cover_letter.misplaced_notes(item["answer"], employers, "It", company))
         if unbacked or invented or misplaced:               # still there after the retry: shown, never hidden, added to what was asked
             item["check"] = " ".join(x for x in (unbacked, invented, misplaced, item["check"]) if x)
         elif not item["answer"]:

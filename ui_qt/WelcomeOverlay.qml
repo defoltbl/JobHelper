@@ -31,6 +31,8 @@ Item {
     // a saved mailbox that did not sign in: its row shows it and the heading names it (mailboxes are optional, so the line still runs)
     function boxFailed(box) { return failedBoxes.indexOf(box) >= 0 && (box === 1 ? connData.email : connData.email2) === true; }
     readonly property bool mailboxFailed: boxFailed(1) || boxFailed(2)
+    // one fault, one red item: while a failed mailbox's red test line says why, its row is not red as well (#149)
+    function redRow(box) { return boxFailed(box) && !testLines.some(function (l) { return l.box === box && l.bad; }); }
     function failedText() {
         var which = boxFailed(1) && boxFailed(2) ? "Your main and second mailboxes did not sign in – replies are not read until they do."
                   : boxFailed(2) ? "Your second mailbox did not sign in – replies to it are not read until it does."
@@ -310,7 +312,7 @@ Item {
                     visible: connData.email === true && !welcome.editEmail
                     Layout.fillWidth: true; Layout.leftMargin: 38; Layout.topMargin: 4; spacing: 6
                     Text { objectName: "secondMailText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
-                        color: welcome.boxFailed(2) ? theme.crit : connData.email2 === true ? theme.soft : theme.faint
+                        color: welcome.redRow(2) ? theme.crit : connData.email2 === true ? theme.soft : theme.faint
                         text: connData.email2 === true ? ("Second mailbox: " + (connData.email2_addr || "") + " · read-only")
                                                        : "Second mailbox (optional)" }
                     SmallButton { objectName: "secondMailAdd"; text: connData.email2 === true ? "Change" : "Add"

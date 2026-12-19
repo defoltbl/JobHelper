@@ -155,6 +155,14 @@ def figure_problems(figures: list[str], what: str = "The letter",
     return [f"{what} states the figure {f}, which none of the candidate's sources gives. {advice}" for f in figures]
 
 
+# The person's words for what the checks found (a Save warning, a saved preparation or form answer): the job window's
+# words ("your CV", what to keep). The *_problems helpers keep the words a draft is sent back to Claude with.
+def figure_notes(figures: list[str], what: str = "It") -> list[str]:
+    """Each figure no source gives, said to the person (the job window's letter_figures line)."""
+    return [f"{what} states the figure {f}, which your CV and your own notes do not give. Keep a figure only if it is true."
+            for f in figures]
+
+
 def fits_one_page(paragraphs: list[str]) -> bool:
     """Whether the letter's body stays on one page: at most MAX_WORDS words and MAX_CHARS characters."""
     return sum(len(p.split()) for p in paragraphs) <= MAX_WORDS and sum(len(p) for p in paragraphs) <= MAX_CHARS
@@ -537,7 +545,7 @@ def rewrite_paragraph(job: dict[str, Any], cv_text: str, paragraphs: list[str], 
     feedback, text = "", ""
     for attempt in range(2):
         data = llm.ask_json(REWRITE_PROMPT.format(
-            rules=rules_with_facts(cv_text), cv_text=llm.untrusted("cv", cv_text[:12000]), **llm.posting_parts(job),
+            rules=rules_with_facts(cv_text), cv_text=llm.untrusted("cv", cv_text[:config.MAX_CV_IN_PROMPT]), **llm.posting_parts(job),
             description=llm.untrusted("posting", (job.get("description") or "").strip()[:3000] or "(No description was available.)"),
             letter=letter, number=index + 1, words=words, max_words=most,
             hint=wish.prompt_line(), feedback=feedback), system=SYSTEM, tag="agent3_letters")
@@ -720,16 +728,26 @@ def misplaced_problems(text: str, employers: claims.EmployerCheck, what: str = "
             "with the job where it was done." for where in employers.misplaced(text, company)]
 
 
+def misplaced_notes(text: str, employers: claims.EmployerCheck, what: str = "It", company: str = "") -> list[str]:
+    """Work given to the wrong employer, said to the person (the job window's letter_misplaced line)."""
+    return [f"{what} puts {where}, where your CV does not show that work. Keep each piece of work with the job where you "
+            "did it." for where in employers.misplaced(text, company)]
+
+
 def impact_problems(text: str, impact: claims.ImpactCheck, what: str = "The letter") -> list[str]:
     """A result of the candidate's work that no source gives (claims.ImpactCheck, #149), in the words a draft is sent back
-    with and a saved letter is warned with."""
+    with."""
     return [f"{what} states a result the CV does not show (\u201c{_quoted(phrase)}\u201d). Say what the candidate did, "
             "without a result the CV and the notes do not give." for phrase in impact.unbacked(text)]
 
 
-def paragraph_problems(text: str, unverified: list[str], first_name: str = "",
-                       employers: claims.EmployerCheck | None = None, company: str = "",
-                       impact: claims.ImpactCheck | None = None) -> list[str]:
+def impact_notes(text: str, impact: claims.ImpactCheck, what: str = "It") -> list[str]:
+    """A result no source gives, said to the person (the job window's letter_impact line)."""
+    return [f"{what} states a result your CV does not show (\u201c{_quoted(phrase)}\u201d). Keep a result only if it is true."
+            for phrase in impact.unbacked(text)]
+
+
+def paragraph_problems(text: str, unverified: list[str], first_name: str = "") -> list[str]:
     """The letter rules, applied to a single paragraph."""
     if not text.strip():
         return ["The paragraph is empty."]
@@ -739,10 +757,6 @@ def paragraph_problems(text: str, unverified: list[str], first_name: str = "",
     for kind, what, _s in _issues(text, ClaimCheck(unverified)):
         problems.append(f"It admits a gap (\"{what}\"). Remove it or state a forward-looking wish instead." if kind == "gap"
                         else f"It presents '{what}' as experience, but it is not in the master CV.")
-    if employers is not None:
-        problems += misplaced_problems(text, employers, "It", company)
-    if impact is not None:
-        problems += impact_problems(text, impact, "It")
     return problems
 
 
@@ -760,8 +774,9 @@ def letter_warnings(paragraphs: list[str], cv_text: str, company: str = "", post
     # the figures LetterNotes names in the job window, said on Save too ("a team of five", #149 L4)
     sources = figure_sources({"company": company, "description": posting}, cv_text)
     for n, p in enumerate(paragraphs, 1):
-        figures = figure_problems(claims.unbacked_figures(p, *sources, brackets_ok=False), "It")
-        out += [f"Paragraph {n}: {x}" for x in paragraph_problems(p, unverified, first_name, employers, company, impact) + figures]
+        found = paragraph_problems(p, unverified, first_name) + misplaced_notes(p, employers, company=company) \
+            + impact_notes(p, impact) + figure_notes(claims.unbacked_figures(p, *sources, brackets_ok=False))
+        out += [f"Paragraph {n}: {x}" for x in found]
     return out
 
 
@@ -824,7 +839,7 @@ def write(job: dict[str, Any], cv_text: str, master_path=None) -> str:
     first_name = candidate_first_name(cv_text)
     adapted = _adapted_cv_text(job)
     adapted_block = ("\nPROFILE and KEY SKILLS of the CV adapted for this same application (stay consistent with it):\n"
-                     + llm.untrusted("cv", adapted[:12000]) + "\n") if adapted else ""   # as much as the master CV
+                     + llm.untrusted("cv", adapted[:config.MAX_CV_IN_PROMPT]) + "\n") if adapted else ""   # as much as the master CV
     description = (job.get("description") or "").strip()[:POSTING_SHOWN] or "(No description was available.)"
     backed = own_work(cv_text)
     employers, impact = claims.EmployerCheck(cv_text), claims.ImpactCheck(backed)
@@ -832,7 +847,7 @@ def write(job: dict[str, Any], cv_text: str, master_path=None) -> str:
     title_line, paragraphs, role_short, feedback = "", [], "", ""
     for _attempt in range(2):
         data = llm.ask_json(PROMPT.format(
-            rules=rules_with_facts(cv_text), cv_text=llm.untrusted("cv", cv_text[:12000]), adapted=adapted_block,
+            rules=rules_with_facts(cv_text), cv_text=llm.untrusted("cv", cv_text[:config.MAX_CV_IN_PROMPT]), adapted=adapted_block,
             **llm.posting_parts(job),
             description=llm.untrusted("posting", description), feedback=feedback, n=BODY_PARAGRAPHS,
             min_words=MIN_WORDS + 10, max_words=MAX_WORDS - 10,

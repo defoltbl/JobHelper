@@ -339,6 +339,31 @@ def test_a_letter_that_states_a_result_the_cv_does_not_show_is_sent_back_and_wha
     assert not any("dramatically" in w for w in cover_letter.letter_warnings(grown, _master_text())), "your notes back it"
 
 
+def test_the_warnings_after_save_use_your_words_and_the_model_keeps_its_own(isolate_data):
+    """#149: Save warned with the words a draft is sent back to Claude with ("none of the candidate's sources gives",
+    "Say what the candidate did"). The person reads the job window's words; the checks find the same things, and a
+    figure about the employer keeps its note (owner, 18 Dec)."""
+    cv = _master_text() + "\nEXPERIENCE\nIT Intern – Fabrikam Labs, Brno (2023 – 2024): maintained Python scripts for data imports.\n"
+    said = ["At Fabrikam Labs I shipped every release in Docker containers.",
+            "The deployment scripts I wrote dramatically shortened each release.",
+            "I admire that Acme serves customers in over 190 countries."]
+    warnings = cover_letter.letter_warnings(said, cv, "Acme", "We run Linux servers.")
+    assert warnings[1:] == [
+        "Paragraph 1: It puts 'Docker' at Fabrikam, where your CV does not show that work. Keep each piece of work with the "
+        "job where you did it.",
+        "Paragraph 2: It states a result your CV does not show (\u201cdramatically shortened\u201d). Keep a result only if it is true.",
+        "Paragraph 3: It states the figure 190, which your CV and your own notes do not give. Keep a figure only if it is true."]
+    employers, impact = claims.EmployerCheck(cv), claims.ImpactCheck(cover_letter.own_work(cv))
+    assert cover_letter.misplaced_problems(said[0], employers, "It") == [
+        "It puts 'Docker' at Fabrikam, but the CV does not name that work under that position. Keep each piece of work with "
+        "the job where it was done."], "what a draft is sent back with is unchanged"
+    assert cover_letter.impact_problems(said[1], impact, "It") == [
+        "It states a result the CV does not show (\u201cdramatically shortened\u201d). Say what the candidate did, without a "
+        "result the CV and the notes do not give."]
+    assert cover_letter.figure_problems(["190"], "It") == [
+        "It states the figure 190, which none of the candidate's sources gives. Use only the figures the CV or the notes give."]
+
+
 def test_a_rewrite_that_moves_work_is_sent_back_once_then_given(isolate_data, monkeypatch):
     title, body, _ = _example()
     cv = _master_text() + "\nEXPERIENCE\nJunior Developer – Northwind Parcel s.r.o., Brno (2024 – present): built an internal REST API in Django.\n" \

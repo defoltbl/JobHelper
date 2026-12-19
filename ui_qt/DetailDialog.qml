@@ -209,13 +209,14 @@ Dialog {
                if (job.can_rescore !== true) ticker.text = scoreNote; }
     }
     // New text for a posting makes its old score out of date: score it again at once (one Claude call),
-    // or say plainly why that has to wait.
+    // or say plainly why that has to wait. A job the pre-filter skipped to save calls is scored only on request.
     property string scoreLead: ""         // what just happened, said before the result of the scoring
     function scoreAfterText(what) {
         scoreBad = false; scoreLead = "";
         if (job.can_rescore !== true) { scoreNote = what + " The next search will score it."; ticker.text = scoreNote; return; }
-        if (win.appRunning) { scoreNote = what + " A search or scan is running: press Score again when it has finished."; return; }
-        if (scoreBusy) { scoreNote = what + " Another job is being scored: press Score again when it has finished."; return; }
+        if (job.prefilter) { scoreNote = what + " It was not scored, to save a Claude call: press " + scoreWord + " to score it."; return; }
+        if (win.appRunning) { scoreNote = what + " A search or scan is running: press " + scoreWord + " when it has finished."; return; }
+        if (scoreBusy) { scoreNote = what + " Another job is being scored: press " + scoreWord + " when it has finished."; return; }
         scoreAgain(); scoreLead = what + " ";
     }
     // documents written when the score was higher than your limit is now
@@ -269,8 +270,12 @@ Dialog {
     property string scoreJob: ""
     property string scoreNote: ""
     property bool scoreBad: false
+    // a new job not scored yet is scored now for the first time (the back end's can_rescore says which jobs can be)
+    readonly property bool unscored: job.score === null || job.score === undefined
+    readonly property string scoreWord: unscored ? "Score now" : "Score again"
+    property bool scoreFirst: false       // the job being scored had no score before
     function scoreAgain() {
-        scoreNote = ""; scoreBad = false; scoreLead = ""; scoreBusy = true; scoreJob = job.id;
+        scoreNote = ""; scoreBad = false; scoreLead = ""; scoreBusy = true; scoreJob = job.id; scoreFirst = unscored;
         bridge.rescoreJob(job.id);
     }
     Connections { target: bridge
@@ -279,9 +284,11 @@ Dialog {
             detailDialog.scoreBusy = false;
             var here = res.job_id === detailDialog.job.id;
             var lead = detailDialog.scoreLead; detailDialog.scoreLead = "";
-            var text = lead + (res.ok ? (res.before === res.score ? "Scored again: still " + res.score + "."
-                                                          : "Scored again: " + res.before + " before, " + res.score + " now.")
-                              : ("Not scored again: " + (res.msg || "unknown reason")));
+            var first = detailDialog.scoreFirst;
+            var text = lead + (res.ok ? (first ? "Scored: " + res.score + "."
+                                         : res.before === res.score ? "Scored again: still " + res.score + "."
+                                         : "Scored again: " + res.before + " before, " + res.score + " now.")
+                              : ((first ? "Not scored: " : "Not scored again: ") + (res.msg || "unknown reason")));
             if (here) { detailDialog.scoreBad = !res.ok; detailDialog.scoreNote = text; if (res.ok) detailDialog.refresh(); }
             else ticker.text = text;
             if (res.ok) { win.countsData = bridge.counts(); win.refreshOpenView(); }
@@ -504,6 +511,12 @@ Dialog {
                         readonly property var names: detailDialog.job.letter_invented || []
                         text: "Check your cover letter before you send it. It names " + names.join("; ")
                               + " as a place of your work, but your CV does not name " + (names.length > 1 ? "them" : "it") + ". Edit letter lets you change the sentence." }
+                    // Claude's check of the letter against your CV and notes (#149): its heading and one line per detail, or the
+                    // calm "could not compare" line alone; quotes of the letter are plain text, never markup
+                    Text { objectName: "letterFacts"; visible: (detailDialog.job.letter_facts || []).length > 0
+                        Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; textFormat: Text.PlainText
+                        color: theme.warn; font.pixelSize: 12; font.bold: (detailDialog.job.letter_facts || []).length > 1
+                        text: (detailDialog.job.letter_facts || []).join("\n") }
                     Text { objectName: "letterFigures"; visible: (detailDialog.job.letter_figures || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; color: theme.warn; font.pixelSize: 12; font.bold: true
                         text: "Check the figures in your cover letter: " + (detailDialog.job.letter_figures || []).join(", ")
@@ -539,11 +552,12 @@ Dialog {
                             color: detailDialog.scoreNote === "" ? theme.faint : (detailDialog.scoreBad ? theme.crit : theme.good)
                             text: detailDialog.scoreBusy ? (detailDialog.scoreJob === detailDialog.job.id ? detailDialog.scoreLead : "") + "Asking Claude…"
                                 : detailDialog.scoreNote !== "" ? detailDialog.scoreNote
+                                : detailDialog.unscored ? "Not scored yet. Score it now with your current Options (one Claude call)."
                                 : (detailDialog.job.score_before !== null && detailDialog.job.score_before !== undefined)
                                     ? "It was " + detailDialog.job.score_before + " before it was scored again."
                                     : "Scored with the rules of that day. Score again to apply your current Options (one Claude call)." }
                         SmallButton { objectName: "scoreAgain"; enabled: !detailDialog.scoreBusy && !win.appRunning
-                            text: detailDialog.scoreBusy ? "Scoring…" : "Score again"; onClicked: detailDialog.scoreAgain() }
+                            text: detailDialog.scoreBusy ? "Scoring…" : detailDialog.scoreWord; onClicked: detailDialog.scoreAgain() }
                     }
                     // a job the search wrote no documents for (below your limit, or scored again since): on request
                     RowLayout { objectName: "writeDocsRow"; Layout.fillWidth: true; spacing: 10
@@ -617,16 +631,17 @@ Dialog {
                     RowLayout { visible: !!detailDialog.job.prefilter; Layout.fillWidth: true; spacing: 10
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                             text: "Not scored, to save a Claude call. " + (detailDialog.job.prefilter || "") }
-                        SmallButton { objectName: "scoreAnyway"; text: "Score it anyway"
+                        SmallButton { objectName: "scoreAnyway"; text: "Score it anyway"; visible: detailDialog.job.can_rescore !== true   // else Score now above
                             onClicked: { bridge.scoreAnyway(detailDialog.job.id); detailDialog.refresh(); win.refreshOpenView();
                                          ticker.text = "It will be scored on the next Run search."; } } }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
+                    Text { objectName: "scoreReason"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                         visible: !detailDialog.job.prefilter
                         text: detailDialog.job.score_queued ? "You asked for this one to be scored. It is scored on the next Run search."
                             : detailDialog.job.reason ? detailDialog.job.reason
                             : (detailDialog.job.score === undefined || detailDialog.job.score === null)
                                 ? (detailDialog.job.is_application ? "This application came from your emails or your letters folder, so it was never scored."
-                                                                   : "This job has not been scored yet. It is scored on the next Run search.")
+                                    : detailDialog.job.can_rescore === true ? "Not scored yet. Press Score now above."
+                                    : "This job has not been scored yet. It is scored on the next Run search.")
                                 : "No explanation was saved with this score." } }
 
                 DetailCard { heading: "Keywords in the posting"

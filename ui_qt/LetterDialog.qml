@@ -30,6 +30,7 @@ Dialog {
     property int busyIndex: -1            // paragraph Claude is rewriting, -1 = none
     property string err: ""
     property var warnings: []
+    property var facts: []                // Claude's check of the letter after a rewrite or a save (#149): its own lines
     property string info: ""
     readonly property bool dirty: JSON.stringify(texts) !== JSON.stringify(original)
     readonly property int words: texts.join(" ").split(/\s+/).filter(function (w) { return w !== ""; }).length
@@ -40,13 +41,14 @@ Dialog {
         meta = d; original = d.paragraphs.slice(); texts = d.paragraphs.slice();
         paraModel.clear();
         for (var i = 0; i < texts.length; i++) paraModel.append({ body: texts[i] });
-        busyIndex = -1; saving = false; err = ""; warnings = []; info = ""; hintField.text = ""; confirmClose = false;
+        busyIndex = -1; saving = false; err = ""; warnings = []; facts = []; info = ""; hintField.text = ""; confirmClose = false;
         letterFlick.contentY = 0;
         open();
     }
     property bool confirmClose: false     // Close was pressed once with changes that are not saved
     readonly property int hintMax: win.limits.letter_hint
-    function setText(i, t) { var c = texts.slice(); c[i] = t; texts = c; confirmClose = false; }
+    // Claude's check read the text before this change: its lines (a quote just removed) would mislead, so they go
+    function setText(i, t) { var c = texts.slice(); c[i] = t; texts = c; confirmClose = false; facts = []; }
     function emptyOnes() {                // which paragraphs are empty, as "2 and 4"
         var out = [];
         for (var i = 0; i < texts.length; i++) if (("" + texts[i]).trim() === "") out.push(i + 1);
@@ -88,8 +90,8 @@ Dialog {
     function letterSaved(r) {
         saving = false;
         if (!r || !r.ok) { info = ""; err = (r && r.msg) ? r.msg : "The letter could not be saved."; return; }
-        err = ""; original = savedTexts.slice(); warnings = r.warnings || [];       // a "still saving" line is over too
-        info = warnings.length === 0 ? "Saved. The Word file and the PDF are updated."
+        err = ""; original = savedTexts.slice(); warnings = r.warnings || []; facts = r.facts || [];     // a "still saving" line is over too
+        info = warnings.length === 0 && facts.length === 0 ? "Saved. The Word file and the PDF are updated."
                                      : "Saved, with the notes below. The Word file and the PDF are updated.";
         detailDialog.refresh();
     }
@@ -100,6 +102,7 @@ Dialog {
             letterDialog.busyIndex = -1;
             if (res.ok) { paraModel.setProperty(res.index, "body", res.paragraph); letterDialog.setText(res.index, res.paragraph);
                           letterDialog.err = "";              // a "still rewriting" refusal is over too
+                          letterDialog.facts = res.facts || [];
                           letterDialog.info = "Paragraph " + (res.index + 1) + " was rewritten. Read it, then Save or change it back."; }
             else letterDialog.err = "Paragraph " + (res.index + 1) + " was not rewritten: " + (res.msg || "unknown reason");
         } }
@@ -146,7 +149,7 @@ Dialog {
                             border.color: pEdit.text.trim() === "" ? theme.crit : (pEdit.activeFocus ? theme.accent : theme.line)
                             implicitHeight: Math.max(44, pEdit.implicitHeight + 20)
                             opacity: letterDialog.busyIndex === index ? 0.5 : 1
-                            BoxEdit { id: pEdit; pad: 10
+                            BoxEdit { id: pEdit; objectName: "letterPara"; pad: 10
                                 text: model.body
                                 readOnly: letterDialog.busyIndex === index
                                 color: theme.ink; font.pixelSize: 13; selectionColor: theme.accent
@@ -168,7 +171,7 @@ Dialog {
                         text: "Up to " + hintField.maximumLength + " characters." }
                 }
                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
-                    text: "A rewrite asks Claude once or twice and uses your limit. It follows your letter rules and your CV; nothing is saved until you press Save." }
+                    text: "A rewrite asks Claude two or three times and uses your limit: once more to compare the letter with your CV. It follows your letter rules and your CV; nothing is saved until you press Save." }
                 // a message can quote the model's paragraph or the posting: shown as plain text, never as markup
                 Text { objectName: "letterErr"; visible: letterDialog.err !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText
                     color: theme.crit; font.pixelSize: 12; font.bold: true; text: letterDialog.err }
@@ -177,6 +180,9 @@ Dialog {
                 Repeater { model: letterDialog.warnings
                     Text { objectName: "letterWarning"; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText
                         color: theme.warn; font.pixelSize: 12; text: "• " + modelData } }
+                Repeater { model: letterDialog.facts
+                    Text { objectName: "letterFact"; Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; textFormat: Text.PlainText
+                        color: theme.warn; font.pixelSize: 12; font.bold: index === 0 && letterDialog.facts.length > 1; text: modelData } }
             }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }

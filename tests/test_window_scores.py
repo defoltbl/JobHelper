@@ -215,12 +215,74 @@ def test_read_it_again_button_reports_both_outcomes(ui, monkeypatch):
     assert store.find(store.load_jobs(), "lead")["description"] == text and ui.js("detailDialog.job.score") == 40
 
     ui.bridge._api.editor.change("lead", lambda jobs, j: j.update(description="", match_score=None), render=False)   # a job with no score yet
-    ui.js("detailDialog.refresh(); detailDialog.readAgain()")
-    assert ui.js("detailDialog.scoreBusy") is False and ui.js("ticker.text") == f"Read {len(text)} characters of the posting. The next search will score it."
+    ui.js("detailDialog.refresh(); detailDialog.readAgain()")                        # now it has text: scored at once (D4)
+    _wait_scored(ui)
+    note = ui.find("scoreNote").property("text")
+    assert note.startswith(f"Read {len(text)} characters of the posting. Not scored: Claude's 7-day limit") and ui.js("detailDialog.job.score") is None
     ui.js("detailDialog.close()")
     _until_closed(ui, "detailDialog")
     ui.bridge._api.editor.change("lead", lambda jobs, j: j.update(description=start.get("description", ""), match_score=80, url=""), render=False)
     assert ui.warnings == []
+
+
+def test_a_job_not_scored_yet_is_scored_now_from_the_job_window(ui, monkeypatch):
+    """D4 (#149): a new job with no score offers Score now (one Claude call); a running search refuses it with a message."""
+    from jobhelper import llm
+    start = store.find(store.load_jobs(), "lead")
+    text = "We build internal tools in Python and test them well. " * 6
+    ui.bridge._api.editor.change("lead", lambda jobs, j: j.update(description=text, match_score=None, match_reason="", score_before=None), render=False)
+    monkeypatch.setattr(api_core.CvSource, "text", lambda self: "Alex Novak\nPython.")
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"match_score": 66, "match_reason": "Python tools, as in the CV."})
+    _open_job(ui, "lead")
+    assert ui.js("detailDialog.job.can_rescore") is True and ui.find("scoreAgain").property("text") == "Score now"
+    assert ui.find("scoreNote").property("text") == "Not scored yet. Score it now with your current Options (one Claude call)."
+    assert ui.find("scoreReason").property("text") == "Not scored yet. Press Score now above.", "the card points to the button, not a search"
+    ui.bridge._running = True                                                        # a search runs: refused, with a red message
+    try:
+        ui.js("detailDialog.scoreAgain()")
+        _wait_scored(ui)
+    finally:
+        ui.bridge._running = False
+    assert ui.find("scoreNote").property("text") == "Not scored: A search or scan is running. Score it when it has finished."
+    assert ui.js("detailDialog.scoreBad") is True and ui.js("detailDialog.job.score") is None
+    ui.js("detailDialog.scoreAgain()")
+    _wait_scored(ui)
+    assert ui.find("scoreNote").property("text") == "Scored: 66." and ui.js("detailDialog.scoreBad") is False
+    assert _until_true(ui, lambda: ui.js("detailDialog.job.score") == 66)
+    assert ui.js("detailDialog.job.reason") == "Python tools, as in the CV." and ui.find("scoreAgain").property("text") == "Score again"
+    ui.js("detailDialog.close()")
+    _until_closed(ui, "detailDialog")
+    ui.bridge._api.editor.change("lead", lambda jobs, j: j.update(description=start.get("description", ""), match_score=80,
+                                                             match_reason=start.get("match_reason", ""), score_before=None), render=False)
+    assert ui.warnings == []
+
+
+def test_new_text_for_a_job_the_pre_filter_skipped_is_not_scored_unasked(ui, monkeypatch):
+    """#149: the pre-filter skipped the job to save a Claude call; new text for it is saved, and scoring waits for Score now."""
+    from jobhelper import agent2_search, llm
+    start = store.find(store.load_jobs(), "lead")
+    text = "We build internal tools in Python and test them well. " * 10
+    calls = []
+    monkeypatch.setattr(agent2_search, "refetch_description", lambda job: text)
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: calls.append(a) or {"match_score": 66, "match_reason": "Python tools."})
+    ui.bridge._api.editor.change("lead", lambda jobs, j: j.update(description="", match_score=None, url="https://example.com/job",
+                                                             prefilter="The title is outside your search roles."), render=False)
+    try:
+        _open_job(ui, "lead")
+        assert ui.js("detailDialog.job.can_rescore") is False and ui.js("detailDialog.job.prefilter") != "", "no text to score yet"
+        ui.js("detailDialog.readAgain()")
+        assert _until_true(ui, lambda: ui.js("detailDialog.job.can_rescore") is True), "the read text can be scored"
+        assert ui.js("detailDialog.job.prefilter") != "", "the pre-filter mark stays until Score now"
+        assert ui.find("scoreNote").property("text") == (f"Read {len(text)} characters of the posting. It was not scored, "
+                                                         "to save a Claude call: press Score now to score it.")
+        assert ui.js("detailDialog.scoreBusy") is False and calls == [], "no Claude call unasked"
+        assert store.find(store.load_jobs(), "lead")["description"] == text and ui.js("detailDialog.job.score") is None
+    finally:
+        ui.js("detailDialog.close()")
+        _until_closed(ui, "detailDialog")
+        ui.bridge._api.editor.change("lead", lambda jobs, j: j.update(description=start.get("description", ""), match_score=80,
+                                                                 url="", prefilter=""), render=False)
+    assert calls == [] and ui.warnings == []
 
 
 # ── New Jobs: all documents below the limit at once, and the score a job had before ──

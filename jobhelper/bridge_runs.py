@@ -116,7 +116,7 @@ class RunSlots:
     @Slot(str)
     def rescoreJob(self, job_id):
         """Score one job again in the background (one Claude call); the answer arrives as rescoreReady."""
-        busy = self._busy_with_run("Score it again")
+        busy = self._busy_with_run("Score it")
         if busy:
             self._post("rescoreReady", {**busy, "job_id": job_id})
             return

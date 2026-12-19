@@ -154,6 +154,7 @@ class Api:
     OPENED_FOR = _Via("_joblist")
 
     # ── Scores and documents (DocumentsService) ──
+    why_not_score = _Via("_documents")
     rescore_ids = _Via("_documents")
     rescore_plan = _Via("_documents")
     rescore_one = _Via("_documents")
