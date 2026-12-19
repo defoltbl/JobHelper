@@ -94,12 +94,20 @@ def test_every_label_a_prompt_uses_for_outside_text_is_named_by_its_rule():
     from jobhelper import assistant_brain
     # a mail has its own rule (agent5_responses); the assistant's notes and talk are named in its system prompt (#117)
     literal = set(re.findall(r'llm\.untrusted\("(\w+)"', code))
-    used = literal - {"email", "notes", "talk"}
+    used = literal - {"email", "notes", "talk", "hint", "letter"}
     # page text is named by the posting rule, the person's own CV and practice text by the person rule
     assert used and used <= set(llm.PAGE_LABELS) | set(llm.PERSON_LABELS)
     assert all(f"<{label}>" in llm.POSTING_RULE for label in llm.PAGE_LABELS)
     assert all(f"<{label}>" in llm.PERSON_RULE for label in llm.PERSON_LABELS)
     assert all(f"<{label}>" in assistant_brain.SYSTEM for label in ("notes", "talk")) and set(llm.OWN_TAGS) >= used | {"notes", "talk"}
+    # a mail, a rewrite's hint and a letter to check each have a rule of their own, and every module that fences one
+    # carries that rule in its system text (#149: the letter check fences the hint and the letter)
+    own_rules = {"email": "EMAIL_RULE", "hint": "HINT_RULE", "letter": "LETTER_RULE"}
+    assert all(f"<{label}>" in getattr(llm, rule) for label, rule in own_rules.items())
+    for f in (Path(__file__).resolve().parent.parent / "jobhelper").glob("*.py"):
+        text = f.read_text(encoding="utf-8")
+        for label in set(re.findall(r'llm\.untrusted\("(\w+)"', text)) & set(own_rules):
+            assert f"llm.{own_rules[label]}" in text, f"{f.name} fences <{label}> but its prompt does not name {own_rules[label]}"
     # a label given through a class constant (cover_letter.RewriteHint.LABEL) is read from its assignment; any other
     # kind of label argument would slip past this guard, so the calls must be one kind or the other
     constants = set(re.findall(r"llm\.untrusted\((?:self|cls|[A-Z]\w*)\.([A-Z_]+)\b", code))
@@ -724,6 +732,67 @@ def test_a_quarter_or_a_half_year_is_no_figure_but_a_figure_beside_it_is():
     assert claims.unbacked_figures("I finished the move by Q4 2025.") == ["2025"]
     assert claims.unbacked_figures("I cut costs by 30 % in Q4.") == ["30"]
     assert claims.unbacked_figures("In H2 I onboarded 12 clients.") == ["12"]
+
+
+MEASURED_CV = ("Clerk – Contoso Freight, Brno (2021 – 2024): cut parcel returns by 5 %, closed 3 audits, 4 years on the desk.",)
+
+
+@pytest.mark.parametrize("said", [
+    "I cut parcel returns by five per cent.", "Returns fell by 5% while I ran the desk.",    # the same figure, the same measure
+    "I closed 3 audits in a row.", "I ran a crew of three at the desk.",                     # a bare count backs a count
+    "I bring a 4-year record on the desk.", "I bring 4 years on the desk.",                  # a measure in a hyphen form
+])
+def test_a_figure_said_with_a_measure_backs_that_measure(said):
+    """#149 part 2: the CV's "5 %" backed every 5 that was not an amount. A figure keeps its measure (claims._MEASURES)."""
+    assert claims.unbacked_figures(said, MEASURED_CV) == [], said
+
+
+@pytest.mark.parametrize("said, figure", [
+    ("I coached a crew of five pickers.", "5"),          # a count of people is no share
+    ("I sorted 5 pallet types by hand.", "5"),
+    ("I spent 5 years on the floor.", "5"),              # another measure
+    ("I drew up a 5-month rota for the desk.", "5"),
+    ("I passed level 4 of the forklift course.", "4"),   # "4 years" backs no bare 4
+])
+def test_a_figure_said_with_a_measure_backs_no_other_sense(said, figure):
+    assert claims.unbacked_figures(said, MEASURED_CV) == [figure], said
+    assert claims.unbacked_figures(said, (MEASURED_CV[0] + " Led a crew of 5 and passed level 4.",)) == [], "said bare too"
+
+
+def test_a_measured_figure_of_the_posting_backs_a_reference_with_that_measure_only():
+    posting = ("New staff get 30 days of onboarding and a 5 % bonus.",)
+    assert claims.unbacked_figures("I look forward to your 30-day onboarding.", (), posting) == []
+    assert claims.unbacked_figures("I would join your crew of 5 gladly.", (), posting) == ["5"]
+
+
+def test_a_long_run_after_a_figure_is_read_at_once():
+    import time
+    for hostile in ("5" + " " * 40_000 + "x", "5 -" * 15_000, ("5 " + "+" * 10) * 4000, "5 % " * 12_000, "5-year " * 8000):
+        start = time.perf_counter()
+        claims.unbacked_figures(hostile, (hostile,), (hostile,))
+        assert time.perf_counter() - start < 1.5, hostile[:20]        # CI ~3x slower; a square takes minutes
+
+
+LOWER_CV = "Support Agent – Fabrikam Desk, Brno (2022 – present): moved clients to a lower price tier; did lower-level ticket triage."
+
+
+@pytest.mark.parametrize("letter", ["I significantly lowered the price tier for clients.", "I greatly reduced ticket triage."])
+def test_a_bare_lower_in_the_cv_backs_no_lowering_result(letter):
+    """#149 part 2: the adjective "lower" ("a lower price tier") was read as the verb of lowering."""
+    assert claims.ImpactCheck(LOWER_CV).unbacked(letter) != []
+
+
+@pytest.mark.parametrize("cv_line", ["Lowered the price tier for small clients.", "Lowering the price tier for small clients.",
+                                     "Worked to lower the price tier for small clients.", "Helped lower the price tier for clients."])
+def test_lowered_and_to_lower_in_the_cv_still_back_a_lowering_result(cv_line):
+    assert claims.ImpactCheck(cv_line).unbacked("I significantly reduced the price tier.") == []
+
+
+def test_a_figure_counts_the_last_word_of_its_group_not_a_word_before_it():
+    """#149 part 2: "3,000 customer orders" counted customers too, so it backed "thousands of customers"."""
+    check = claims.ImpactCheck("Packer – Tailwind Depot (2023 – present): shipped 3,000 customer orders a week.")
+    assert check.unbacked("I packed thousands of orders.") == []
+    assert check.unbacked("I served thousands of customers.") == ["thousands of"]
 
 
 def test_a_spoken_language_said_with_a_level_is_a_claim():
