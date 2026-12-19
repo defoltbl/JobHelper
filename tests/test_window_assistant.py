@@ -1042,7 +1042,8 @@ def test_the_reply_emails_in_analytics_add_up(ui):
 def test_the_account_card_stays_inside_the_smallest_window(ui):
     """With the mailbox editor open the card is taller than a small window: it scrolls, and Done stays in view."""
     size = (ui.win.width(), ui.win.height())
-    ui.win.setWidth(940); ui.win.setHeight(620); ui.wait(80)
+    ui.win.setWidth(940); ui.win.setHeight(620)
+    assert _until_true(ui, lambda: (ui.win.width(), ui.win.height()) == (940, 620)), "the window did not reach its small size"
     try:
         ui.js("welcome.openCard()"); _until_shown(ui, "welcome")
         ui.js("welcome.editBox = 1; welcome.editEmail = true")
@@ -1056,7 +1057,8 @@ def test_the_account_card_stays_inside_the_smallest_window(ui):
     finally:
         ui.js("welcome.editEmail = false; welcome.finish()")
         _until_true(ui, lambda: ui.find("welcome").property("visible") is False)
-        ui.win.setWidth(size[0]); ui.win.setHeight(size[1]); ui.wait(80)
+        ui.win.setWidth(size[0]); ui.win.setHeight(size[1])
+        _until_true(ui, lambda: (ui.win.width(), ui.win.height()) == size)
 
 
 def test_saving_one_part_of_the_job_window_keeps_what_was_typed_in_the_others(ui):
