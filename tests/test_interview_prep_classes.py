@@ -1,4 +1,6 @@
 """The parts of an interview preparation as small classes (jobhelper/interview_prep.py)."""
+import pytest
+
 from jobhelper import interview_prep as ip
 
 
@@ -166,6 +168,37 @@ def test_a_question_asked_twice_of_one_listener_is_kept_once():
         ("technical", "Tell me about your last project.", "A route planner in Python with a test suite.")]
 
 
+def test_a_question_with_curly_quotes_or_other_end_punctuation_is_the_same_question():
+    ask = lambda audience, question: {"audience": audience, "kind": "about you", "question": question, "answer": "I have an answer."}  # noqa: E731
+    prep = ip.Preparation.from_reply({"questions": [
+        ask("hr", 'Why do you want the "Contoso" role?'), ask("hr", "Why do you want the \u201cContoso\u201d role!"),
+        ask("hr", "What is your plan?"), ask("hr", "What is your plan..."),
+        ask("technical", "What is your plan?")]})
+    assert [(q["audience"], q["question"]) for q in prep.questions] == [
+        ("hr", 'Why do you want the "Contoso" role?'), ("hr", "What is your plan?"), ("technical", "What is your plan?")]
+
+
+def _saved_with_a_repeated_question():
+    saved = ip.Preparation.from_reply({"questions": [
+        {"audience": "hr", "kind": "about you", "question": "Why Contoso?", "answer": "First answer."},
+        {"audience": "hr", "kind": "about you", "question": "Why Fabrikam?", "answer": "Second answer."}]}).as_dict()
+    saved["questions"][1]["question"] = "Why Contoso?"
+    return saved
+
+
+def test_old_saved_data_with_a_repeated_question_still_loads_whole():
+    saved = _saved_with_a_repeated_question()
+    assert [q["answer"] for q in ip.Preparation(saved).questions] == ["First answer.", "Second answer."]
+    assert [t for k, t in ((p["key"], p["text"]) for p in ip.parts(saved)) if k in ("questions.0.answer", "questions.1.answer")] == [
+        "First answer.", "Second answer."]
+
+
+def test_editing_the_second_of_two_saved_equal_questions_edits_that_one():
+    saved = _saved_with_a_repeated_question()
+    new, problem = ip.apply_parts(saved, [{"key": "questions.1.answer", "text": "A better second answer."}])
+    assert problem == "" and [q["answer"] for q in new["questions"]] == ["First answer.", "A better second answer."]
+
+
 def test_c_cplusplus_and_csharp_are_three_questions():
     """C++ and C# lost their signs in the key and became the same question as C."""
     ask = lambda question: {"audience": "technical", "kind": "skills", "question": question, "answer": "Yes, in my CV project."}  # noqa: E731
@@ -185,3 +218,44 @@ def test_the_skills_lines_are_asked_for_in_the_first_person_like_the_rest_of_you
     template = prompts[0][prompts[0].index('"skills": [{'):prompts[0].index('"concepts": [{')]
     assert "first person" in skills and '"I used it at' in skills
     assert template.count("first person") == 2 and "you did" not in template and "you can" not in template
+
+
+def _skills(proof="", detail=""):
+    skill = ip.Preparation.from_reply({"skills": [{"skill": "Python", "proof": proof, "detail": detail}]}).as_dict()["skills"][0]
+    return skill["proof"], skill["detail"]
+
+
+@pytest.mark.parametrize("said, kept", [
+    ("You used pytest at Northwind Traders.", "I used pytest at Northwind Traders."),
+    ("Your tests at Contoso ran in CI.", "My tests at Contoso ran in CI."),
+    ("You are comfortable with Docker.", "I am comfortable with Docker."),
+    ("You were the only tester.", "I was the only tester."),
+    ("You've used it daily.", "I've used it daily."),
+    ("You\u2019re able to explain fixtures.", "I\u2019m able to explain fixtures."),
+    ("You wrote your own fixtures yourself.", "I wrote my own fixtures myself."),
+    ("I used it at Contoso. You can explain the fixtures.", "I used it at Contoso. I can explain the fixtures."),
+    ("It ran well! Your tests were fast? You kept them.", "It ran well! My tests were fast? I kept them."),
+    ("You aren't sure about Kafka.", "I'm not sure about Kafka."),
+    ("You weren't the only tester.", "I wasn't the only tester."),
+    ("You aren\u2019t sure about Kafka.", "I\u2019m not sure about Kafka."),
+    ("- You used pytest.", "- I used pytest."),
+    ("\u2022 Your tests ran.", "\u2022 My tests ran."),
+    ("\u201cYou used pytest.\u201d", "\u201cI used pytest.\u201d"),
+    ("- You used pytest\n- You wrote tests", "- I used pytest\n- I wrote tests"),
+    ("The CV shows I built a test suite at Contoso.", "My CV shows I built a test suite at Contoso."),
+    ("The CV states that I used Docker.", "My CV states that I used Docker."),
+    # hard negatives: "you" is the listener, the sentence is already first person
+    ("I can show you the test suite.", "I can show you the test suite."),
+    ("I can walk you through it.", "I can walk you through it."),
+    ("I can help your team with it.", "I can help your team with it."),
+    ("The CV parser I wrote reads PDFs.", "The CV parser I wrote reads PDFs."),
+    ("I listed it in the CV.", "I listed it in the CV.")])
+def test_a_skill_sentence_that_starts_with_you_is_said_in_the_first_person(said, kept):
+    assert _skills(proof=said, detail=said) == (kept, kept)
+
+
+def test_saved_skills_in_the_second_person_stay_as_they_were():
+    saved = ip.Preparation.from_reply({"skills": [{"skill": "Python", "proof": "x", "detail": "y"}]}).as_dict()
+    saved["skills"][0].update(proof="You used pytest.", detail="Your tests ran.")
+    skill = ip.Preparation(saved).as_dict()["skills"][0]
+    assert (skill["proof"], skill["detail"]) == ("You used pytest.", "Your tests ran.")

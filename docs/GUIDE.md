@@ -1886,7 +1886,7 @@ Table 13.2 shows the differences.
 | 4. Questions they may ask you | HR questions, answered in plain words | Questions about the work, answered with exact tools and numbers, then terms to explain and topics to revise |
 | 5. Questions you can ask | The next steps, the team, working hours, the first weeks, the contract | The work itself, the tools, what you would do first |
 
-The same question for the same listener shows once. The skills lines are in the first person, like the rest of the sheet. The question about the next steps is always in the HR document. The text follows the rules of
+The same question for the same listener shows once. The skills lines are in the first person, like the rest of the sheet. A preparation that you saved stays as it is. The question about the next steps is always in the HR document. The text follows the rules of
 ASD-STE100 Simplified Technical English: short sentences, the active voice and common words.
 A preparation made before 15 October 2026 has no projects and skills part: select **Make again**
 to add it.
