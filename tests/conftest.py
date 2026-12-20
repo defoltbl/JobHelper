@@ -21,6 +21,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
+# The most one check of long hostile text may take. A linear check takes about 0.1 s here; a quadratic one takes minutes,
+# so this still catches it, with room for CI (about 3x slower) and a full parallel suite on a busy Mac.
+LINEAR_SECONDS = 4.0
 
 
 TEST_KEY = base64.urlsafe_b64encode(bytes(range(32))).decode("ascii")

@@ -11,7 +11,7 @@ from datetime import date
 import pytest
 
 from jobhelper import api_core, chrome, details, form_fill, llm, ui_api
-from tests.conftest import FIXTURES
+from tests.conftest import LINEAR_SECONDS, FIXTURES
 
 
 def _field(label="", kind="text", **more):
@@ -171,7 +171,7 @@ def test_a_long_hostile_value_is_read_at_once(value):
     …" never pass the Luhn check (13 to 19 ones sum to 19, 21, 22, 24, 25, 27, 28), so every window is read."""
     start = time.perf_counter()
     found = form_fill.PrivateShape(value).found
-    assert time.perf_counter() - start < 1.5 and not found
+    assert time.perf_counter() - start < LINEAR_SECONDS and not found
 
 
 @pytest.mark.parametrize("text", ["a" * 50_000, "token " * 8_000 + "x", "pass" + " " * 50_000 + "x", "api " * 12_000 + "x",
@@ -180,7 +180,7 @@ def test_a_long_hostile_value_is_read_at_once(value):
 def test_a_long_hostile_label_is_read_at_once(text):
     start = time.perf_counter()
     form_fill._private({"label": text, "hint": text, "name": text, "id": text})
-    assert time.perf_counter() - start < 1.5
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 # ── #89, second part: consent read by a list's options in a review, consent names, the current-job box, "to" in a question ──
@@ -264,7 +264,7 @@ def test_a_portfolio_or_an_email_box_with_a_consent_word_in_its_name_is_filled()
 def test_a_long_hostile_name_is_read_at_once(name):
     start = time.perf_counter()
     form_fill._consent({"label": "", "name": name, "id": name})
-    assert time.perf_counter() - start < 1.5
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 # f) the "I work here now" box: its label decides; an inner name vetoes it only with a consent word
@@ -364,7 +364,7 @@ def test_the_short_labels_of_a_jobs_dates_still_count(field, what):
 def test_a_long_hostile_date_label_is_read_at_once(label):
     start = time.perf_counter()
     form_fill.classify(_field(label, "select"))
-    assert time.perf_counter() - start < 1.5
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 # #89 round 3: a card printed with mixed gaps or other gap signs, an IBAN with dots, underscores or slashes, an SSN with
@@ -421,7 +421,7 @@ def test_an_iban_with_any_dash_or_the_minus_as_its_gap_is_private(point):
 def test_a_long_hostile_iban_value_reads_fast():
     started = time.perf_counter()
     assert not form_fill.PrivateShape("ab12\u2013" * 10000).found
-    assert time.perf_counter() - started < 1.5
+    assert time.perf_counter() - started < LINEAR_SECONDS
 
 
 @pytest.mark.parametrize("label, kind", [(label, kind) for label in (
@@ -450,14 +450,14 @@ def test_a_short_question_about_starting_work_is_no_jobs_date(label, kind):
 def test_a_long_hostile_value_is_read_for_a_card_at_once(value):
     start = time.perf_counter()
     form_fill.PrivateShape(value).found
-    assert time.perf_counter() - start < 1.5
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 @pytest.mark.parametrize("label", ["to jan " * 7000, "to quarter " * 4500, "? " * 25000])
 def test_a_long_hostile_short_date_label_is_read_at_once_by_the_new_rules(label):
     start = time.perf_counter()
     form_fill.classify(_field(label, "month"))
-    assert time.perf_counter() - start < 1.5
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 @pytest.mark.parametrize("name", ["working_conditions", "medical_conditions", "conditions", "workingConditions"])
@@ -581,7 +581,7 @@ def test_a_long_hostile_value_full_of_blank_signs_is_read_at_once(value):
     start = time.perf_counter()
     found = form_fill.PrivateShape(value).found
     _reviewed({"label": "Notes", "value": value})
-    assert time.perf_counter() - start < 1.5 and not found
+    assert time.perf_counter() - start < LINEAR_SECONDS and not found
 
 
 # ── look-alike letters, labels in other languages, and cards or IBANs in other digits or gaps ──
@@ -651,7 +651,7 @@ def test_a_long_hostile_value_with_the_new_gaps_or_look_alike_letters_is_read_at
     form_fill._private({"label": value, "hint": value, "name": value, "id": value})
     # ~0.4 s here for 100,000 signs in every part (the page sends at most 300); CI is ~3x slower, and a pattern that
     # grows with the square of the length takes minutes at this size, so 4 s still catches one
-    assert time.perf_counter() - start < 4.0
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 # ── round two: the fold itself, other scripts, units, gaps, currency, experience, more languages, gender and age ──
@@ -854,7 +854,7 @@ def test_a_long_hostile_iban_gap_or_mixed_word_is_read_at_once(value):
     form_fill._private({"label": value, "hint": value, "name": value, "id": value})
     # ~0.6 s here, and it grows in line with the length; CI is ~3x slower (1.5 s failed there once), and a pattern that
     # grows with the square of the length takes minutes at this size, so 4 s still catches one (the same bound as above)
-    assert time.perf_counter() - start < 4.0
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 # K. round 3: bracket hints, more Cyrillic forms, modifier letters, CJK next to Latin words
@@ -883,7 +883,7 @@ def test_an_experience_question_or_a_latin_word_beside_cjk_is_no_private_field(l
 def test_a_long_hostile_word_form_or_modifier_run_is_read_at_once(label):
     start = time.perf_counter()
     form_fill._private(_field(label))
-    assert time.perf_counter() - start < 1.5
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 # L. #145: a password in Spanish or French, a card by its brand, and the question and answer that open an account are
@@ -927,7 +927,7 @@ def test_a_password_a_card_brand_or_a_secret_answer_as_an_inner_name_is_left_to_
 def test_a_long_hostile_list_of_card_brands_is_read_at_once(text):
     start = time.perf_counter()
     form_fill._private({"label": text, "hint": text, "name": text, "id": text})
-    assert time.perf_counter() - start < 1.5
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 # a text box whose label gives consent in the first person, in the languages of the consent words: the model never types
@@ -972,4 +972,4 @@ def test_a_confirm_email_box_in_french_is_still_your_email():
 def test_a_long_hostile_consent_label_on_a_text_box_is_read_at_once(text):
     start = time.perf_counter()
     form_fill._consent({"label": text, "name": "", "id": ""})
-    assert time.perf_counter() - start < 1.5
+    assert time.perf_counter() - start < LINEAR_SECONDS
