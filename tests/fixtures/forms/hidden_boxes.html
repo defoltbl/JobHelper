@@ -84,6 +84,8 @@
         });
       }, 100);
     });
+    // Escape closes the list, as on every menu page: one left open was read again on the next open and redrawn under the pick
+    box.addEventListener('keydown', function (e) { if (e.key === 'Escape') list.innerHTML = ''; });
   });
   document.getElementById('send').addEventListener('click', function (e) { e.preventDefault(); window.clicked = true; });
 </script>
