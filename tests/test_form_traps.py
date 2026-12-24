@@ -75,6 +75,30 @@ def test_area_traps_a_person_cannot_see_stay_empty_and_the_fields_beside_them_ar
     assert "snack" not in out["opened"], "a see-through menu is never opened"
 
 
+# each page menu opened, its entries drawn at once (the page's timer runs now), then Escape pressed in the box
+MENUS_CLOSE = """(function () {
+  window.setTimeout = function (later) { later(); return 0; };
+  var open = [];
+  document.querySelectorAll('[data-menu]').forEach(function (box) {
+    var list = document.getElementById(box.id + '-list');
+    if (!list) { open.push(box.id + ' (no list)'); return; }
+    box.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    var drawn = list.children.length;
+    box.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    if (!drawn || list.children.length) open.push(box.id);
+  });
+  return JSON.stringify(open);
+})()"""
+
+
+@pytest.mark.parametrize("page", sorted(p.name for p in (FIXTURES / "forms").glob("*.html") if "data-menu" in p.read_text(encoding="utf-8")))
+def test_area_page_menus_close_on_escape(page):
+    """Every menu on every fixture page closes on Escape and has its list element. History: the main tool on hidden_boxes.html
+    was left unchosen now and then under load. Its menu stayed open after the app's Escape, so the next open read the old
+    entries, and the page's late redraw replaced them just before the pick."""
+    assert json.loads(_drawn(page, MENUS_CLOSE)) == [], "a menu that stays open after Escape"
+
+
 def test_area_traps_that_need_a_window_are_left_out_where_the_page_is_drawn():
     """#91: a box screens away to the right, moved there by a transform, or covered by another box was reported; a floating
     label, a sheet scrolled past a field still on the screen, and a sticky title over a field must not read as a cover."""
