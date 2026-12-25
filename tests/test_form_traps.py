@@ -119,6 +119,89 @@ def test_area_a_covered_box_below_a_short_window_is_left_out():
     assert _drawn("hidden_boxes.html", form_fill.READ + "; String(scrollX) + ',' + String(scrollY)", SHORT) == "0,0"
 
 
+# long_sheet.html with the page and its sheet scrolled to a start, then what the page does to its own scrolling, then READ, all in one
+# task. The places are read the browser's own way, taken before the page changes anything.
+SCROLLED = """(function () {
+  var page = document.scrollingElement, sheet = document.getElementById('sheet'), at = {};
+  ['scrollLeft', 'scrollTop'].forEach(function (name) { at[name] = Object.getOwnPropertyDescriptor(Element.prototype, name).get; });
+  function places() { return [page, sheet].map(function (q) { return [at.scrollLeft.call(q), at.scrollTop.call(q)]; }); }
+  function css(rules) { var s = document.createElement('style'); s.textContent = rules; document.head.appendChild(s); }
+  function styles() { return [document.documentElement, document.body, sheet].map(function (q) { return q.getAttribute('style'); }); }
+  function broken() { throw new Error('the page broke it'); }
+  page.scrollTo(100, 700); sheet.scrollTo(__SHEET__);
+  __PAGE__
+  var start = places(), looks = styles(), read = JSON.parse(__READ__);
+  return JSON.stringify({start: start, end: places(), looks: looks, looks_after: styles(), ids: read.fields.map(function (f) { return f.id; })});
+})()"""
+SHEET_WINDOW = (760, 600)           # the page's sheet is in this window, and only its second row is in sight
+
+
+def _scrolled(does, sheet="30, 310", page="long_sheet.html"):
+    script = SCROLLED.replace("__SHEET__", sheet).replace("__PAGE__", does).replace("__READ__", form_fill.READ)
+    return json.loads(_drawn(page, script, SHEET_WINDOW))
+
+
+NO_SCROLL_TO = "window.scrollTo = Element.prototype.scrollTo = page.scrollTo = sheet.scrollTo = function () {};"
+SCROLLS = {
+    "plain": "",
+    "sheet_throws": "sheet.scrollTo = broken;",
+    "scroll_to_on_the_box": "page.scrollTo = sheet.scrollTo = function () {};",
+    "scroll_to_everywhere": NO_SCROLL_TO,
+    "own_property": "[page, sheet].forEach(function (q) { Object.defineProperty(q, 'scrollTop', {get: function () { return 0; }, set: broken}); });",
+    "no_setter": "['scrollLeft', 'scrollTop'].forEach(function (n) { Object.defineProperty(Element.prototype, n, {get: at[n], set: broken}); });",
+    "smooth_sheet": "css('#sheet { scroll-behavior: smooth !important; }');" + NO_SCROLL_TO,
+    "smooth_page": "css('html { scroll-behavior: smooth; }');" + NO_SCROLL_TO,
+    "smooth_inline": "[page, sheet].forEach(function (q) { q.style.cssText = 'color: black; scroll-behavior: smooth !important;'; });",
+}
+
+
+@pytest.mark.parametrize("does", SCROLLS.values(), ids=SCROLLS)
+def test_area_the_page_and_its_sheet_end_where_they_were_whatever_the_page_does_to_scrolling(does):
+    """A sheet whose restore threw left the page around it scrolled, and a page with a scrollTo of its own stayed scrolled too."""
+    out = _scrolled(does)
+    assert out["start"] == [[100, 700], [30, 310]] and out["end"] == out["start"], out
+    assert out["looks_after"] == out["looks"], "the style of each box is put back as the page had it"
+    assert out["ids"] == ["fn", "ln", "em"], "every field is read, the covered phone box is not"
+
+
+def test_area_a_smooth_page_in_quirks_mode_ends_where_it_was(tmp_path):
+    """Without a doctype the body is the page's scroller, and the root element still says how it scrolls."""
+    page = tmp_path / "quirks.html"
+    page.write_text((FIXTURES / "forms" / "long_sheet.html").read_text(encoding="utf-8").replace("<!doctype html>\n", ""), encoding="utf-8")
+    out = _scrolled("if (page !== document.body) throw new Error('no quirks mode'); css('html { scroll-behavior: smooth; }');" + NO_SCROLL_TO, page=page)
+    assert out["start"] == [[100, 700], [30, 310]] and out["end"] == out["start"] and out["looks_after"] == out["looks"], out
+    assert out["ids"] == ["fn", "ln", "em"], out
+
+
+SNAPS = {"mandatory": "#sheet { scroll-snap-type: y mandatory; } .row { scroll-snap-align: start; }",
+         "proximity": "#sheet { scroll-snap-type: both proximity; } .row { scroll-snap-align: start; }",
+         "page": "html { scroll-snap-type: y proximity; } #sheet { scroll-snap-align: center; }"}
+
+
+@pytest.mark.parametrize("rules", SNAPS.values(), ids=SNAPS)
+def test_area_a_page_that_snaps_ends_where_it_was(rules):
+    out = _scrolled("css(" + json.dumps(rules) + ");", sheet="0, 300")
+    assert out["start"][1][1] == 300 and out["start"][0][1] > 0 and out["end"] == out["start"], out
+    assert out["ids"] == ["fn", "ln", "em"], out
+
+
+def test_area_a_sheet_the_page_lets_nobody_scroll_back_leaves_the_page_around_it_where_it_was():
+    """One restore that threw stopped all the outer ones."""
+    out = _scrolled("""var set = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop').set;
+      Object.defineProperty(Element.prototype, 'scrollTop', {get: at.scrollTop, set: function (v) { if (this === sheet) broken(); set.call(this, v); }});
+      sheet.scrollTo = broken;""")
+    assert out["end"][0] == out["start"][0] == [100, 700], out
+    assert out["end"][1] != out["start"][1], "the page really broke the way back of its sheet"
+    assert out["ids"] == ["fn", "ln", "em"], out
+
+
+def test_area_a_page_that_breaks_the_scroll_to_a_box_leaves_that_box_out_and_the_rest_is_read():
+    """A frame out of sight on a page whose scrollIntoView throws made READ fail as a whole. Nobody could ask: it reads as covered."""
+    out = _scrolled("""sheet.children[0].appendChild(document.createElement('iframe'));
+      Element.prototype.scrollIntoView = broken;""")
+    assert out["ids"] == ["ln"] and out["end"] == out["start"], "only the box in sight could be asked about"
+
+
 # the cover comes only after READ: FILL asks again before it writes, the same way
 COVER_LATER = """(function () {
   var cover = document.querySelector('#hph + span'); cover.style.display = 'none';

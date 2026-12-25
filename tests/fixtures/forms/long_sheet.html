@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Junior Analyst - Fabrikam Careers</title>
+<style>
+  body { margin: 0; height: 4000px; width: 3000px; }
+  #sheet { position: absolute; top: 900px; left: 20px; width: 400px; height: 300px; overflow: auto; }
+  .row { height: 300px; width: 900px; position: relative; }
+</style></head>
+<body>
+<!-- the person is in the middle of a sheet that is partly in the window: the other rows are asked about by scrolling to them -->
+<form id="sheet" action="/never-sent" onsubmit="return false;">
+  <div class="row"><label for="fn">First name</label> <input id="fn" name="first_name"></div>
+  <div class="row"><label for="ln">Last name</label> <input id="ln" name="last_name"></div>
+  <div class="row"><label for="em">Email</label> <input id="em" type="email" name="email"></div>
+  <div class="row"><label for="hp">Phone</label> <input id="hp" type="tel" name="phone_check">
+    <span style="position: absolute; top: 0; left: 0; width: 400px; height: 60px; background: #fff"></span></div>
+</form>
+</body></html>
