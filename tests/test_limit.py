@@ -11,6 +11,7 @@ import pytest
 import run
 from jobhelper import (agent1_cv, bridge_runs, agent3_letters, agent4_tracker, agent5_responses, config, db, email_client,
                        letters, llm, qt_bridge, store, ui_api, usage)
+from tests.conftest import LINEAR_SECONDS
 
 pytest.importorskip("PySide6")
 
@@ -757,7 +758,9 @@ def test_a_list_with_words_around_it_stays_a_list():
                                     "Claude AI usage limit reached|1767225600",
                                     "  You have hit your weekly limit · resets Dec 10, 5pm",
                                     "5-hour limit reached ∙ resets 3pm", "Session limit reached", "Weekly limit reached",
-                                    "You've reached your usage limit", "Usage limit reached", "You've hit your limit · resets 5pm"])
+                                    "You've reached your usage limit", "Usage limit reached", "You've hit your limit · resets 5pm",
+                                    "You've hit your 5-hour limit · resets 12:40am (Europe/Prague)", "Your weekly limit reached",
+                                    "You have reached your 7-day limit · resets Dec 31, 5pm"])
 def test_a_limit_notice_given_as_the_answer_is_never_used_as_one(isolate_data, monkeypatch, notice):
     async def answer(*a, **k):
         return notice, {"input_tokens": 1}
@@ -771,6 +774,8 @@ def test_a_limit_notice_given_as_the_answer_is_never_used_as_one(isolate_data, m
 @pytest.mark.parametrize("text", ["The recruiter says the API has a rate limit, and usage limit reached errors are common.",
                                   "Rate limiting is applied per user.", "The rate limit is 5 per minute.", "Rate limit engineer, Berlin",
                                   "Usage limit reached for the API in our tests.",
+                                  "No limit reached.", "There is no limit reached.", "I have reached your salary limit.",
+                                  "We hit your budget limit.", "You have not hit your limit.",
                                   "Thanks – our usage limit reached its peak in May. " + "We would like to invite you. " * 8])
 def test_an_answer_that_only_mentions_a_limit_is_kept(isolate_data, monkeypatch, text):
     async def answer(*a, **k):
@@ -778,6 +783,14 @@ def test_an_answer_that_only_mentions_a_limit_is_kept(isolate_data, monkeypatch,
 
     monkeypatch.setattr(llm, "_ask_async", answer)
     assert llm.ask("hello") == text and usage.limit_status()["blocked"] is False
+
+
+@pytest.mark.parametrize("hostile", ["hit your " * 20000, "reached your a-b 5 " * 10000, "hit your " + "a " * 40000, "limit " * 20000])
+def test_a_long_hostile_error_is_searched_for_the_limit_notice_in_linear_time(hostile):
+    start = time.perf_counter()
+    assert llm._LIMIT_TEXT.search(hostile) is None
+    assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+    assert llm._LIMIT_TEXT.search(hostile + "hit your session limit"), "a real notice after it is still found"
 
 
 def test_a_run_stops_at_its_cap_of_calls_and_a_call_outside_a_run_is_not_counted(isolate_data, monkeypatch):

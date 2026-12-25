@@ -231,12 +231,16 @@ class LimitWait:
 
 # The words of Claude's limit notice. As an error any of them is the limit; as a whole answer only the notice's own
 # phrases count ("... your ... limit", "... limit reached"), never a bare "rate limit" or "usage limit".
-_LIMIT_NOTICE = r"(?:hit|reached) your [a-z0-9 -]*limit|limit reached"
+# The words between "your" and "limit" never run into a second "hit your": each stretch of a long text is read once, so the
+# search stays linear on hostile text, and the later "hit your" is found by itself.
+_LIMIT_NOTICE = r"(?:hit|reached) your (?:(?!(?:hit|reached) your )[a-z0-9 -])*?limit|limit reached"
 _LIMIT_TEXT = re.compile(_LIMIT_NOTICE + r"|usage limit|rate limit", re.IGNORECASE)
 # The notice as the program's whole short answer (exit code 0): up to three words, the phrase, then the end of the answer
 # or the notice's separator ("You've hit your session limit · resets 1pm", "Claude AI usage limit reached|1767225600").
-# "The rate limit is 5 per minute." or "Usage limit reached for the API in our tests." stays a real answer.
-_LIMIT_ANSWER = re.compile(r"(?:you(?:['’]ve| have) |(?:[a-z0-9-]+ ){0,3})(?:" + _LIMIT_NOTICE + r")\s*(?:[·∙|.,]|$)", re.IGNORECASE)
+# "The rate limit is 5 per minute." or "Usage limit reached for the API in our tests." stays a real answer, and so does one
+# that says no limit was reached or speaks of someone else's ("No limit reached.", "I have reached your salary limit.").
+_LIMIT_ANSWER = re.compile(r"(?!(?:[a-z0-9-]+ ){0,2}(?:no|not|never|without|i|we|they) )"
+                           r"(?:you(?:['’]ve| have) |(?:[a-z0-9-]+ ){0,3})(?:" + _LIMIT_NOTICE + r")\s*(?:[·∙|.,]|$)", re.IGNORECASE)
 _RESET_TEXT = re.compile(r"resets\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.IGNORECASE)
 
 
