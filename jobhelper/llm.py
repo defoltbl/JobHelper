@@ -233,14 +233,17 @@ class LimitWait:
 # phrases count ("... your ... limit", "... limit reached"), never a bare "rate limit" or "usage limit".
 # The words between "your" and "limit" never run into a second "hit your": each stretch of a long text is read once, so the
 # search stays linear on hostile text, and the later "hit your" is found by itself.
-_LIMIT_NOTICE = r"(?:hit|reached) your (?:(?!(?:hit|reached) your )[a-z0-9 -])*?limit|limit reached"
+# An apostrophe counts only in "your org's": "your company's limit" is someone else's. So does "out of usage" only as the
+# program says it: "The tool is out of usage." is a real answer.
+_LIMIT_NOTICE = (r"(?:hit|reached) your (?:(?!(?:hit|reached) your )(?:[a-z0-9 -]|(?<=\borg)['’](?=s )))*?limit|limit reached|"
+                 r"\bout of (?:extra usage|usage credits)|\borg(?:anization)? is out of usage")
 _LIMIT_TEXT = re.compile(_LIMIT_NOTICE + r"|usage limit|rate limit", re.IGNORECASE)
 # The notice as the program's whole short answer (exit code 0): up to three words, the phrase, then the end of the answer
 # or the notice's separator ("You've hit your session limit · resets 1pm", "Claude AI usage limit reached|1767225600").
 # "The rate limit is 5 per minute." or "Usage limit reached for the API in our tests." stays a real answer, and so does one
 # that says no limit was reached or speaks of someone else's ("No limit reached.", "I have reached your salary limit.").
 _LIMIT_ANSWER = re.compile(r"(?!(?:[a-z0-9-]+ ){0,2}(?:no|not|never|without|i|we|they) )"
-                           r"(?:you(?:['’]ve| have) |(?:[a-z0-9-]+ ){0,3})(?:" + _LIMIT_NOTICE + r")\s*(?:[·∙|.,]|$)", re.IGNORECASE)
+                           r"(?:you(?:['’]ve|['’]re| have| are) |(?:[a-z0-9-]+ ){0,3})(?:" + _LIMIT_NOTICE + r")\s*(?:[·∙|.,]|$)", re.IGNORECASE)
 _RESET_TEXT = re.compile(r"resets\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.IGNORECASE)
 
 
@@ -320,6 +323,7 @@ _SIGNED_OUT = re.compile(r"failed to authenticate|not logged in|please run /logi
 # An answer is the program's notice only when it is short and opens with it: a mail summary or a posting that mentions
 # "not logged in" is a real answer, and must never stop a run (#78).
 SIGNED_OUT_LONGEST = 120
+LIMIT_LONGEST = 200         # the limit notice says more: whose limit, where to raise it, and when the session's own resets
 # The opening of an answer that declines the task. Only a short answer counts: a letter or a profile is never this short.
 _REFUSAL = re.compile(r"^\W*(?:I['’]?m sorry|I am sorry|sorry|I apologi[sz]e|unfortunately|as an AI (?:language model|assistant)|I can(?:not|['’]t)(?!\s+wait)|"
                       r"I won['’]?t|I will not|I(?:['’]m| am) (?:not able|unable))\b", re.IGNORECASE)
@@ -407,7 +411,7 @@ def ask(prompt: str, system: str | None = None, model: str | None = None, tag: s
     text = unfence(text)                          # one place for every answer, the JSON ones too
     if len(text.strip()) <= SIGNED_OUT_LONGEST and _SIGNED_OUT.match(text.strip()):
         raise SignedOut()                         # the program's own notice came back as the answer
-    if len(text.strip()) <= SIGNED_OUT_LONGEST and _LIMIT_ANSWER.match(text.strip()):
+    if len(text.strip()) <= LIMIT_LONGEST and _LIMIT_ANSWER.match(text.strip()):
         raise _limit_hit(text.strip())            # the limit notice came back as the answer: never used as one
     if not text.strip():
         raise EmptyAnswer()

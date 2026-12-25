@@ -1,5 +1,6 @@
 """Claude's usage limit: detect it, pause instead of failing job after job, resume."""
 import json
+import re
 import sys
 import threading
 import time
@@ -760,7 +761,15 @@ def test_a_list_with_words_around_it_stays_a_list():
                                     "5-hour limit reached ∙ resets 3pm", "Session limit reached", "Weekly limit reached",
                                     "You've reached your usage limit", "Usage limit reached", "You've hit your limit · resets 5pm",
                                     "You've hit your 5-hour limit · resets 12:40am (Europe/Prague)", "Your weekly limit reached",
-                                    "You have reached your 7-day limit · resets Dec 31, 5pm"])
+                                    "You have reached your 7-day limit · resets Dec 31, 5pm",
+                                    # the other notices the program holds: no use left, or a limit of the organisation
+                                    "You're out of usage credits. Switch to another model to continue.", "You're out of extra usage · resets 3pm",
+                                    "Your org is out of usage · contact your admin", "Your organization is out of usage credits. Contact your admin.",
+                                    "You’ve hit your org’s monthly spend limit · ask your admin to raise it",
+                                    "You've hit your org's monthly spend limit · ask your admin to raise it at claude.ai/admin-settings/usage · "
+                                    "your session limit resets 3pm",
+                                    "You've hit your monthly spend limit. Run /usage-credits to manage your limit and keep using Fable 5 or "
+                                    "switch models to continue this chat."])
 def test_a_limit_notice_given_as_the_answer_is_never_used_as_one(isolate_data, monkeypatch, notice):
     async def answer(*a, **k):
         return notice, {"input_tokens": 1}
@@ -775,7 +784,9 @@ def test_a_limit_notice_given_as_the_answer_is_never_used_as_one(isolate_data, m
                                   "Rate limiting is applied per user.", "The rate limit is 5 per minute.", "Rate limit engineer, Berlin",
                                   "Usage limit reached for the API in our tests.",
                                   "No limit reached.", "There is no limit reached.", "I have reached your salary limit.",
-                                  "We hit your budget limit.", "You have not hit your limit.",
+                                  "We hit your budget limit.", "You have not hit your limit.", "The old API is out of usage in our team.",
+                                  "I am out of usage examples.", "The tool is out of usage, so I moved to pytest.", "This term is out of usage.",
+                                  "Applicants reached your company's limit.", "Hit your team's limit.",
                                   "Thanks – our usage limit reached its peak in May. " + "We would like to invite you. " * 8])
 def test_an_answer_that_only_mentions_a_limit_is_kept(isolate_data, monkeypatch, text):
     async def answer(*a, **k):
@@ -785,7 +796,19 @@ def test_an_answer_that_only_mentions_a_limit_is_kept(isolate_data, monkeypatch,
     assert llm.ask("hello") == text and usage.limit_status()["blocked"] is False
 
 
-@pytest.mark.parametrize("hostile", ["hit your " * 20000, "reached your a-b 5 " * 10000, "hit your " + "a " * 40000, "limit " * 20000])
+@pytest.mark.parametrize("error", ["timed out of usage check", "logout of usage tracker failed", "Applicants reached your company's limit"])
+def test_an_error_that_only_sounds_like_the_notice_is_no_limit(isolate_data, monkeypatch, error):
+    async def fail(*a, **k):
+        raise RuntimeError(error)
+
+    monkeypatch.setattr(llm, "_ask_async", fail)
+    with pytest.raises(RuntimeError, match=re.escape(error)) as caught:
+        llm.ask("hello")
+    assert not isinstance(caught.value, llm.LimitReached) and usage.limit_status()["blocked"] is False
+
+
+@pytest.mark.parametrize("hostile", ["hit your " * 20000, "reached your a-b 5 " * 10000, "hit your " + "a " * 40000, "limit " * 20000,
+                                     "hit your org's " * 10000, "out of extra " * 10000])
 def test_a_long_hostile_error_is_searched_for_the_limit_notice_in_linear_time(hostile):
     start = time.perf_counter()
     assert llm._LIMIT_TEXT.search(hostile) is None
