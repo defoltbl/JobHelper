@@ -1390,6 +1390,31 @@ def test_usage_card_shows_nothing_left_and_when_it_resets(ui):
     assert ui.warnings == []
 
 
+def test_a_value_that_is_not_known_shows_as_a_dash(ui):
+    from jobhelper import store as _store
+    jobs, usage = _store.load_jobs(), ui.js("JSON.stringify(usageData)")
+    dashes = lambda part: sum(t.property("text") == "–" and t.isVisible() for t in ui.seen(part))      # noqa: E731
+    try:
+        ui.js("countsData = ({}); lastRunData = ({}); usageData = ({})")
+        assert _until_true(ui, lambda: dashes("navPanel") == 3), "new jobs, applications, responses"
+        assert _until_true(ui, lambda: dashes("statusPanel") == 8), "two usage windows, five lines of the last run, the model"
+        ui.js("responseDialog.r = ({})")
+        assert [t for t in ui.find("responseDialog").findChildren(QObject) if t.property("text") == "Subject: –\nFrom: –\nReceived: –"]
+        _store.save_jobs([_store.new_job(id="n1", title="QA Tester", company="Midway"),
+                          _store.new_job(id="n2", title="Data Engineer", company="Zeta Corp", status=_store.NOT_INTERESTED)])
+        ui.js('openView("new")')
+        _until_open(ui, "tableDialog")
+        rows = json.loads(ui.js("JSON.stringify(allRows.map(function (r) { return [r.id, r.value]; }))", ui.find("tableDialog")))
+        assert rows == [["n1", "–"], ["n2", "–"]], "an open job and one marked not interested, both without a score"
+    finally:
+        ui.js("tableDialog.close()")
+        _until_closed(ui, "tableDialog")
+        _store.save_jobs(jobs)
+        ui.js("countsData = bridge.counts(); lastRunData = bridge.lastRun()")
+        ui.js(f"usageData = JSON.parse({json.dumps(usage)})")
+    assert ui.warnings == []
+
+
 def test_the_right_column_fits_inside_the_window(ui):
     panel = ui.find("statusPanel")
     assert panel.mapToItem(None, 0, 0).x() + panel.property("width") <= ui.win.width()

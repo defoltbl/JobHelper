@@ -262,6 +262,7 @@ ApplicationWindow {
     QtObject {
         id: theme
         readonly property real disabledOpacity: 0.5     // a control that cannot be used now: one paleness for every button
+        readonly property string noValue: "–"           // what stands for a value that is not known, in every list and card
         property color winbg: win.dark ? "#121922" : "#f3f6f9"
         property color surface: win.dark ? "#19222d" : "#ffffff"
         property color surface2: win.dark ? "#1f2a37" : "#f5f8fb"

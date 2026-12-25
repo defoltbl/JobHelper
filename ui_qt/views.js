@@ -31,7 +31,7 @@ function open(k) {
                                  j.stale_docs === true ? "documents from a higher score" : "",
                                  j.closed === true ? "no longer accepts applications" : ""]
                                 .filter(function (part) { return part !== ""; }).join("   ·   "),
-                     badge: j.tier || "", value: win.noScore(j.score) ? "–" : "" + j.score, actions: acts,
+                     badge: j.tier || "", value: win.noScore(j.score) ? theme.noValue : "" + j.score, actions: acts,
                      id: j.id, flag: "", was: win.noScore(j.before) ? "" : "was " + j.before, stale: j.stale_docs === true,
                      group: j.tier || (win.noScore(j.score) ? "not scored" : "no documents"),
                      company: j.company || "", score: win.noScore(j.score) ? -1 : j.score, date: j.posted || "",
@@ -40,7 +40,7 @@ function open(k) {
         // jobs you marked "not interested": only shown when you pick that filter
         bridge.dismissedLeads().forEach(function (j) {
             rows.push({ primary: j.title + "  ·  " + j.company, secondary: j.posted || "", badge: "", flag: "",
-                        value: win.noScore(j.score) ? "–" : "" + j.score, id: j.id,
+                        value: win.noScore(j.score) ? theme.noValue : "" + j.score, id: j.id,
                         actions: [{ label: "restore", kind: "restore", arg: j.id }],
                         group: "not interested", hidden: true, company: j.company || "",
                         score: win.noScore(j.score) ? -1 : j.score, date: j.posted || "",
