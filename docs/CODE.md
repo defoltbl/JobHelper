@@ -147,7 +147,7 @@ Table 2.6 lists what keeps the code correct.
 
 | Technology | Used for | Why it was chosen |
 |---|---|---|
-| `pytest` | More than 2,000 tests | Every change comes with tests. The suite needs no network and never touches real data, so it can be run at any time |
+| `pytest` | About 6,900 tests | Every change comes with tests. The suite needs no network and never touches real data, so it can be run at any time |
 | `pytest-xdist` | Running the tests on every core | The suite takes about one minute instead of six. The tests of one window file share one window and follow on from each other. So each window file stays on one worker in its order (`xdist_group`). The four files run side by side |
 | The window loaded without a screen | Tests of the window | The real QML is loaded and driven, so a broken binding or a missing name fails a test instead of reaching the person |
 | `pyflakes` | Unused and undefined names | It finds a whole kind of mistake in a second, before a test has to |
@@ -224,7 +224,7 @@ Table 3.1 lists the main packages and what each is for.
 | `openpyxl` | The Excel tables |
 | `requests`, `beautifulsoup4`, `lxml` | Reading the job boards |
 | `cryptography` | AES-256-GCM encryption of the data files and the backups |
-| `pytest`, `pytest-xdist` | The tests, on every core. `pyflakes`, installed separately with `pip install pyflakes`, checks for unused or undefined names |
+| `pytest`, `pytest-xdist` | The tests, on every core. `pyflakes` checks for unused or undefined names. Install it with `pip install --require-hashes -r requirements.lock -r requirements-check.lock` |
 
 ## 4. Run the app
 
@@ -455,20 +455,19 @@ The golden set `tests/fixtures/letter_evals.json` has a newest held-out batch of
 
 `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]` runs the model check on `tests/fixtures/letter_fact_evals.json`. The set has 153 cases: 43 in batch h170, 27 in batch h171, 24 in batch h172, 59 in batch h173. The script makes cases × repeats real calls, so one live run makes 153 calls for each repeat. Run it only with the owner's yes. `tests/test_letter_fact_evals.py` runs the set offline with a faked answer.
 
-The report gives recall and false alarms for each batch apart. The fresh batch is the batch with the highest number in its id prefix (today h173). The report names it (`fresh_batch`). The fresh batch alone decides the next live run.
+The report gives recall and false alarms for each batch apart. A batch has enough cases when it has at least 5 expected details of each kind and at least 20 negatives. The fresh batch is the batch with enough cases that has the highest number in its id prefix (today h173). The report names it (`fresh_batch`). The fresh batch alone decides the next live run. A newer batch without enough cases is too small to decide. The report says what it lacks and shows its numbers.
 
-Older batches are a regression check only. Their numbers are shown apart. A false alarm, a miss or a recall under the floor there gives a warning line and never fails the gate.
+Older batches are a regression check only. Their numbers are shown apart. A false alarm, an unusable negative, a miss or a recall under the floor there gives a warning line and never fails the gate.
 
 The gate passes only when all these conditions are true:
 
-- The fresh batch has at most 1 false alarm on its negatives in one run.
-- With two or more repeats, no fresh negative is flagged in every repeat.
-- The fresh batch has negatives.
-- The fresh batch has positive cases. Without them, recall cannot be judged.
+- At most 1 negative of the fresh batch is not clean in one run. A negative is clean only with a usable answer and no item. False alarms and unusable answers count together.
+- With two or more repeats, each fresh negative is clean in at least one repeat.
+- Recall on the fresh batch is at least 80 % for `method`, `effect`, `hint` and `duty`, and 70 % for `joined`. An unusable answer counts as a miss.
+- At least one batch has enough cases.
+- No other batch with enough cases has the same highest number.
 - The run has cases.
-- No other batch has the same highest number.
-- Recall on the fresh batch is at least 80 % for `method`, `effect`, `hint` and `duty`, and 70 % for `joined`. A kind with no fresh case is not gated.
-- Unusable answers are at most 5 % of all calls.
+- Unusable answers are at most 5 % of all calls, over all batches.
 
 The check runs after `agent3_letters.check_facts` writes a letter (Write documents, a search, the weekly run) and after `api_letters` rewrites a paragraph. It costs exactly one call for each letter, so a rewrite takes two or three calls. A hand edit never runs it. `LetterFacts.after_edit` keeps only the items whose words are still in the saved letter. When the check cannot run, the job keeps the state "could not compare" and the letter stays. A stop (limit, sign-out, timeout, call cap) during the check leaves the letter and this state. The run stops as usual, and the letter is not written again.
 
@@ -623,12 +622,25 @@ problems:
 The check also reads the text inside Word files and PDFs. The report gives the kind of problem and
 its place, but never the private word itself.
 
-The check never passes what it could not read. A Word file or PDF that it cannot open is a finding
-by name, and it stops the push. Git can fail to give every file. It can exit with an error, miss an
-object, give fewer objects than asked for, or cut an object short. Then the check prints "Push check:
-could not read everything a push would publish" and stops the push. When it cannot read the master
-CV, it says so in its output: the details of the CV are not checked. It still checks the other
-details. The hook quotes its paths with `shlex`.
+Each run says which kinds of personal detail it looks for, but never a value. The check never passes
+what it could not read. It stops the push, and the message says what to do, when one of these is true:
+
+- A master CV is set but cannot be read, or the app's Options, which name it, do not open.
+- The master CV has no clear name at its top.
+- The CV analysis or **My details** holds a name that shares no word with the first line of the CV.
+  For example, a headline is above the name.
+- `push_check_words.txt` is there but cannot be read.
+- A Word file or PDF cannot be opened. It is a finding by name.
+- Git does not give every file. It can exit with an error, miss an object, give fewer objects than
+  asked for, or cut an object short.
+
+The check reads the file names with `git rev-list -z`. Thus it needs Git 2.50 or newer. Without a
+master CV (a contributor, CI), the push works, and a line says what was not checked. The check does
+not read pictures, sounds, lock files, or what a Word file holds besides its text. It says how many
+there were. Look at them yourself. The hook quotes its paths with `shlex`.
+
+The check matches file endings in any case (`.DOCX` too). A hook line that it does not understand
+stops the push. In a printed place, a private word shows as "[hidden]".
 
 ### The macOS widget
 
