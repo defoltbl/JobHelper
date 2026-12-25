@@ -973,3 +973,31 @@ def test_a_long_hostile_consent_label_on_a_text_box_is_read_at_once(text):
     start = time.perf_counter()
     form_fill._consent({"label": text, "name": "", "id": ""})
     assert time.perf_counter() - start < LINEAR_SECONDS
+
+
+# N. one Chinese, Japanese or Korean sign inside a word of another alphabet hides the word; a real word beside it, and the
+# short words for "of", "and" and "or", do not
+EAST_ASIAN_INSIDE_PRIVATE = ["Acc口unt", "Pasㅇword", "Pas\u110bword", "Passw〇rd", "Пар口ль", "Κωδ口κός", "P工N c口de", "Ｐａｓｓｗ口ｒｄ", "Passーword"]
+EAST_ASIAN_NOT_PRIVATE = [
+    "Email 地址", "メールアドレス(Email)", "LINE アカウント", "LINEアカウント", "SNS계정", "Webサイト", "Eメール", "CV简历", "LinkedIn프로필",
+    "WebサイトURL", "SNSアカウントID", "LinkedIn프로필URL", "LinkedInのURL", "SNSのID", "GitHub的URL", "WeChat或QQ", "LINEやSNS",
+    "GitHub와GitLab", "Excel・Word", "Ｅｍａｉｌ", "ＵＲＬ", "Tシャツ"]
+
+
+@pytest.mark.parametrize("label", EAST_ASIAN_INSIDE_PRIVATE)
+def test_a_word_with_one_east_asian_sign_inside_is_left_to_you(label):
+    assert form_fill.classify(_field(label)) == ("", form_fill.PRIVATE)
+    assert form_fill._private(_field("Your answer", name=label))
+    assert _reviewed({"label": label, "value": "x1"}) == [(True, "")]
+
+
+@pytest.mark.parametrize("label", EAST_ASIAN_NOT_PRIVATE)
+def test_a_latin_word_beside_a_real_east_asian_word_is_no_private_field(label):
+    assert form_fill.classify(_field(label))[1] != form_fill.PRIVATE
+    assert _reviewed({"label": label, "value": "x1"}) == [(False, "x1")]
+
+
+@pytest.mark.parametrize("label", ["Acc口口unt", "口Account"])
+def test_two_east_asian_signs_or_one_at_the_edge_of_a_word_are_not_caught(label):
+    """A known gap of the rule, not wanted behaviour: take a label out when the rule learns it."""
+    assert not form_fill._private(_field(label))
