@@ -11,7 +11,7 @@ import pytest
 
 import run
 from jobhelper import (agent1_cv, bridge_runs, agent3_letters, agent4_tracker, agent5_responses, config, db, email_client,
-                       letters, llm, qt_bridge, store, ui_api, usage)
+                       letters, llm, qt_bridge, store, ui_api, usage, weekly)
 from tests.conftest import LINEAR_SECONDS
 
 pytest.importorskip("PySide6")
@@ -822,10 +822,10 @@ def test_a_run_stops_at_its_cap_of_calls_and_a_call_outside_a_run_is_not_counted
 
     monkeypatch.setattr(llm, "_ask_async", answer)
     with llm.RunCalls(cap=2) as run_calls:
-        assert [llm.ask("a"), llm.ask("b")] == ["ok", "ok"]
+        assert [llm.ask("a"), llm.ask("b")] == ["ok", "ok"] and run_calls.refused == ""
         with pytest.raises(llm.CallCapReached, match="asked Claude 2 times"):
             llm.ask("c")
-        assert run_calls.made == 2
+        assert run_calls.made == 2 and run_calls.refused == str(llm.CallCapReached(2))
     assert [llm.ask("d") for _ in range(3)] == ["ok"] * 3              # no run open: one job's Score again is free of it
     assert llm.CallCapReached in llm.STOPS_A_RUN
 
@@ -961,15 +961,42 @@ def test_regenerating_documents_counts_each_real_call_to_claude(isolate_data, mo
     assert all((config.LETTERS_DIR / name).exists() for name in written[:2])
 
 
-def test_the_window_email_scan_stops_at_the_cap_and_keeps_the_replies_it_read(bridge, qapp, monkeypatch):
+def test_regenerating_documents_says_the_cap_met_in_the_last_letter_and_keeps_its_cv(isolate_data, monkeypatch, capsys):
+    """The last job's CV was made and its letter refused: no later call met the cap, so the command said "Processed"."""
+    import status
+    config.ensure_dirs()
+    (config.CV_DIR / "cv.txt").write_text("Robin Example. Junior developer. Python, SQL and Git in student projects.",
+                                          encoding="utf-8")
+    store.save_jobs([store.new_job(id="a", title="Dev", company="Acme", status="letter_ready", match_score=90,
+                                   description="Python and SQL.")])
+    calls = _claude_counted(monkeypatch, 1, lambda system: "Junior developer who uses Python, SQL and Git.")
+    monkeypatch.setattr(sys, "argv", ["status.py", "retailor"])
+    assert status.main() == 3
+    assert calls == [agent3_letters.TAILOR_PROFILE_SYSTEM]
+    out = capsys.readouterr().out
+    assert f"⏸  {llm.CallCapReached(1)}" in out and "Processed" not in out
+    job = store.load_jobs()[0]
+    assert (config.TAILORED_CV_DIR / job["tailored_cv_file"]).is_file() and not job.get("cover_letter_file")
+
+
+_REJECTED = '{"is_response": true, "stage": "rejection", "role": "Developer"}'
+
+
+def _three_replies(monkeypatch):
+    """Three applications and a mailbox with one reply to each; returns the mails."""
     companies = ["Northwind", "Bluefin", "Orchard"]
     store.save_jobs([store.new_job(id=c.lower(), title="Developer", company=c, status="waiting") for c in companies])
     mails = [{"msg_id": f"<{c}@x>", "date": "Mon, 5 Oct 2026 10:00:00 +0200", "sender": f"hr@{c.lower()}.com",
               "subject": f"Your application to {c}", "body": "About your application.", "was_html_only": False}
              for c in companies]
     monkeypatch.setattr(email_client, "fetch_recent", lambda days=None: email_client.Fetched(mails))
+    return mails
+
+
+def test_the_window_email_scan_stops_at_the_cap_and_keeps_the_replies_it_read(bridge, qapp, monkeypatch):
+    mails = _three_replies(monkeypatch)
     monkeypatch.setattr(config, "has_imap", lambda: True)
-    calls = _claude_counted(monkeypatch, 2, lambda system: '{"is_response": true, "stage": "rejection", "role": "Developer"}')
+    calls = _claude_counted(monkeypatch, 2, lambda system: _REJECTED)
     finished = []
     bridge.runFinished.connect(lambda mode, summary: finished.append((mode, summary)))
     assert bridge.scanEmail()["ok"] is True
@@ -979,6 +1006,51 @@ def test_the_window_email_scan_stops_at_the_cap_and_keeps_the_replies_it_read(br
     assert finished == [("scan", str(llm.CallCapReached(2)))]
     assert [j["status"] for j in store.load_jobs()] == ["rejected", "rejected", "waiting"]
     assert [db.is_seen(m["msg_id"]) for m in mails] == [True, True, False]      # the third is read by the next scan
+
+
+def _says_the_cap_and_kept_two_replies(out, mails):
+    assert f"⏸  {llm.CallCapReached(2)}\n   What was read is saved. Run it again: nothing is read twice." in out
+    assert "after the reset" not in out and "✗" not in out
+    assert [j["status"] for j in store.load_jobs()] == ["rejected", "rejected", "waiting"]
+    assert [db.is_seen(m["msg_id"]) for m in mails] == [True, True, False]
+
+
+@pytest.mark.parametrize("command", [["sync"], ["responses", "--scan"]])
+def test_a_command_line_scan_stops_at_the_cap_and_the_next_one_reads_only_the_rest(isolate_data, monkeypatch, capsys, command):
+    import status
+    config.ensure_dirs()
+    mails = _three_replies(monkeypatch)
+    calls = _claude_counted(monkeypatch, 2, lambda system: _REJECTED)
+    monkeypatch.setattr(sys, "argv", ["status.py", *command])
+    assert status.main() == 3
+    assert len(calls) == 2
+    _says_the_cap_and_kept_two_replies(capsys.readouterr().out, mails)
+    assert db.add_try(mails[2]["msg_id"]) == 1, "the mail that met the cap had used no try"
+    assert status.main() == 0                                          # a new run, with a count of its own
+    assert len(calls) == 3, "only the mail that was not read is asked about"
+    assert [j["status"] for j in store.load_jobs()] == ["rejected"] * 3
+
+
+def test_a_command_line_scan_stopped_by_the_limit_still_names_the_reset(isolate_data, monkeypatch, capsys):
+    import status
+    config.ensure_dirs()
+    _three_replies(monkeypatch)
+    _windows(five=0.99)
+    monkeypatch.setattr(sys, "argv", ["status.py", "sync"])
+    assert status.main() == 3
+    assert "What was read is saved. Run it again after the reset: nothing is read twice." in capsys.readouterr().out
+
+
+def test_the_weekly_email_step_stops_at_the_cap_and_its_log_says_so(isolate_data, monkeypatch, tmp_path):
+    config.ensure_dirs()
+    mails = _three_replies(monkeypatch)
+    calls = _claude_counted(monkeypatch, 2, lambda system: _REJECTED)
+    log = tmp_path / "weekly.log"
+    assert weekly.WeeklyRun(log, [("email analysis", weekly.command_step("status", ["sync", "--summary"]))]).run() == 3
+    assert len(calls) == 2
+    text = log.read_text(encoding="utf-8")
+    _says_the_cap_and_kept_two_replies(text, mails)
+    assert "(email analysis ended with code 3)" in text and "Traceback" not in text
 
 
 def test_the_window_scoring_again_stops_at_the_cap_and_keeps_the_new_scores(bridge, qapp, monkeypatch):

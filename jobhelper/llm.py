@@ -289,6 +289,7 @@ class RunCalls:
 
     def __init__(self, cap: int | None = None) -> None:
         self.cap, self.made = CALLS_PER_RUN if cap is None else cap, 0
+        self.refused = ""               # why a call was refused, or "": a step may keep its work and not raise the stop
         self._outer: RunCalls | None = None
 
     def __enter__(self) -> RunCalls:
@@ -302,7 +303,9 @@ class RunCalls:
     def spend(self) -> None:
         """Count one call, or raise CallCapReached when the run has made all it may."""
         if self.made >= self.cap:
-            raise CallCapReached(self.cap)
+            stop = CallCapReached(self.cap)
+            self.refused = str(stop)
+            raise stop
         self.made += 1
 
     @classmethod

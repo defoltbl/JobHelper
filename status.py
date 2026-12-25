@@ -109,7 +109,7 @@ def cmd_retailor(args) -> int:
             return 0
 
     stopped = ""
-    with llm.RunCalls():                                         # one cap of calls to Claude for all the jobs
+    with llm.RunCalls() as run_calls:                            # one cap of calls to Claude for all the jobs
         for job in targets:
             try:
                 done = agent3_letters.generate_for(job, cv_text=cv_text, cv_path=cv_path,
@@ -119,6 +119,7 @@ def cmd_retailor(args) -> int:
                 break
             tag = ", ".join(k for k, v in done.items() if v) or "nothing new"
             print(f"  {job['title']} @ {job['company']}: {tag}")
+    stopped = stopped or run_calls.refused                       # the cap met in the last job: generate_for keeps its CV
     store.save_jobs(jobs)
     agent4_tracker.render_all(jobs)
     if stopped:
@@ -144,7 +145,7 @@ def mail_problem(error: Exception) -> str:
 
 class Stopped(Exception):
     """A command that cannot go on and has already said why. `code` is what the command returns: 1 when it failed,
-    3 when Claude's limit stopped it (what was done is saved)."""
+    3 when Claude's limit or the run's cap of calls stopped it (what was done is saved)."""
 
     def __init__(self, code: int) -> None:
         super().__init__(code)
@@ -172,13 +173,15 @@ def _keep_what_was_read(jobs: list) -> bool:
 
 
 def scan_inbox(jobs: list, days: int):
-    """Read the replies (read-only) the way every command here does. Claude's limit: what was read is saved, and the
-    command stops with 3; a mailbox problem: one sentence, and 1."""
+    """Read the replies (read-only) the way every command here does, under one cap of calls to Claude. Claude's limit or
+    the cap: what was read is saved, and the command stops with 3; a mailbox problem: one sentence, and 1."""
     try:
-        return agent5_responses.process_inbox(jobs, lookback_days=days)
-    except llm.LimitReached as e:
+        with llm.RunCalls():
+            return agent5_responses.process_inbox(jobs, lookback_days=days)
+    except (llm.LimitReached, llm.CallCapReached) as e:
         saved = _keep_what_was_read(jobs)
-        print(f"⏸  {e}" + ("\n   What was read is saved. Run it again after the reset: nothing is read twice." if saved else ""))
+        when = " after the reset" if isinstance(e, llm.LimitReached) else ""       # the cap has no reset to wait for
+        print(f"⏸  {e}" + (f"\n   What was read is saved. Run it again{when}: nothing is read twice." if saved else ""))
         raise Stopped(3) from e
     except llm.CallTimedOut as e:
         saved = _keep_what_was_read(jobs)
