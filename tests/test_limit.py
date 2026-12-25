@@ -911,6 +911,92 @@ def test_an_email_scan_or_a_scoring_again_says_the_cap_plainly(bridge, qapp, mon
     assert _run_until(bridge, qapp, lambda: not bridge._running)
 
 
+# The runs below count real calls: only the last step before Claude (llm._ask_async) is pretended, so each call goes
+# through llm.ask and is spent from the run's own count. One call too many would show in `calls`.
+def _claude_counted(monkeypatch, cap, answer):
+    """Claude that answers `answer(system)`, under a cap of `cap` calls per run; returns the calls it got."""
+    calls = []
+
+    async def ask(prompt, system, model):
+        calls.append(system)
+        return answer(system), {"input_tokens": 1}
+
+    monkeypatch.setattr(llm, "_ask_async", ask)
+    monkeypatch.setattr(llm, "CALLS_PER_RUN", cap)
+    return calls
+
+
+def _scored_ten(system):
+    return '{"match_score": 10, "match_reason": "x"}'
+
+
+def test_the_command_line_search_stops_at_the_cap_says_so_and_keeps_what_was_scored(isolate_data, monkeypatch, capsys):
+    """The CV analysis and the scoring share one count: with 3 calls, the CV and two of three jobs."""
+    config.ensure_dirs()
+    (config.CV_DIR / "cv.txt").write_text("Robin Example. Junior developer. Python, SQL and Git in student projects.",
+                                          encoding="utf-8")
+    profile = '{"seniority": "junior", "search_queries": ["dev"], "target_roles": ["Developer"]}'
+    calls = _claude_counted(monkeypatch, 3, lambda system: profile if system == agent1_cv.SYSTEM else _scored_ten(system))
+    monkeypatch.setattr(bridge_runs.agent2_search, "search", lambda queries, **kw: _jobs(3))
+    monkeypatch.setattr(sys, "argv", ["run.py", "--where", "Brno", "--no-letters-import", "--no-tailor-cv"])
+    assert run.main() == 1
+    assert len(calls) == 3 and calls[0] == agent1_cv.SYSTEM
+    assert str(llm.CallCapReached(3)) in capsys.readouterr().out
+    assert [j["match_score"] for j in store.load_jobs()] == [10, 10, None]
+
+
+def test_regenerating_documents_counts_each_real_call_to_claude(isolate_data, monkeypatch, capsys):
+    import status
+    config.ensure_dirs()
+    store.save_jobs([store.new_job(id=i, title="Dev", company=f"Co{i}", status="letter_ready", match_score=90) for i in ("a", "b", "c")])
+    monkeypatch.setattr(agent1_cv, "find_cv", lambda: None)             # no CV: one call writes one job's letter
+    calls = _claude_counted(monkeypatch, 2, lambda system: "Dear team,\n\nI would like to apply.\n\nRegards")
+    monkeypatch.setattr(sys, "argv", ["status.py", "retailor"])
+    assert status.main() == 3
+    assert len(calls) == 2
+    out = capsys.readouterr().out
+    assert "⏸" in out and str(llm.CallCapReached(2)) in out
+    written = [j.get("cover_letter_file") for j in store.load_jobs()]
+    assert written[0] and written[1] and not written[2]
+    assert all((config.LETTERS_DIR / name).exists() for name in written[:2])
+
+
+def test_the_window_email_scan_stops_at_the_cap_and_keeps_the_replies_it_read(bridge, qapp, monkeypatch):
+    companies = ["Northwind", "Bluefin", "Orchard"]
+    store.save_jobs([store.new_job(id=c.lower(), title="Developer", company=c, status="waiting") for c in companies])
+    mails = [{"msg_id": f"<{c}@x>", "date": "Mon, 5 Oct 2026 10:00:00 +0200", "sender": f"hr@{c.lower()}.com",
+              "subject": f"Your application to {c}", "body": "About your application.", "was_html_only": False}
+             for c in companies]
+    monkeypatch.setattr(email_client, "fetch_recent", lambda days=None: email_client.Fetched(mails))
+    monkeypatch.setattr(config, "has_imap", lambda: True)
+    calls = _claude_counted(monkeypatch, 2, lambda system: '{"is_response": true, "stage": "rejection", "role": "Developer"}')
+    finished = []
+    bridge.runFinished.connect(lambda mode, summary: finished.append((mode, summary)))
+    assert bridge.scanEmail()["ok"] is True
+    assert _run_until(bridge, qapp, lambda: bool(finished))
+    assert _run_until(bridge, qapp, lambda: not bridge._running)
+    assert len(calls) == 2
+    assert finished == [("scan", str(llm.CallCapReached(2)))]
+    assert [j["status"] for j in store.load_jobs()] == ["rejected", "rejected", "waiting"]
+    assert [db.is_seen(m["msg_id"]) for m in mails] == [True, True, False]      # the third is read by the next scan
+
+
+def test_the_window_scoring_again_stops_at_the_cap_and_keeps_the_new_scores(bridge, qapp, monkeypatch):
+    jobs = _jobs(3)
+    for job in jobs:
+        job["match_score"] = 70
+    store.save_jobs(jobs)
+    calls = _claude_counted(monkeypatch, 2, _scored_ten)
+    finished = []
+    bridge.runFinished.connect(lambda mode, summary: finished.append((mode, summary)))
+    assert bridge.rescoreAll()["ok"] is True
+    assert _run_until(bridge, qapp, lambda: bool(finished))
+    assert _run_until(bridge, qapp, lambda: not bridge._running)
+    assert len(calls) == 2
+    assert finished == [("rescore", str(llm.CallCapReached(2)))]
+    assert [j["match_score"] for j in store.load_jobs()] == [10, 10, 70]
+
+
 def test_the_guide_names_the_cap_the_code_has():
     guide = (Path(__file__).resolve().parent.parent / "docs" / "GUIDE.md").read_text(encoding="utf-8")
     assert f'"This run asked Claude {llm.CALLS_PER_RUN} times' in guide
