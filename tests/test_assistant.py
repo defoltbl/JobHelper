@@ -1668,6 +1668,15 @@ def test_the_dates_of_a_job_go_into_its_row_in_the_form_the_field_takes():
     assert [(f["n"], f["value"]) for f in filled_first["fill"]] == [(3, "Evening School"), (4, "Tutor")], "a row that is filled is still a row: asking twice does not repeat a job"
 
 
+def test_the_app_s_own_words_about_a_gap_are_never_typed_into_a_form(monkeypatch):
+    """"Notice period: not stated" is a line the app writes for Claude: an answer "not stated" stood in it and was filled in."""
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **kw: {"choices": [
+        {"n": 1, "answer": "not stated"}, {"n": 2, "answer": "Not stated - do not mention a start date"}, {"n": 3, "answer": "Czechia"}]})
+    choices = [{"n": n, "kind": "text", "label": label, "options": []} for n, label in ((1, "Notice"), (2, "Start"), (3, "Where"))]
+    assert "not stated" in form_choices.facts_block(CV, {"country": "Czechia"}, None), "Claude is still told what is missing"
+    assert form_choices.decide(choices, CV, {"country": "Czechia"}, None) == {3: "Czechia"}
+
+
 def test_words_for_a_field_the_app_does_not_know_must_stand_in_the_cv(monkeypatch):
     monkeypatch.setattr(llm, "ask_json", lambda prompt, **kw: {"choices": [{"n": 1, "answer": "Python"}, {"n": 2, "answer": "Rust"}, {"n": 3, "answer": "I am a great analyst with SQL."},
                                                                            {"n": 4, "answer": "Czechia"}]})

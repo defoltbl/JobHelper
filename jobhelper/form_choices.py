@@ -151,7 +151,8 @@ def decide(choices: list[dict[str, Any]], cv_text: str, mine: dict[str, str], jo
                                       **llm.posting_parts(job, "not stated"), fields=llm.untrusted("questions", "\n".join(lines))),
                         system=SYSTEM, tag="form_answers")
     by_n = {c["n"]: c for c in todo}
-    backing = _norm(cv_text + "\n" + facts)
+    # "Notice period: not stated" is the app's own line about a gap: its words back no answer ("not stated" in a form)
+    backing = _norm(cv_text + "\n" + "\n".join(line for line in facts.splitlines() if "not stated" not in line))
     out: dict[int, str] = {}
     for item in (data.get("choices") if isinstance(data, dict) else None) or []:
         if not isinstance(item, dict) or not isinstance(item.get("n"), int) or item["n"] not in by_n \
