@@ -52,7 +52,7 @@ def applied_on_import(job: dict[str, Any]) -> bool:
 
 def board_of(job: dict[str, Any]) -> str:
     """"linkedin", "jobs.cz": the board a posting came from, as the lists' Source column shows it ('' when unknown)."""
-    return (job.get("source") or "").split("/")[0]
+    return str(job.get("source") or "").split("/")[0]
 
 
 class JobsBusy(RuntimeError):

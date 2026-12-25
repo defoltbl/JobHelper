@@ -50,7 +50,7 @@ def role_type(title: str) -> str:
 
 
 def _source(job: dict[str, Any]) -> str:
-    src = (job.get("source") or "").split("/")[0]
+    src = store.board_of(job)
     return {"manual": "your own applications", "email": "found through emails", "": "unknown"}.get(src, src)
 
 

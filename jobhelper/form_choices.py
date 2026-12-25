@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from . import config, details, filters, form_fill, llm, places
+from . import config, details, filters, form_fill, llm, places, store
 
 MAX_CHOICES = 12
 CHECK = "Chosen for you: check it."
@@ -98,7 +98,7 @@ def settle(choice: dict[str, Any], mine: dict[str, str], job: dict[str, Any] | N
         if found:
             return found
     if job and _HEARD.search(_norm(choice.get("label"))):
-        source = _norm(str(job.get("source") or "").split("/")[0])
+        source = _norm(store.board_of(job))
         for word in [w for w in re.findall(r"[a-z]{4,}", source)] + (["linkedin"] if "linkedin" in str(job.get("url") or "").lower() else []):
             found = [o for o in options if word in _norm(o).replace(" ", "")]
             if len(found) == 1:
@@ -111,7 +111,7 @@ def facts_block(cv_text: str, mine: dict[str, str], job: dict[str, Any] | None) 
     for key, label in (("country", "Lives in"), ("notice_period", "Notice period")):
         lines.append(f"- {label}: {mine.get(key) or config.NOT_STATED}")
     lines += details.facts(mine)                    # every job (which ones are current), every degree, the salary
-    source = str((job or {}).get("source") or "").split("/")[0].strip()
+    source = store.board_of(job or {}).strip()
     lines.append(f"- Found the posting on: {source or config.NOT_STATED}")
     return "\n".join(lines)[:config.MAX_CV_IN_PROMPT]   # as much as the CV beside it: a details file changed by hand stays bounded
 

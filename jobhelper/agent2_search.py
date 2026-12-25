@@ -282,7 +282,7 @@ _NO_SECOND_READ = ("jooble.org",)
 def refetch_description(job: dict[str, Any]) -> str:
     """Read one posting's text again from its board ('' if it still cannot be read).
     A first read can fail for a moment (the board answers too many requests with nothing)."""
-    url, source = job.get("url") or "", (job.get("source") or "").split("/")[0]
+    url, source = job.get("url") or "", store.board_of(job)
     try:
         host = (urlparse(url).hostname or "").lower()
 
@@ -390,7 +390,7 @@ def _with_earlier(rows: list[dict[str, Any]], failed: list[str], jobs: list[dict
         return (row.get("job") or {}).get("id") or row.get("url") or (row.get("title"), row.get("company"))
 
     def from_failed(row):
-        source = str(row.get("source") or (row.get("job") or {}).get("source") or "").split("/")[0]
+        source = store.board_of(row if row.get("source") else row.get("job") or {})
         return any(entry.covers(source, str(row.get("company") or "")) for entry in unread)
     have = {key(r) for r in rows} | {j.get("id") for j in jobs}
     return rows + [r for r in load_dropped()["rows"] if key(r) not in have and from_failed(r)]   # save_dropped keeps
