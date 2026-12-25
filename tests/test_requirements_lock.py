@@ -1,4 +1,6 @@
 """The locks must pin every package by exact version and SHA-256, and the app is built only from them."""
+import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -13,7 +15,8 @@ try:
 finally:
     sys.path.remove(str(ROOT / "scripts"))
 
-APP, BUILD = lock_requirements.APP, lock_requirements.BUILD
+APP, BUILD, CHECK = lock_requirements.APP, lock_requirements.BUILD, lock_requirements.CHECK
+every_lock = pytest.mark.parametrize("lock", [APP, BUILD, CHECK], ids=["app", "build", "check"])
 
 
 def _wanted(requirements: Path) -> list[str]:
@@ -25,7 +28,7 @@ def _wanted(requirements: Path) -> list[str]:
     return names
 
 
-@pytest.mark.parametrize("lock", [APP, BUILD], ids=["app", "build"])
+@every_lock
 def test_every_line_is_pinned_with_a_hash(lock):
     text = lock.path.read_text(encoding="utf-8")
     body = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
@@ -35,7 +38,7 @@ def test_every_line_is_pinned_with_a_hash(lock):
     assert not any(">=" in ln or "~=" in ln for ln in body)
 
 
-@pytest.mark.parametrize("lock", [APP, BUILD], ids=["app", "build"])
+@every_lock
 def test_every_direct_requirement_is_locked(lock):
     missing = [name for name in _wanted(lock.requirements) if name not in lock.names()]
     assert not missing, f"run scripts/lock_requirements.py - not locked: {missing}"
@@ -49,6 +52,20 @@ def test_the_build_tools_are_locked_and_can_be_installed_beside_the_app():
     assert {"pyinstaller", "setuptools", "macholib"} <= BUILD.names()
     assert not APP.names() & BUILD.names(), "a package in both locks: pip refuses to install the two together"
     assert f"-r {APP.path.name} -r {BUILD.path.name}" in BUILD.path.read_text(encoding="utf-8")
+
+
+def test_the_check_tools_are_locked_and_can_be_installed_beside_the_app_and_the_build_tools():
+    assert "pyflakes" in CHECK.names()
+    assert not CHECK.names() & (APP.names() | BUILD.names()), "a package in two locks: pip refuses to install them together"
+    assert f"-r {APP.path.name} -r {CHECK.path.name}" in CHECK.path.read_text(encoding="utf-8")
+
+
+def test_ci_installs_nothing_without_a_hash():
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    installs = [ln.strip() for ln in workflow.splitlines() if re.search(r"\bpip3? .*\binstall\b", ln)]
+    checked = [ln for ln in installs if "--require-hashes" in ln.split()]
+    assert any(f"-r {CHECK.path.name}" in ln for ln in checked)
+    assert [ln for ln in installs if ln not in checked] == ["python -m pip install --upgrade pip"]
 
 
 def test_a_lock_made_beside_another_leaves_out_what_that_one_pins(tmp_path):
@@ -198,6 +215,27 @@ def test_an_empty_resolve_leaves_the_old_lock(tmp_path, monkeypatch):
         lock.write()
     assert lock.path.read_text(encoding="utf-8") == "old lock\n"
     assert list(tmp_path.glob("*.part")) == []
+
+
+def test_the_persons_pip_settings_never_reach_the_lock(tmp_path, monkeypatch):
+    monkeypatch.setenv("PIP_INDEX_URL", "https://index.example/simple")
+    monkeypatch.setenv("PIP_CONFIG_FILE", str(tmp_path / "pip.conf"))
+    lock = lock_requirements.Lock(tmp_path / "r.txt", tmp_path / "r.lock")
+    calls = []
+
+    def pip(args, **kwargs):
+        calls.append(args)
+        env = kwargs.get("env") or os.environ      # no env given: pip gets this process's own
+        assert {name: value for name, value in env.items() if name.startswith("PIP_")} == {"PIP_CONFIG_FILE": os.devnull}
+        assert "--isolated" in args and env["PATH"] == os.environ["PATH"]
+        if "--report" in args:
+            Path(args[args.index("--report") + 1]).write_text(json.dumps({"install": [
+                {"metadata": {"name": "tool", "version": "1.0"},
+                 "download_info": {"archive_info": {"hashes": {"sha256": "c" * 64}}}}]}), encoding="utf-8")
+        return type("Done", (), {"stdout": ""})
+    monkeypatch.setattr(lock_requirements.subprocess, "run", pip)
+    assert lock.write() == 1
+    assert ["freeze" in args for args in calls] == [True, False] and "install" in calls[1]
 
 
 def test_a_failed_write_leaves_the_old_lock_and_no_part_file(tmp_path, monkeypatch):
