@@ -680,6 +680,15 @@ def test_a_sentence_the_letter_loses_is_named_in_the_job_window(isolate_data, mo
     assert len(job["letter_cut"]) == cover_letter.LetterNotes.MOST and job["letter_cut"][-1] == "the letter is now short: 9 words"
 
 
+def test_every_note_a_letter_is_named_for_has_its_words(isolate_data):
+    """The kinds LetterNotes looks for are the ones KINDS puts in words; letter_cut comes from the cut itself (note_cut)."""
+    notes = cover_letter.LetterNotes({"company": "Acme", "description": ""}, ["I build tools in Python."], _master_text())
+    assert set(notes._found) == set(cover_letter.LetterNotes.KINDS) - {"letter_cut"}
+    job = {"cover_letter_file": "L.docx", **{key: ["old"] for key in cover_letter.LetterNotes.KINDS}}
+    notes.put_on(job)
+    assert job == {"cover_letter_file": "L.docx", "letter_cut": ["old"]}, "the check of the text leaves the note of the cut alone"
+
+
 def test_every_unbacked_term_of_a_sentence_is_named_in_each_note(isolate_data):
     """#149 L4: Save, the draft retry and the cut note named only the first term of a sentence that claimed two."""
     posting = "We schedule our jobs with Airflow and load them into Snowflake."
