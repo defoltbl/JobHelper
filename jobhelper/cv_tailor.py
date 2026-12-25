@@ -663,8 +663,7 @@ def tailor(job: dict[str, Any], cv_text: str, master_path) -> str:
                      for s in independence_unbacked(profile, master_profile)]
         if not problems:
             break
-        feedback = "\nYour previous draft was rejected. Fix these problems:\n" + \
-                   "\n".join(f"- {p}" for p in problems) + "\n"
+        feedback = claims.rejected(problems, "draft")
 
     profile, skills = enforce(profile, skills, unverified, cv_text)
     skills = shape.fit(skills)
