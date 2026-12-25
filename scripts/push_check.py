@@ -5,17 +5,18 @@
     python scripts/push_check.py --repo PATH          # check another repository (a bare copy too)
     python scripts/push_check.py --install-hook       # run the check by itself before every git push
 
-The check looks at every commit that a push would send, and at every file in those commits
-(also inside Word files and PDFs). It stops the push when it finds:
+The check looks at every commit that a push would send, at every file in those commits
+(also inside Word files and PDFs), and at the message and tagger of every annotated tag that it
+would send. Without a push it asks each remote which tags it has. It stops the push when it finds:
 
 - a personal detail of the owner: the name, an email address, a phone number or a profile
   address. They are read at run time from the master CV and the mailbox settings in the data
   home (and from push_check_words.txt there, one word per line), so the list itself is never
   in the repository. Allowed: the README's "## Author" section and the copyright line of LICENSE.md
-  ("Copyright (c) …" or "Required Notice: Copyright …");
+  ("Copyright (c) …" or "Required Notice: Copyright …"), and the name of an author, committer or tagger;
 - a secret: an API key, a token, a password, a private key;
-- an author or committer email that is not a GitHub noreply address;
-- an assistant credit line in a commit message;
+- an author, committer or tagger email that is not a GitHub noreply address;
+- an assistant credit line in the message of a commit or a tag;
 - the data folder or a .env file.
 
 What it reports names the kind and the place, never the private word itself. Each run says which kinds of
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import os
 import re
 import shlex
 import subprocess
@@ -64,7 +66,8 @@ UNREADABLE = "a Word file or PDF that could not be read (it may hide a personal 
 CREDIT = re.compile(r"(?im)^\s*(co-authored-by:|.*generated with \[?claude code)")
 SKIP = (".png", ".jpg", ".icns", ".wav", ".lock", ".ico")        # endings are compared in small letters ("Letter.DOCX")
 DOCUMENTS = (".docx", ".pdf")
-GIT_TOO_OLD = "Git 2.50 or newer is needed to read the file names of a push"
+GIT_TOO_OLD = ("Git 2.50 or newer is needed to read the file names of a push. See yours with `git --version`; update it with "
+               "macOS Software Update (Command Line Tools) or `brew install git`")
 REF_UNREAD = "git named a branch to push in a way the check does not know (update this script or git)"
 
 
@@ -213,6 +216,7 @@ class PushCheck:
     """Everything a push would publish, checked against the rules above."""
 
     LICENCE_FILES = ("LICENSE.md", "LICENSE")      # the licence, and its name in older commits
+    REMOTE_SECONDS = 20                            # how long one remote may take to list its tags
 
     def __init__(self, repo: Path, private: PrivateWords) -> None:
         self._repo = Path(repo)
@@ -222,8 +226,8 @@ class PushCheck:
         self._skipped_in_word = 0
         self._secrets = {kind: re.compile(rx) for kind, rx in SECRETS.items()}
 
-    def _git(self, *args: str, binary: bool = False, stdin: bytes | None = None):
-        done = subprocess.run(["git", "-C", str(self._repo), *args], input=stdin, capture_output=True)
+    def _git(self, *args: str, binary: bool = False, stdin: bytes | None = None, **run):
+        done = subprocess.run(["git", "-C", str(self._repo), *args], input=stdin, capture_output=True, **run)
         if done.returncode:
             raise RuntimeError(done.stderr.decode("utf-8", "ignore").strip() or f"git {' '.join(args)} failed")
         return done.stdout if binary else done.stdout.decode("utf-8", "ignore")
@@ -256,19 +260,69 @@ class PushCheck:
             out += self._git("rev-list", *spec).split()
         return list(dict.fromkeys(out))
 
+    def tags(self, ranges: list[tuple[str, str]] | None = None) -> list[str]:
+        """The tag objects to check, also those on a commit that is public already: the annotated tags among the pairs,
+        or without a push every one no remote has. A lightweight tag is only a name for its commit."""
+        if ranges is not None:
+            known = {ZERO} | {remote for _local, remote in ranges}      # a deleted ref, or what the remote has there
+            return [local for local, _remote in ranges
+                    if local not in known and self._git("cat-file", "-t", local).strip() == "tag"]
+        refs = [line.split() for line in self._git("for-each-ref", "--format=%(objectname) %(objecttype)", "refs/tags").splitlines()]
+        own = [sha for sha, kind in refs if kind == "tag"]
+        public = self._remote_tags() if own else set()
+        return [sha for sha in own if sha not in public]
+
+    def _remote_tags(self) -> set[str]:
+        """The tag objects the remotes have. Git keeps no copy of a remote's tags, so each remote is asked, without a
+        question to the person. One that does not answer adds none: its tags are then checked again, the safe side."""
+        ssh = os.environ.get("GIT_SSH_COMMAND") or self._git("config", "--default", "ssh", "--get", "core.sshCommand").strip()
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "GIT_SSH_COMMAND": f"{ssh} -o BatchMode=yes"}
+        found: set[str] = set()
+        for remote in self._git("remote").splitlines():
+            try:
+                listed = self._git("ls-remote", "--tags", remote, env=env, timeout=self.REMOTE_SECONDS)
+            except (RuntimeError, subprocess.TimeoutExpired):
+                continue
+            found |= {line.split("\t")[0] for line in listed.splitlines()}
+        return found
+
     # ── the checks ───────────────────────────────────────────────────────────
     def check_commit(self, sha: str) -> list[Finding]:
-        found = []
         author, committer, message = self._git("show", "-s", "--format=%ae%x00%ce%x00%B", sha).split("\x00", 2)
-        short = sha[:9]
-        for who, email in (("author", author), ("committer", committer)):
-            if not email.strip().endswith(NOREPLY):
-                found.append(Finding(f"the {who} email is not a GitHub noreply address", f"commit {short}"))
-        if CREDIT.search(message):
-            found.append(Finding("an assistant credit line in the message", f"commit {short}"))
-        if self._private.found_in(message):
-            found.append(Finding("a personal detail in the message", f"commit {short}"))
+        where = f"commit {sha[:9]}"
+        return (self._check_email("author", author, where) + self._check_email("committer", committer, where)
+                + self._check_message(message, where))
+
+    def check_tag(self, sha: str) -> list[Finding]:
+        """A tag object, and the tag under it when it is a tag of a tag."""
+        head, _, message = self._git("cat-file", "tag", sha).partition("\n\n")
+        name = re.search(r"(?m)^tag (.*)", head)[1]
+        where = f"tag {name}"
+        found = self._check_message(message, where)
+        if tagger := re.search(r"(?m)^tagger (?:.*<(.*)>)?", head):      # very old tags have no such line
+            found += self._check_email("tagger", tagger[1] or "", where)
+        if self._private.found_in(name):
+            found.append(Finding("a personal detail in the name of a tag", where))
+        if inner := re.match(r"object (\w+)\ntype tag\n", head):
+            found += self.check_tag(inner[1])
         return found
+
+    @staticmethod
+    def _check_email(who: str, email: str, where: str) -> list[Finding]:
+        return [] if email.strip().endswith(NOREPLY) else [Finding(f"the {who} email is not a GitHub noreply address", where)]
+
+    def _check_message(self, message: str, where: str) -> list[Finding]:
+        """The message of a commit or a tag."""
+        kinds = self._secrets_in(message)
+        if CREDIT.search(message):
+            kinds.append("an assistant credit line")
+        if self._private.found_in(message):
+            kinds.append("a personal detail")
+        return [Finding(f"{kind} in the message", where) for kind in kinds]
+
+    def _secrets_in(self, text: str) -> list[str]:
+        """The kinds of secret the text holds."""
+        return [kind for kind, rx in self._secrets.items() if any(self._random(m) for m in rx.finditer(text))]
 
     def check_file(self, path: str, data: bytes) -> list[Finding]:
         if path == ".env" or path.endswith("/.env") or path.startswith("data/"):
@@ -280,10 +334,7 @@ class PushCheck:
         text = self._text_of(path, data)
         if text is None:
             return [Finding(UNREADABLE, path)]
-        found = []
-        for kind, rx in self._secrets.items():
-            if any(self._random(m) for m in rx.finditer(text)):
-                found.append(Finding(kind, path))
+        found = [Finding(kind, path) for kind in self._secrets_in(text)]
         lines = text.splitlines()
         allowed = self._allowed_lines(path, lines)
         for number, line in enumerate(lines, 1):
@@ -345,7 +396,7 @@ class PushCheck:
 
     def run(self, ranges: list[tuple[str, str]] | None = None) -> list[Finding]:
         commits = self.commits(ranges)
-        findings: list[Finding] = []
+        findings = [finding for sha in self.tags(ranges) for finding in self.check_tag(sha)]
         for sha in commits:
             findings += self.check_commit(sha)
         if commits:

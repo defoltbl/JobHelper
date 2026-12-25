@@ -7,7 +7,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 
 ## Unreleased
 
-- **Push check:** the push now stops when your master CV is set but cannot be read. It also stops when the CV has no clear name at its top, or when the Options do not open. The message says what to do. The check names the kinds of details it looks for. It counts the files it did not read. It needs Git 2.50 or newer. With no master CV the push still works. Before, an unreadable CV gave only a warning and the push went ahead.
+- **Push check:** the push now stops when your master CV is set but cannot be read. It also stops when the CV has no clear name at its top, or when the Options do not open. The message says what to do. The check names the kinds of details it looks for. It counts the files it did not read. It needs Git 2.50 or newer. With no master CV the push still works. Before, an unreadable CV gave only a warning and the push went ahead. It now also reads the message and the tagger's e-mail of a version tag. It now also looks for secrets in commit messages.
 - **Error messages:** the line on a job whose documents could not be written no longer shows a key or the end of a web address that can hold one. When files cannot be copied into the Library, the start-up message no longer lists their paths.
 - **Cover letters:** "I took over …" and "I took on …" now count as work that your CV must show. "I took a course" and "I took on a Kafka course" are still no claim. Before, "I took over the Kafka platform" gave no note.
 - **Form assistant:** a label that hides a word with one Chinese, Japanese or Korean sign ("Acc口unt") is now private. "LINEアカウント" and "LinkedInのURL" stay ordinary fields. Before, such a field could be filled or sent to Claude.
@@ -18,6 +18,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 - **Form assistant:** a short answer that only repeats the app's own words "not stated" is no longer typed into a form. Before, such an answer could be filled in when you had not given the fact.
 - **Claude's limit:** a short answer such as "No limit reached." or "I have reached your salary limit." is now kept as an answer. Before, the app took it for the usage limit and paused. The app now also knows Claude's other limit messages, such as "You're out of extra usage" and "You've hit your org's monthly spend limit". Before, such a message could be saved as the answer.
 - **Weekly run:** a key that a step prints in two parts is now hidden in the log too. Before, only a key printed in one part was hidden.
+- **Command line:** reading your email from the command line and in the weekly run now stops when one run asked Claude too many times. It says so and keeps what was read, and the next scan reads the rest. Writing documents again from the command line (`retailor`) no longer says it finished when this stop comes at the last letter. Before, there was no stop there.
 
 ## 1.4.0 – 19 December 2026
 

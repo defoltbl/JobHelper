@@ -492,7 +492,8 @@ shows the reset time. When the person presses **Resume**, the run continues from
 A signed-out Claude (`llm.SignedOut`) also stops the run. The run saves its work and tells the
 person to log in again. The job keeps its try. The limit notice as the whole answer is the limit
 too. Each run counts its calls (`llm.RunCalls`). At `llm.CALLS_PER_RUN` calls, the run stops
-(`llm.CallCapReached`) and saves its work.
+(`llm.CallCapReached`) and saves its work. An email scan from the command line or in the weekly
+run does the same (`status.scan_inbox`).
 
 ![The limit is a state, not an error](img/code_limit.png)
 
@@ -605,18 +606,26 @@ Table 6.4 lists the programs from outside that the app uses, and what it does wi
 no remote branch has yet. Before the first push, this is the whole history. A commit on GitHub is
 public already, also the commit that GitHub makes when it squashes a pull request. As git's pre-push
 hook, it examines the commits of the branches that the push sends. To install the hook, use
-`python scripts/push_check.py --install-hook`. The hook stops the push when it finds one of these
-problems:
+`python scripts/push_check.py --install-hook`.
+
+The check also examines annotated tags, also a tag on a commit that is public already. As the hook,
+it reads the tags that the push sends. When you start the check yourself, it reads the annotated
+tags that no remote has. It asks each remote with `git ls-remote`. If a remote does not answer, the
+check reads the tag again.
+
+The hook stops the push when it finds one of these problems:
 
 - A personal detail of the owner: the name, an email address, a phone number or a profile address.
   The check reads them from the master CV and the mailbox settings in the data home. It also reads
   `push_check_words.txt` there, with one word on each line. Thus the list is never in the repository.
   The owner can be named in two places only: the README's "Author" section and the copyright line
-  of `LICENSE.md`.
-- A secret: an API key, a token, a password or a private key. A value with fewer than 10 different
-  characters is a made-up test value and does not count.
-- An author or committer email that is not a GitHub noreply address.
-- An assistant credit line in a commit message.
+  of `LICENSE.md`. The name of an author, a committer or a tagger is allowed too. The check looks
+  for these details also in commit messages, tag messages and tag names.
+- A secret in a file, a commit message or a tag message: an API key, a token, a
+  password or a private key. A value with fewer than 10 different characters is a made-up test
+  value and does not count.
+- An author, committer or tagger email that is not a GitHub noreply address.
+- An assistant credit line in the message of a commit or a tag.
 - The data folder or a `.env` file.
 
 The check also reads the text inside Word files and PDFs. The report gives the kind of problem and
@@ -637,7 +646,8 @@ what it could not read. It stops the push, and the message says what to do, when
 The check reads the file names with `git rev-list -z`. Thus it needs Git 2.50 or newer. Without a
 master CV (a contributor, CI), the push works, and a line says what was not checked. The check does
 not read pictures, sounds, lock files, or what a Word file holds besides its text. It says how many
-there were. Look at them yourself. The hook quotes its paths with `shlex`.
+there were. Look at them yourself. It does not read the file of a tag that points straight at a
+file. The hook quotes its paths with `shlex`.
 
 The check matches file endings in any case (`.DOCX` too). A hook line that it does not understand
 stops the push. In a printed place, a private word shows as "[hidden]".

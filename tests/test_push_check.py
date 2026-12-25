@@ -513,7 +513,9 @@ def test_a_git_without_nul_output_stops_the_check(owner_home, repo, monkeypatch,
             return subprocess.CompletedProcess(cmd, 129, b"", b"usage: git rev-list [<options>] <commit>... [--] [<path>...]\n")
         return real([part for part in cmd if part != "-z"], *args, **kwargs)
     monkeypatch.setattr(push_check.subprocess, "run", run)
-    assert push_check.GIT_TOO_OLD in _refused(_main(repo, capsys))
+    out = _refused(_main(repo, capsys))
+    assert "would publish – Git 2.50 or newer is needed" in out and "`git --version`" in out
+    assert "Software Update (Command Line Tools) or `brew install git`. Nothing was pushed." in out
 
 
 def test_the_output_counts_the_files_that_were_not_read(owner_home, repo, capsys):
@@ -560,3 +562,141 @@ def test_the_hook_quotes_every_path(tmp_path):
     command = hook.read_text().splitlines()[-1]
     assert shlex.split(command) == ["exec", sys.executable, str(ROOT / "scripts" / "push_check.py"), "--hook", "--repo",
                                     _git(odd, "rev-parse", "--absolute-git-dir")]
+
+
+# ── annotated tags ─────────────────────────────────────────────────────────────
+
+PRIVATE_EMAIL = "jordan.weber@private-mail.example"
+GITHUB_TOKEN = "gh" + "p_abcdefghijklmnopqrstuvwxyz123456"         # built in pieces: this file is pushed too
+
+
+@pytest.fixture
+def public(repo, tmp_path):
+    """The repository after its push: the remote (a local folder) has main, so a new tag brings no new commit."""
+    remote = tmp_path / "remote.git"
+    _git(tmp_path, "init", "-q", "--bare", str(remote))
+    _git(repo, "remote", "add", "origin", str(remote))
+    _git(repo, "push", "-q", "origin", "main")
+    return repo
+
+
+def _tag(repo, name="v1.2.0", message="Version 1.2.0", target="HEAD", email=NOREPLY):
+    _git(repo, "tag", "-a", name, "-m", message, target, email=email)
+    return _git(repo, "rev-parse", name)
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+@pytest.mark.parametrize("message, email, kind", [
+    ("Version 1.2.0", PRIVATE_EMAIL, "the tagger email is not a GitHub noreply address"),
+    ("Version 1.2.0\n\nCo-Authored-By: Someone <x@example.com>", NOREPLY, "an assistant credit line in the message"),
+    ("Thanks to Jordan", NOREPLY, "a personal detail in the message"),
+    (f"Made with {GITHUB_TOKEN}", NOREPLY, "a GitHub token in the message"),
+])
+def test_a_tag_on_a_public_commit_is_checked(public, by_hand, message, email, kind):
+    """The commit is on the remote already, so no commit is checked: the tag went out unread."""
+    tag = _tag(public, message=message, email=email)
+    assert _check(public, None if by_hand else [(tag, push_check.ZERO)]) == [f"{kind}: tag v1.2.0"]
+
+
+def test_a_secret_in_a_commit_message_stops_the_push(repo):
+    sha = _commit(repo, {"b.py": "x = 1\n"}, message=f"Use {GITHUB_TOKEN}")
+    assert _check(repo) == [f"a GitHub token in the message: commit {sha[:9]}"]
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+def test_the_tag_under_a_tag_is_checked(public, by_hand):
+    inner = _tag(public, "inner", "Thanks to Jordan")
+    outer = _tag(public, "outer", target=inner)
+    _git(public, "tag", "-d", "inner")                              # only the outer tag still leads to it
+    assert _check(public, None if by_hand else [(outer, push_check.ZERO)]) == ["a personal detail in the message: tag inner"]
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+def test_a_clean_tag_may_be_pushed(public, by_hand):
+    """The tagger's name is allowed, like the name of a commit's author."""
+    annotated = _tag(public)
+    _git(public, "tag", "light")
+    light = _git(public, "rev-parse", "light")
+    assert _check(public, None if by_hand else [(annotated, push_check.ZERO), (light, push_check.ZERO)]) == []
+
+
+def test_a_private_word_in_the_name_of_a_tag_is_found_and_hidden(owner_home, public, monkeypatch, capsys):
+    _cv(owner_home, "Jordan Weber\n")
+    tag = _tag(public, "for-jordan")
+    code, out = _hook(public, monkeypatch, capsys, f"refs/tags/for-jordan {tag} refs/tags/for-jordan {push_check.ZERO}")
+    assert code == 1 and "  - a personal detail in the name of a tag (1): tag for-[hidden]\n" in out
+
+
+def test_a_very_old_tag_without_a_tagger_is_read(public):
+    content = f"object {_git(public, 'rev-parse', 'HEAD')}\ntype commit\ntag v0.1\n\nThanks to Jordan\n"
+    done = subprocess.run(["git", "-C", str(public), "hash-object", "-t", "tag", "-w", "--literally", "--stdin"],
+                          input=content, capture_output=True, text=True, check=True)
+    assert _check(public, [(done.stdout.strip(), push_check.ZERO)]) == ["a personal detail in the message: tag v0.1"]
+
+
+def test_a_tag_that_is_deleted_or_already_there_sends_nothing(public):
+    tag = _tag(public, message="Thanks to Jordan")
+    assert _check(public, [(push_check.ZERO, tag)]) == [] and _check(public, [(tag, tag)]) == []
+
+
+def test_by_hand_a_tag_the_remote_has_is_not_checked_again(public):
+    _tag(public, message="Thanks to Jordan")
+    assert _check(public) == ["a personal detail in the message: tag v1.2.0"]
+    _git(public, "push", "-q", "origin", "v1.2.0")
+    assert _check(public) == []
+    _git(public, "tag", "-d", "v1.2.0")
+    _tag(public, message="Thanks to Weber")                         # the same name, another tag object
+    assert _check(public) == ["a personal detail in the message: tag v1.2.0"]
+
+
+def test_a_remote_that_does_not_answer_leaves_its_tags_checked(public, monkeypatch):
+    _tag(public, message="Thanks to Jordan")
+    _git(public, "push", "-q", "origin", "v1.2.0")
+    found = ["a personal detail in the message: tag v1.2.0"]
+    real = subprocess.run
+
+    def run(cmd, *args, **kwargs):
+        if "ls-remote" in cmd:
+            raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+        return real(cmd, *args, **kwargs)
+    with monkeypatch.context() as slow:
+        slow.setattr(push_check.subprocess, "run", run)
+        assert _check(public) == found
+    _git(public, "remote", "set-url", "origin", str(public / "gone.git"))
+    assert _check(public) == found
+
+
+@pytest.mark.parametrize("own", ["environment", "git config"])
+def test_a_remote_is_asked_with_the_persons_own_ssh_and_no_question(public, tmp_path, monkeypatch, own):
+    """A pretend ssh writes down how git started it and gives up: nothing leaves this Mac."""
+    seen, ssh = tmp_path / "seen.txt", tmp_path / "ssh.sh"
+    ssh.write_text(f'#!/bin/sh\necho "prompt=$GIT_TERMINAL_PROMPT $*" >> {shlex.quote(str(seen))}\nexit 1\n', encoding="utf-8")
+    ssh.chmod(0o755)
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    if own == "environment":
+        monkeypatch.setenv("GIT_SSH_COMMAND", shlex.quote(str(ssh)))
+    else:
+        _git(public, "config", "core.sshCommand", shlex.quote(str(ssh)))
+    _git(public, "remote", "set-url", "origin", "ssh://git.example/project.git")
+    assert _check(public) == [] and not seen.exists()               # no annotated tag: no remote is asked
+    _tag(public)
+    assert _check(public) == []
+    assert "prompt=0 " in seen.read_text() and "-o BatchMode=yes" in seen.read_text()
+
+
+def test_a_real_push_of_a_tag_is_stopped_by_the_hook(public, tmp_path):
+    home, remote = tmp_path / "home", tmp_path / "remote.git"
+    (home / "data" / "cv").mkdir(parents=True)
+    (home / "data" / "cv" / "cv.txt").write_text("Jordan Weber\n", encoding="utf-8")
+    push_check.install_hook(public)
+    _tag(public, "bad", "Thanks to Jordan")
+    _tag(public, "good")
+
+    def push(tag):
+        env = {"HOME": str(home), "JOBHELPER_HOME": str(home), "JOBHELPER_VAULT_BACKEND": "memory", "PATH": os.environ["PATH"]}
+        done = subprocess.run(["git", "-C", str(public), "push", "origin", tag], capture_output=True, text=True, env=env)
+        return done.returncode, done.stdout + done.stderr
+    code, out = push("bad")
+    assert code != 0 and "a personal detail in the message (1): tag bad" in out and _git(remote, "tag") == ""
+    code, out = push("good")
+    assert code == 0 and "may go ahead" in out and _git(remote, "tag") == "good"
