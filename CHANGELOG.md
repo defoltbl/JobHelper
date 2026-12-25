@@ -7,6 +7,8 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 
 ## Unreleased
 
+- **Push check:** the push now stops when your master CV is set but cannot be read. It also stops when the CV has no clear name at its top, or when the Options do not open. The message says what to do. The check names the kinds of details it looks for. It counts the files it did not read. It needs Git 2.50 or newer. With no master CV the push still works. Before, an unreadable CV gave only a warning and the push went ahead.
+- **Error messages:** the line on a job whose documents could not be written no longer shows a key or the end of a web address that can hold one. When files cannot be copied into the Library, the start-up message no longer lists their paths.
 - **Cover letters:** "I took over …" and "I took on …" now count as work that your CV must show. "I took a course" and "I took on a Kafka course" are still no claim. Before, "I took over the Kafka platform" gave no note.
 - **Form assistant:** a label that hides a word with one Chinese, Japanese or Korean sign ("Acc口unt") is now private. "LINEアカウント" and "LinkedInのURL" stay ordinary fields. Before, such a field could be filled or sent to Claude.
 - **Form assistant:** more French and Spanish fields for the card security code, the bank account, the birth date and place, and the maiden name are now private, with and without accents. Before, some of these fields could be filled or sent to Claude.

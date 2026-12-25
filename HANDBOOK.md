@@ -232,8 +232,9 @@ data/                your data; only the *.example.* files are in git
 - **The app is built only from locked packages.** PyInstaller puts into the app whatever its code can import from
   this Python, also a package some other tool brought along (Pillow came in that way through old pystray and pywebview
   installs). `build_app.BuildPackages` refuses a package in neither `requirements.lock` nor `requirements-build.lock`,
-  or at another version; pip and pyflakes are the only tools allowed beside them. `scripts/lock_requirements.py`
-  writes both locks, and the build lock leaves out what the app's lock pins, so pip takes the two together. The spec
+  or at another version; pip and the packages of `requirements-check.lock` (pyflakes, which CI installs from it) are the
+  only tools allowed beside them. `scripts/lock_requirements.py` writes the three locks and ignores the person's pip
+  settings. The build and check locks leave out what the app's lock pins, so pip takes each together with it. The spec
   leaves out setuptools (only cffi's compile step imports it), and `AppCheck` proves the app has none.
 - **Text from outside is data, never instructions.** An email, a job posting, a form's questions and a web page go to
   Claude only inside `llm.untrusted` tags, and each system prompt that receives them says `llm.POSTING_RULE` (the tags
@@ -244,7 +245,7 @@ data/                your data; only the *.example.* files are in git
   `SIGNED_OUT_LONGEST` characters: a mail summary that mentions "not logged in" never stops a scan); it gives the
   job's try back like the limit (#78). Claude's limit notice as the whole short answer (`llm._LIMIT_ANSWER`, at most
   `LIMIT_LONGEST` characters, exit code 0) is the limit, never an answer; "No limit reached." or "I have reached your …" is an answer. A run counts its calls (`llm.RunCalls`, opened by `RunSlots._begin_run`, `run.py`
-  and `status.py`) and stops at `llm.CALLS_PER_RUN` (`CallCapReached`, in `STOPS_A_RUN`); a call outside a run (one
+  and `status.py retailor`; `status.py sync` has no cap yet, an open point) and stops at `llm.CALLS_PER_RUN` (`CallCapReached`, in `STOPS_A_RUN`); a call outside a run (one
   job's Score again) is not counted (#145). An empty answer is `llm.EmptyAnswer` (the assistant still says "Claude gave no
   answer"); text saved as a document in the person's name passes `llm.document` (no empty answer, no short refusal,
   `llm.refused`, curly apostrophes too, not "I cannot wait"). Of the two JSON spans the longer one that parses wins:
@@ -376,7 +377,8 @@ data/                your data; only the *.example.* files are in git
   federation rule; checked 12 Nov 2026) plus two switches the bundled program knows (Google Cloud, a gateway), and the program reads none of the person's settings files
   (`llm.options_for`: `setting_sources=[]`; proven with one real call that sign-in still works). An error's text reaches
   the window only through `trouble.said` (scrubbed), and every line of the weekly log through `weekly.ScrubbedLog` (whole
-  lines only: a key printed in two parts is one line).
+  lines only: a key printed in two parts is one line). A guard in `tests/test_bridge.py` reads the syntax tree and fails
+  on raw error text; each allowed place is listed there with its reason.
   Do not add a second way to ask.
 - **A CV's sections are found by their headings, whatever they are called** (`cv_tailor.sections`):
   never by a fixed list of names, or another person's CV loses a section.
@@ -480,7 +482,7 @@ data/                your data; only the *.example.* files are in git
 - **One missing file in My details keeps the others** (`details.load` checks each file row on its own).
 - **Word files and PDFs hide text from `git grep`.** The first privacy check missed a real CV in
   `tests/fixtures/*.docx` because the text is zipped. `scripts/push_check.py` opens them, and the
-  pre-push hook runs it on every push. The repository will be public. It never passes what it could not read: a Word file or PDF it cannot open is a finding, git giving less than asked stops the push (#146), and an unreadable master CV is said in the output.
+  pre-push hook runs it on every push. The repository will be public. It never passes what it could not read: a Word file or PDF it cannot open is a finding, and git giving less than asked stops the push (#146). A master CV that is set but cannot be read, or has no clear name at its top, Options that do not open and an unreadable `push_check_words.txt` stop it too (owner, 25 Dec: "Yes, stop the push"). With no CV set, the push works and the output says what was not checked. It needs Git 2.50 or newer (`git rev-list -z`). It also stops when the CV analysis or My details holds a name that shares no word with the CV's first line (a headline above the name). A private word in a printed place is shown as "[hidden]". File endings are matched in any case (`.DOCX`). A hook line that is not understood stops the push. Known open points, not checked: the message and tagger of an annotated tag, file names, UTF-16 text, and zip types other than Word.
 - **In the sandbox, "home" is the widget's container.** `homeDirectoryForCurrentUser` / `NSHomeDirectory()`
   point to ~/Library/Containers/<widget id>/Data; the real home comes from `getpwuid(getuid())`. The
   temporary-exception path in the entitlements is relative to the real home. After installing a new
@@ -599,7 +601,9 @@ data/                your data; only the *.example.* files are in git
   before and after, letters with warnings 8 before and after with the same texts.
   The golden set `tests/fixtures/letter_evals.json` (invented people in four professions, every case labelled) runs in
   `tests/test_letter_evals.py`: change a prompt or a claim rule only with it passing in every profession, and add a
-  case for each false alarm or missed claim; never change a label to make a run pass. How an answer is read (JSON,
+  case for each false alarm or missed claim; never change a label to make a run pass. Its copy guard also finds a held-out
+  sentence that holds a shorter development sentence whole; five pairs (h113-1, h113-3n, h113-4n, h113-6n, h149-52) are
+  listed by name there as not truly held out. How an answer is read (JSON,
   a short refusal, one score, the batch score shape) has its own rows in `tests/fixtures/answer_evals.json`
   (`tests/test_answer_evals.py`, #145): a new answer shape that the app reads wrong becomes a row first. In the
   preparation, `Preparation.voice()` is the one list that is both sent back to the model and marked for the user:
@@ -801,18 +805,21 @@ data/                your data; only the *.example.* files are in git
   negatives included), run offline by `tests/test_letter_fact_evals.py` with a faked answer. The live run is
   `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]`: cases × repeats real calls (153 per repeat),
   only with the owner's yes. The gate, as the rule for the NEXT live run (owner, 24 and 25 Dec 2026):
-  the fresh blind batch alone decides; older batches are a regression check only. The fresh batch is the one with the
-  highest number in its id prefix (today h173: 59 cases, 35 positives, 7 per kind, and 24 negatives, written by a writer
-  who did not read `letter_facts.py`; h172 is spent); the report names it (`fresh_batch`). The gate fails when the fresh
-  batch has more than 1 false alarm on its negatives in any one run, when, with two or more repeats, a fresh negative is
-  flagged in every repeat, when the fresh batch has no negatives, when it has no positive cases ("recall cannot be judged"), when the run has no cases ("nothing to judge"), or when batches share the highest number. Recall by
-  quote overlap is counted on the fresh batch's own cases: at least 80 % for method/effect/hint/duty and 70 % for joined
-  (a kind with no fresh case is not gated). Unusable answers: at most 5 % of all calls. The old rate of 1 in 15 is gone, because 12 negatives cannot show such a
-  rate. In older batches the numbers are reported apart; a false alarm or a miss there gives a warning line ("regression"
-  in the result file) and never fails the gate. Even after a pass, the check's notes are
-  a hint, not a proof. Open before the NEXT live run: an unusable answer on a fresh negative counts as clean (only the
-  5 % limit over all calls sees it), and a newer batch of any size becomes the fresh one. The labels and quotes of h173
-  also need one more look (h173-02 is a clean case that ends with an effect).
+  the fresh blind batch alone decides; older batches are a regression check only. A batch has enough cases with at least 5
+  expected details of each kind and 20 negatives. The fresh batch is the newest such batch, by the number in its id prefix
+  (today h173: 59 cases, 35 positives, 7 per kind, and 24 negatives, written by a writer who did not read
+  `letter_facts.py`; h172 is spent); the report names it (`fresh_batch`). A newer batch that is too small is reported
+  with what it lacks and never decides. The gate fails when more than 1 fresh negative is not clean in any one run (a false
+  alarm or an unusable answer), when, with two or more repeats, a fresh negative is clean in no repeat, when recall by
+  quote overlap on the fresh batch's own cases is under 80 % for method/effect/hint/duty or 70 % for joined, when unusable
+  answers are over 5 % of all calls, when no batch has enough cases, when the run has no cases, or when two such batches
+  share the highest number. The old rate of 1 in 15 is gone, because 12 negatives cannot show such a rate. In older
+  batches the numbers are reported apart; a false alarm, an unusable negative or a miss there gives a warning line
+  ("regression" in the result file) and never fails the gate. Even after a pass, the check's notes are a hint, not a
+  proof. The two gaps of the old rule (an unusable negative counted as clean; a newer batch of any size became the fresh
+  one) are closed. On 25 Dec two writers who did not read the prompt looked at the labels and quotes of h173 once more
+  (12 letters made clear, 27 quotes shortened, one museum renamed). The next live run is READY to start: 153 calls for
+  each repeat, only with the owner's yes.
   First live run (19 Dec 2026, 3 runs of 70 cases with one repeat each = 210 calls): recall method 33/33, effect 26/27, hint 18/18,
   joined 18/18, duty 21/21, false alarms 2/32 per run, 0 unusable; the gate, applied by hand across the three one-repeat runs,
   failed because one negative was flagged in all 3 runs (h171-n14-accountant, "extensive experience in" two backed duties). Fix: four "NOT unbacked" rules in

@@ -550,6 +550,7 @@ Or just open the app (`python app_qt.py`) and use **Run search** / **Scan email*
 | `data/integrity.json` | Signatures for the tamper check |
 | `requirements.lock` | Hash-pinned package list |
 | `requirements-build.lock` | Hash-pinned build tools (PyInstaller), only for `scripts/build_app.py` |
+| `requirements-check.lock` | Hash-pinned check tool (pyflakes), only for checking the code |
 
 The encrypted files cannot be opened in a text editor or database viewer; use the
 app, `python status.py list` / `responses`, or `python status.py security restore`.
@@ -759,5 +760,6 @@ python status.py security restore data/backups/<backup> ~/Desktop/restored   # d
 ```bash
 pip install --require-hashes -r requirements.lock   # install exactly the locked, hash-checked packages
 pip install --require-hashes -r requirements.lock -r requirements-build.lock   # also the tools that build the app
-python scripts/lock_requirements.py                  # refresh both locks after changing a requirements file
+pip install --require-hashes -r requirements.lock -r requirements-check.lock   # also the tool that checks the code
+python scripts/lock_requirements.py                  # refresh the three locks after changing a requirements file
 ```
