@@ -214,6 +214,24 @@ def test_the_weekly_log_never_keeps_a_key_or_an_address_query(tmp_path, monkeypa
     assert "letter failed: key [hidden] rejected" in text
 
 
+def test_a_key_printed_in_parts_is_hidden_and_a_line_with_no_end_is_not_lost(tmp_path, monkeypatch):
+    """`print` sends its parts one by one, and each was scrubbed alone: a key in two parts stood in the log."""
+    monkeypatch.setattr(config, "JOOBLE_API_KEY", "fakekey-fakekey-fake")
+
+    def parts():
+        print("asked with fakekey-", end="", flush=True)
+        print("fakekey-fake", "today")
+        print("half a line", end="")
+        raise RuntimeError("stopped")
+    log = tmp_path / "w.log"
+    weekly.WeeklyRun(log, [("parts", parts)]).run()
+    weekly.WeeklyRun(log, []).after("widget", lambda: print("the very last words", end=""))
+    text = log.read_text(encoding="utf-8")
+    assert "asked with [hidden] today" in text and "fakekey" not in text
+    assert "half a line" in text and "RuntimeError: stopped" in text
+    assert text.endswith("the very last words"), "a last line with no end is written when the log closes"
+
+
 @pytest.mark.parametrize("run_code", [0, 3])
 def test_a_widget_that_fails_after_the_run_keeps_the_run_s_code_and_its_log_keeps_no_key(isolate_data, monkeypatch, run_code):
     """The widget's summary was written outside any guard: its fault took the place of the run's code."""

@@ -374,7 +374,8 @@ data/                your data; only the *.example.* files are in git
   Claude Code's documentation (Foundry, Mantle, Claude Platform on AWS, a Bedrock bearer token, an Anthropic profile or
   federation rule; checked 12 Nov 2026) plus two switches the bundled program knows (Google Cloud, a gateway), and the program reads none of the person's settings files
   (`llm.options_for`: `setting_sources=[]`; proven with one real call that sign-in still works). An error's text reaches
-  the window only through `trouble.said` (scrubbed), and every line of the weekly log through `weekly.ScrubbedLog`.
+  the window only through `trouble.said` (scrubbed), and every line of the weekly log through `weekly.ScrubbedLog` (whole
+  lines only: a key printed in two parts is one line).
   Do not add a second way to ask.
 - **A CV's sections are found by their headings, whatever they are called** (`cv_tailor.sections`):
   never by a fixed list of names, or another person's CV loses a section.

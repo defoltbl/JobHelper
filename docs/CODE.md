@@ -504,6 +504,7 @@ two steps: `run.py --reuse-profile`, then `status.py sync --summary`. Each step 
 `weekly_jobhelper.log` in the data folder. A step that fails is written in the log, and the next
 step still runs. After the two steps, `WeeklyRun.after` writes the summary for the widget. An error
 there goes into the log, with keys and address queries hidden. It never changes the code of the run.
+`ScrubbedLog` writes only whole lines, so it also hides a key that a step prints in two parts. When the log closes, it writes the last line, also when that line has no end.
 `ScrubbedLog.isatty` answers "no", so a step that asks whether it prints to a terminal prints plain lines.
 
 The weekly run and the window never change the job list at the same time. `store.RunLock` is a

@@ -10,6 +10,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 - **Interview preparation:** a question now shows once for each listener in the preparation. The same words count as the same question, whatever the capital letters, spaces or punctuation. HR and a specialist can still each have it. A skills line that Claude starts with "You", "Your" or "The CV shows" is now written in the first person ("I used pytest at …", "My CV shows I built …"), like the rest of the sheet. A preparation that you saved stays as it is. Before, a question could show twice for one listener, and a skills line could mix "you", "I" and "the CV".
 - **Command line:** the command-line search, sync and prune now say that leads you already applied to were moved to Not interested, and the help of prune says "Move leads you've already applied to into Not interested". Before, they said the leads were removed.
 - **Claude's limit:** a short answer such as "No limit reached." or "I have reached your salary limit." is now kept as an answer. Before, the app took it for the usage limit and paused.
+- **Weekly run:** a key that a step prints in two parts is now hidden in the log too. Before, only a key printed in one part was hidden.
 
 ## 1.4.0 – 19 December 2026
 
