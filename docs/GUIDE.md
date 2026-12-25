@@ -1385,7 +1385,7 @@ Table 9.4 shows what happens to each kind of field.
 | Any other file field (a photo, a passport, a transcript). Also a file larger than 4 MB, or a type of file that the field does not take | Leaves it to you, with the reason |
 | A file field, when the assistant does not know which job the form is for | Leaves it to you. Choose the job, then ask again: a CV written for another company is worse than none |
 | A password, also in Spanish and French (**Contraseña**, **Mot de passe**) | Leaves it to you |
-| Date of birth, gender, origin, citizenship, health, tax numbers, payment details, a PIN, a secret key or a one-time code | Leaves them to you, also in Czech, German, Spanish, French, Polish, Slovak and Ukrainian forms. Card words and card brands (**Mastercard**, **Visa / Amex**), and secret or security questions and answers (**Secret answer**, **Memorable word**), are private too. A question about experience (**Security questionnaire experience**) stays open. Letters that only look like other letters do not hide such a field. A card number, an IBAN or a social security number typed in any field is not sent to Claude in a review |
+| Birth date and place, gender, origin, citizenship, health, tax numbers, payment and bank details, a PIN, a secret key or a one-time code | Leaves them to you, also in Czech, German, Spanish, French, Polish, Slovak and Ukrainian forms. A maiden name is private too, in English, French and Spanish (**Maiden name**). Card words and card brands (**Mastercard**, **Visa / Amex**), and secret or security questions and answers (**Secret answer**, **Memorable word**), are private too. A question about experience (**Security questionnaire experience**) stays open. Letters or signs that only look like other letters do not hide such a field. A card number, an IBAN or a social security number typed in any field is not sent to Claude in a review |
 | A field that asks you to agree or to confirm: terms, your data, a background check, a newsletter, job alerts. This includes a text box whose label gives consent in the first person (**Souhlasím**, **Ich stimme zu**, **Acepto**, **J'accepte**) | Leaves it to you: you agree, not the assistant |
 | A field about another person (**Referee phone**, **Next of kin name**), an employer's address, or **Current salary** | Your own name, contacts, address and the salary you ask for never go there. A field about another person and an employer's address are left to you. For **Current salary**, the assistant may offer words from your CV, marked for checking |
 | **Current employer** when no job in **My details** is marked **I work here now** | Leaves it to you and says why. An old job is never given as the current one. **Current or most recent employer** gets the first job in your list in **My details** |
@@ -1401,6 +1401,8 @@ Table 9.4 shows what happens to each kind of field.
 | Every other tick box, such as agreeing to a privacy notice | Leaves it to you |
 | **Add another job**, **Add education** | Pressed once for each job or degree that has no row yet |
 | **Submit**, **Next** and every other button | Never pressed |
+
+The app can miss some labels, so check the form before you send it.
 
 To fill in a form and leave something out, say so: *fill it in but skip the salary*.
 
