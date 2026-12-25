@@ -1019,6 +1019,13 @@ def test_the_window_uses_no_em_dash_in_what_it_says():
             assert "—" not in line, f"{path.name}:{number} has an em dash; use \"–\""
 
 
+def test_the_dash_for_no_value_is_typed_once():
+    """Each list and card asks `theme.noValue`; a dash that joins a range or stands in a sentence is not that mark."""
+    typed = [(path.name, line.strip()) for path in sorted((ROOT / "ui_qt").glob("*.qml")) + sorted((ROOT / "ui_qt").glob("*.js"))
+             for line in path.read_text(encoding="utf-8").splitlines() if re.search(r"""(?<!join\()(["'])–\1""", line)]
+    assert [name for name, _line in typed] == ["Main.qml"] and "noValue" in typed[0][1], typed
+
+
 def test_the_reply_emails_in_analytics_add_up(ui):
     """Every kind of reply email has its row, so the rows under "Reply emails" add up to it (an offer email was left out)."""
     from jobhelper import agent5_responses, db
