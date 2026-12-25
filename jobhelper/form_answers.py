@@ -118,7 +118,7 @@ def common_questions(job: dict[str, Any]) -> list[str]:
 def _salary_line(job: dict[str, Any]) -> str:
     target, currency, yours = salary.asked(job)
     if target <= 0:
-        return "- Salary target: not stated"
+        return f"- Salary target: {config.NOT_STATED}"
     source = "the candidate's own figure" if yours else "an estimate for this kind of role"
     return (f"- Salary target: about {salary.money(target, currency)} gross per month ({source}; "
             "give it as the expectation and add that it is open to discussion)")

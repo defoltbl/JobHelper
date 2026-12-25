@@ -440,14 +440,17 @@ def experience_notes() -> str:
     return about_you.work_notes_text(ui_settings())
 
 
+NOT_STATED = "not stated"       # the app's own words for a fact nobody gave: they tell Claude about a gap and back no answer
+
+
 def facts_block(cv_text: str = "") -> str:
     """The same facts as lines for a prompt. Facts that were not entered are
     named as unknown, so the model leaves them out instead of inventing them. Never longer than the notes about your work
     (a settings file changed by hand must not make a prompt's fence slow)."""
     f = candidate_facts(cv_text)
-    lines = [f"- Based in: {f['location'] or 'not stated - do not mention a location'}",
-             f"- Right to work: {f['right_to_work'] or 'not stated - do not mention the right to work'}",
-             f"- Can start: {f['start'] or 'not stated - do not mention a start date'}"]
+    lines = [f"- Based in: {f['location'] or f'{NOT_STATED} - do not mention a location'}",
+             f"- Right to work: {f['right_to_work'] or f'{NOT_STATED} - do not mention the right to work'}",
+             f"- Can start: {f['start'] or f'{NOT_STATED} - do not mention a start date'}"]
     return "\n".join(lines)[:MAX_EXPERIENCE_NOTES]
 
 
