@@ -844,7 +844,8 @@ come from the posting. The adapted CV states them as your experience, but your o
 mention them. For the adapted CV, the line can also name a company, a technology or a figure
 that your own CV does not give. It can also say *working independently*. This means that the adapted CV says that you work on
 your own, but your own CV does not say it. In a letter, the line marks only a sentence that says you did it, not a sentence
-about the role. The app already asked Claude once to remove these terms. A term that is left
+about the role. "I took over the Kafka platform" also says that you did it. The app already
+asked Claude once to remove these terms. A term that is left
 can still be a fair word for work that you did. So you decide. Keep the term only if it is
 true. If it is not true, edit the Word file. You can also add what you really did under **More
 about your work** in **About you**.

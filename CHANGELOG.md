@@ -7,6 +7,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 
 ## Unreleased
 
+- **Cover letters:** "I took over …" and "I took on …" now count as work that your CV must show. "I took a course" and "I took on a Kafka course" are still no claim. Before, "I took over the Kafka platform" gave no note.
 - **Interview preparation:** a question now shows once for each listener in the preparation. The same words count as the same question, whatever the capital letters, spaces or punctuation. HR and a specialist can still each have it. A skills line that Claude starts with "You", "Your" or "The CV shows" is now written in the first person ("I used pytest at …", "My CV shows I built …"), like the rest of the sheet. A preparation that you saved stays as it is. Before, a question could show twice for one listener, and a skills line could mix "you", "I" and "the CV".
 - **Command line:** the command-line search, sync and prune now say that leads you already applied to were moved to Not interested, and the help of prune says "Move leads you've already applied to into Not interested". Before, they said the leads were removed.
 - **Form assistant:** a short answer that only repeats the app's own words "not stated" is no longer typed into a form. Before, such an answer could be filled in when you had not given the fact.
