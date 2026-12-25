@@ -623,8 +623,9 @@ class DocumentFailures:
 
     def add(self, what: str, why) -> None:
         """Put this document's failure on the job, after the ones this pass had before it: what and why, never a bare
-        "try again"."""
-        reason = " ".join(str(why).split())[:200].rstrip(". ") or "no reason was given"
+        "try again". `why` is the app's own words, or an exception: the window shows the line and the job list saves it."""
+        words = trouble.said(why) if isinstance(why, BaseException) and str(why) else str(why)
+        reason = " ".join(words.split())[:200].rstrip(". ") or "no reason was given"
         self._failures.append(f"{what} could not be written: {reason}.")
         again = "it" if len(self._failures) == 1 else "them"
         self._job["hold"] = " ".join(self._failures) + f" Write {again} again from this window."

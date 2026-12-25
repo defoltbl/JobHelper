@@ -262,7 +262,7 @@ class TalkService:
                 raise _Said(address.refusal("read this site"))
             return address.host, form_fill.page_answer(chrome.run(form_fill.PAGE))
         except (chrome.ChromeError, ValueError) as e:
-            raise _Said(str(e)) from e
+            raise _Said(trouble.said(e)) from e
 
     @staticmethod
     def _known_posting(known: dict) -> dict:

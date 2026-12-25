@@ -1,5 +1,7 @@
-"""The Qt bridge between the window and the agents — everything external is stubbed."""
+"""The Qt bridge between the window and the agents – everything external is stubbed."""
+import ast
 import time
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -7,7 +9,10 @@ import pytest
 pytest.importorskip("PySide6")
 
 from jobhelper import (api_core, agent1_cv, agent2_search, agent3_letters, agent4_tracker,  # noqa: E402
-                       agent5_responses, config, integrity, letters, qt_bridge, store, ui_api, usage, vault)
+                       agent5_responses, chrome, config, form_fill, form_run, integrity, letters, qt_bridge, store, ui_api, usage, vault)
+from tests import test_assistant as in_browser  # noqa: E402 - its stand-in browser and its job
+
+isolate = in_browser.isolate
 
 READY = {"claude": True, "plan": "pro", "claude_email": "me@example.com", "paid_api": False,
          "email": True, "email_addr": "jobs@example.com", "cv": "cv.docx"}
@@ -1266,13 +1271,247 @@ def test_an_error_s_text_reaches_the_window_scrubbed(monkeypatch):
     assert trouble.said(RuntimeError()) == "RuntimeError"
 
 
-def test_no_module_keeps_its_own_copy_of_the_error_text_rule():
-    """Review of #93: the old expression stood outside the files the first guard read (form_run)."""
-    import re
-    from pathlib import Path
-    for path in Path(__file__).resolve().parent.parent.joinpath("jobhelper").glob("*.py"):
+class RawErrorText:
+    """Finds, in one module's syntax tree, each handler that lets the raw text of its exception out: into a returned
+    value, a signal, `_post` or a new exception. The text is followed through the variables of the handler's function, in
+    no order: a variable that held it once counts everywhere. An exception itself counts as its text in a signal, in
+    `_post` and inside a dict, list, tuple or set. Not followed: a bare `return e` or `yield e`, an exception given whole
+    to another function, its other attributes (`e.filename`), and what is kept on `self` and read by another method."""
+
+    CLEANERS = {"trouble.said", "trouble.kind_of", "trouble.scrub", "agent2_search.safe_error", "safe_error"}
+    TEXT_OF = {"str", "repr", "ascii", "format"}         # each gives the raw text of an exception
+    NO_TEXT = {"len", "bool"}                            # what these give back holds no words
+    FILLS = {"append", "add", "insert", "extend", "update", "setdefault"}
+    FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+    def __init__(self, source: str, module: str) -> None:
+        self._module, self._tree = module, ast.parse(source)
+
+    def places(self) -> list[str]:
+        """"module.Class.function: exception types" of each hit; the second such handler of a function ends in " #2"."""
+        seen, found = Counter(), []
+        for handler, function, name in self._handlers(self._tree, self._tree, self._module):
+            place = f"{name}: {ast.unparse(handler.type).strip('()')}"
+            seen[place] += 1
+            if self._gets_out(handler, function):
+                found.append(place if seen[place] == 1 else f"{place} #{seen[place]}")
+        return found
+
+    def copies_the_rule(self) -> bool:
+        """The module has its own `trouble.said`: str(x) or type(x).__name__."""
+        ors = [n.values for n in ast.walk(self._tree) if isinstance(n, ast.BoolOp) and isinstance(n.op, ast.Or)]
+        return any(isinstance(first, ast.Call) and ast.unparse(first.func) == "str" and first.args
+                   and ast.unparse(second) == f"type({ast.unparse(first.args[0])}).__name__" for first, second, *_ in ors)
+
+    def _handlers(self, node, function, name):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.ExceptHandler) and child.name:
+                yield child, function, name
+            if isinstance(child, (*self.FUNCTIONS, ast.ClassDef)):
+                yield from self._handlers(child, child if isinstance(child, self.FUNCTIONS) else function, f"{name}.{child.name}")
+            else:
+                yield from self._handlers(child, function, name)
+
+    def _gets_out(self, handler, function) -> bool:
+        nodes, inside = list(ast.walk(function)), {id(n) for n in ast.walk(handler)}
+        errors, held = {handler.name}, set()             # what names the exception itself, and what holds its raw text
+
+        def named(n):                                    # the handler's own name for it lives only in the handler
+            return errors if id(n) in inside else errors - {handler.name}
+        known = 0
+        while known < len(errors) + len(held):           # until a round finds no further variable
+            known = len(errors) + len(held)
+            for n in nodes:
+                for target, value in self._kept(n):
+                    if ast.unparse(value) in named(n):
+                        errors.add(ast.unparse(target))
+                    elif self._raw(value, named(n), held):
+                        held.add(ast.unparse(target))
+        return any(self._raw(value, named(n), held, as_text) for n in nodes for value, as_text in self._ways_out(n))
+
+    @staticmethod
+    def _given(call) -> list:
+        return [*call.args, *(k.value for k in call.keywords)]
+
+    def _kept(self, n):
+        """(variable, value) of each value the node puts in a variable, a list or a dict; in a list or a dict it is `[value]`."""
+        pairs = []
+        if isinstance(n, ast.Assign):
+            pairs = [(t, n.value) for t in n.targets]
+        elif isinstance(n, (ast.AugAssign, ast.AnnAssign, ast.NamedExpr)) and n.value is not None:
+            pairs = [(n.target, n.value)]
+        elif isinstance(n, (ast.For, ast.comprehension)):
+            pairs = [(n.target, n.iter)]
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in self.FILLS:
+            pairs = [(n.func.value, ast.List([value])) for value in self._given(n)]
+        for target, value in pairs:
+            if isinstance(target, (ast.Tuple, ast.List)):
+                apart = isinstance(value, (ast.Tuple, ast.List)) and len(value.elts) == len(target.elts)
+                yield from ((self._holder(t), v) for t, v in zip(target.elts, value.elts if apart else [value] * len(target.elts)))
+            else:
+                yield self._holder(target), ast.List([value]) if isinstance(target, ast.Subscript) else value
+
+    @staticmethod
+    def _holder(target):
+        while isinstance(target, (ast.Subscript, ast.Starred)):          # answer["msg"] = …: the answer holds it
+            target = target.value
+        return target
+
+    def _ways_out(self, n):
+        """(value, whether the exception itself is shown as text there) of each way out."""
+        if isinstance(n, (ast.Return, ast.Yield)) and n.value is not None:
+            yield n.value, False
+        elif isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call):
+            yield from ((value, True) for value in self._given(n.exc))
+        elif isinstance(n, ast.Raise) and n.exc is not None:             # an exception made before; `raise e` is no hit
+            yield n.exc, False
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("emit", "_post"):
+            yield from ((value, True) for value in self._given(n))
+
+    def _raw(self, node, errors: set, held: set, as_text: bool = False) -> bool:
+        """Can the value of this expression hold the raw text? `as_text`: an exception standing here is made into text."""
+        def any_raw(nodes, as_text=False):
+            return any(self._raw(x, errors, held, as_text) for x in nodes)
+        if isinstance(node, (ast.Name, ast.Attribute)):
+            words = ast.unparse(node)
+            if words in held or (as_text and words in errors):
+                return True
+            return isinstance(node, ast.Attribute) and ((node.attr == "args" and ast.unparse(node.value) in errors) or any_raw([node.value]))
+        if isinstance(node, ast.Call):
+            called = ast.unparse(node.func)
+            if called in self.CLEANERS | self.NO_TEXT:
+                return False
+            makes_text = called in self.TEXT_OF or (isinstance(node.func, ast.Attribute) and node.func.attr == "format")
+            return any_raw(self._given(node), makes_text) or any_raw([node.func])
+        if isinstance(node, ast.IfExp):                                  # its condition is asked, not shown
+            return any_raw([node.body, node.orelse], as_text)
+        if isinstance(node, (ast.Compare, ast.Lambda)) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not)):
+            return False
+        if isinstance(node, ast.Subscript):
+            return any_raw([node.value])
+        if isinstance(node, (ast.Dict, ast.List, ast.Tuple, ast.Set)):   # the window shows an exception in it as text
+            return any_raw(ast.iter_child_nodes(node), True)
+        if isinstance(node, ast.comprehension):
+            return any_raw([node.iter])
+        if isinstance(node, ast.FormattedValue):
+            return any_raw([node.value], True)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+            return any_raw([node.left]) or any_raw([node.right], True)
+        return any_raw(ast.iter_child_nodes(node), as_text)
+
+
+_BROWSER_WORDS = "chrome._fail writes every ChromeError from the app's own fixed messages; what macOS said goes to the log"
+_CAP_WORDS = "llm.CallCapReached writes its own text: how many calls the run made"
+RAW_TEXT_ALLOWED = {      # who writes the exception's text, so that nothing from outside is in it
+    "api_base._holding_jobs.wrap.inner: store.JobsBusy": "RunLock.refusal: the app's words, with the lock file's name and the system's reason",
+    "api_talk.TalkService.assistant_judge_page: _Said": "_Said is made only in this service, from its own words or trouble.said",
+    "api_talk.TalkService.assistant_notice: chrome.ChromeError": _BROWSER_WORDS,
+    "api_talk.TalkService.assistant_notice: chrome.ChromeError #2": _BROWSER_WORDS,
+    "bridge_jobs.JobSlots.restoreKey: vault.VaultError": "shown only when it is vault.restore_key's own \"does not belong to this data\"",
+    "bridge_runs.RunSlots._pipeline: llm.CallCapReached": _CAP_WORDS,
+    "bridge_runs.RunSlots._rescore: llm.CallCapReached": _CAP_WORDS,
+    "form_run.FormFillRun._choose: Exception": f"only a ChromeError is said, any other fault goes on: {_BROWSER_WORDS}",
+    "form_run.FormFillRun._read_page: chrome.ChromeError": _BROWSER_WORDS,
+    "form_run.FormFillRun._tick: chrome.ChromeError": _BROWSER_WORDS,
+    "llm.ask: Exception": "_limit_hit reads the reset time from the notice; its LimitReached says limit_message's own words",
+    "qt_bridge.Bridge.claudeLogin: FileNotFoundError": "shown only when it equals claude_cli.MISSING",
+}
+
+
+def test_no_raw_error_text_reaches_the_window():
+    """#93: an error's text may hold a path, a key or an address query, so a handler shows trouble.said or kind_of."""
+    found = set()
+    for path in sorted(Path(__file__).resolve().parent.parent.joinpath("jobhelper").glob("*.py")):
         if path.name != "trouble.py":
-            assert not re.search(r"str\(e\) or type\(e\)\.__name__", path.read_text(encoding="utf-8")), path.name
+            module = RawErrorText(path.read_text(encoding="utf-8"), path.stem)
+            assert not module.copies_the_rule(), f"{path.name}: ask trouble.said"
+            found.update(module.places())
+    assert sorted(found - set(RAW_TEXT_ALLOWED)) == [], "raw text of an exception gets out: ask trouble.said, or trouble.kind_of"
+    assert sorted(set(RAW_TEXT_ALLOWED) - found) == [], "no such place any more: take it off the list"
+
+
+def _handler(body: str, after: str = "") -> list[str]:
+    """What the finder says of one handler with this body, in a method with `after` behind the try."""
+    lines = "".join(f"            {line}\n" for line in body.split("\n"))
+    return RawErrorText("class A:\n    def f(self):\n        try:\n            work()\n        except (OSError, m.Fault) as e:\n"
+                        f"{lines}        {after or 'return None'}\n", "mod").places()
+
+
+@pytest.mark.parametrize("body, after", [
+    ("return str(e)", ""), ("return {'ok': False, 'msg': str(e)}", ""), ("return repr(e)", ""), ("return e.args[0]", ""),
+    ("return f'Failed: {e}'", ""), ("return f'{e!r}'", ""), ("return f'{e!s:>9}'", ""), ("return f'({e.strerror or e})'", ""),
+    ("return 'Failed: %s' % e", ""), ("return '%s, %s' % (1, e)", ""), ("return '%(why)s' % {'why': e}", ""),
+    ("return 'Failed: {}'.format(e)", ""), ("return '{why}'.format(why=e)", ""), ("return 'Failed: ' + str(e)", ""),
+    ("return str(e).strip()[:200]", ""), ("return str(e) or 'No reason'", ""), ("return str(e) if self.loud else ''", ""),
+    ("return no(str(e))", ""), ("return ', '.join(str(a) for a in e.args)", ""), ("yield str(e)", ""),
+    ("self.done.emit('search', str(e))", ""), ("self._post('ready', {'msg': f'{e}'})", ""),
+    ("raise Stop(str(e)) from e", ""), ("raise Stop('Failed', why=str(e))", ""), ("raise Stop(e) from e", ""),
+    ("fault = Stop(str(e))\nraise fault", ""),
+    ("text = str(e)\nreturn text", ""), ("text = 'Failed: '\ntext += str(e)\nself.done.emit(text)", ""),
+    ("text = str(e)\nsaid = 'Failed: ' + text\nreturn said", ""), ("ok, text = False, str(e)\nreturn text", ""),
+    ("text = str(e)", "return text"), ("fault = e", "return str(fault)"), ("out = {}\nout['msg'] = str(e)", "return out"),
+    ("left = []\nleft.append({'why': str(e)})", "return left"), ("self.why = str(e)", "return self.why"),
+    ("for line in str(e).splitlines():\n    self.done.emit(line)", ""),
+    ("self.done.emit('scan', e)", ""), ("fault = e\nself.done.emit(fault)", ""), ("self._post('x', {'msg': e})", ""),
+    ("self._post('x', msg=e)", ""), ("return {'ok': False, 'msg': e}", ""), ("return False, e", ""),
+    ("return {'ok': False, 'rows': [{'why': e}]}", ""), ("return {'msg': e if self.loud else ''}", ""),
+    ("out = {'msg': e}", "return out"), ("out = {}\nout['msg'] = e", "return out"), ("left = []\nleft.append(e)", "return left"),
+])
+def test_the_finder_sees_the_raw_text_of_an_error(body, after):
+    assert _handler(body, after) == ["mod.A.f: OSError, m.Fault"]
+
+
+@pytest.mark.parametrize("body, after", [
+    ("return trouble.said(e)", ""), ("return trouble.kind_of(e)", ""), ("return trouble.scrub(str(e))", ""),
+    ("return 'Error: %s' % agent2_search.safe_error(e)", ""), ("raise Stop(trouble.said(e)) from e", ""),
+    ("text = trouble.said(e)\nself.done.emit(f'Failed: {text}')", ""),
+    ("return 'gone' in str(e)", ""), ("return 'Gone.' if str(e) == GONE else 'Failed.'", ""),
+    ("if 'gone' in str(e):\n    return 'Gone.'\nraise", ""), ("text = str(e)\nif text == GONE:\n    return 'Gone.'", ""),
+    ("return not str(e)", ""), ("return len(str(e))", ""), ("return type(e).__name__", ""), ("return '%s' % type(e).__name__", ""),
+    ("print(f'failed: {e}')\ntrouble.note('work', e)\ntrouble.note('work', str(e))\nreturn 'Failed.'", ""),
+    ("raise", ""), ("raise e", ""), ("raise Stop('Failed.') from e", ""), ("return e.kind", ""),
+    ("ok, text = False, str(e)\nprint(text)\nreturn ok", ""),
+    ("self.done.emit('scan', trouble.said(e))", ""), ("self._post('x', {'msg': trouble.said(e)})", ""),
+    ("return {'ok': False, 'msg': trouble.said(e)}", ""), ("self.done.emit(type(e).__name__)", ""),
+    ("return {'ok': isinstance(e, OSError), 'code': e.errno}", ""), ("ok, fault = False, e\nreturn {'ok': ok}", ""),
+])
+def test_the_finder_leaves_harmless_uses_of_an_error_alone(body, after):
+    assert _handler(body, after) == []
+
+
+def test_the_finder_names_each_handler_apart_and_sees_the_old_expression():
+    source = ("def f():\n    try:\n        a()\n    except OSError as e:\n        return trouble.said(e)\n"
+              "    try:\n        b()\n    except OSError as e:\n        return str(e)\n")
+    assert RawErrorText(source, "mod").places() == ["mod.f: OSError #2"], "the first one asks the owner of the rule"
+    assert RawErrorText("text = str(fault) or type(fault).__name__", "mod").copies_the_rule()
+    assert not RawErrorText("text = str(fault) or type(other).__name__\nname = a or b", "mod").copies_the_rule()
+
+
+def _fill(api):
+    return api.assistant_fill("nw1")
+
+
+@pytest.mark.parametrize("owner, name, field, call", [
+    (form_fill, "read_answer", "Email", _fill),
+    (form_run.FormFillRun, "_more_rows", "Email", _fill),
+    (form_fill, "fill_answer", "Email", _fill),
+    (form_fill, "attach_answer", "Resume", _fill),
+    (form_run.FormFiles, "docs", "Resume", _fill),
+    (chrome, "run", "Email", lambda api: api.assistant_review("nw1")),
+    (form_fill, "page_answer", "Email", lambda api: api.assistant_judge_page()),
+], ids=["read", "add rows", "write", "attach", "find files", "review", "judge"])
+def test_a_fault_on_the_page_in_front_is_said_scrubbed(isolate, tmp_path, monkeypatch, owner, name, field, call):
+    """These handlers also catch ValueError, which a library may raise with any text; they showed it raw."""
+    in_browser._with_files(tmp_path)                      # the job "nw1" with a CV and a letter, and My details
+    in_browser._browser(monkeypatch, [in_browser._field(field, kind="file" if field == "Resume" else "text", n=1)])
+    if name == "_more_rows":                              # asked only when the page has a button that adds rows
+        read = form_fill.read_answer
+        monkeypatch.setattr(form_fill, "read_answer", lambda text: {**read(text), "adds": [{"kind": "education", "k": 0}]})
+    monkeypatch.setattr(config, "JOOBLE_API_KEY", "fakekey-fakekey-fake")
+    monkeypatch.setattr(owner, name, lambda *a, **k: (_ for _ in ()).throw(
+        ValueError("bad fakekey-fakekey-fake at https://x.example/a?q=secret")))
+    out = call(ui_api.Api())
+    assert out["ok"] is False and out["msg"] == "bad [hidden] at https://x.example/a"
 
 
 def test_scoring_one_job_again_shows_its_error_scrubbed(isolate_data, monkeypatch):
@@ -1284,3 +1523,25 @@ def test_scoring_one_job_again_shows_its_error_scrubbed(isolate_data, monkeypatc
         RuntimeError("bad fakekey-fakekey-fake at https://x.example/a?q=secret")))
     said = ui_api.Api().rescore_one("r1")
     assert said["ok"] is False and "[hidden]" in said["msg"] and "q=secret" not in said["msg"]
+
+
+@pytest.mark.parametrize("error, said", [
+    (ValueError("bad fakekey-fakekey-fake at https://x.example/a?q=secret"), "bad [hidden] at https://x.example/a"),
+    (ValueError("x" * 190 + " fakekey-fakekey-fake"), "x" * 190 + " [hidden]"),      # scrubbed before it is cut short
+    (ValueError(), "no reason was given"),
+], ids=["key and address", "key at the cut", "no text"])
+@pytest.mark.parametrize("write", [
+    lambda job: agent3_letters.process([job], {}, threshold=60, cv_text="Alex Example, developer"),
+    lambda job: agent3_letters.generate_for(job, cv_text="Alex Example, developer", cv_path=None),
+], ids=["search", "one job"])
+def test_the_hold_line_of_a_job_says_an_error_scrubbed(isolate_data, monkeypatch, write, error, said):
+    """The hold line showed the raw text of an error in the job window, and the job list saved it."""
+    def fails(*args):
+        raise error
+    monkeypatch.setattr(config, "JOOBLE_API_KEY", "fakekey-fakekey-fake")
+    monkeypatch.setattr(agent3_letters, "_make_tailored_cv", fails)
+    monkeypatch.setattr(agent3_letters, "_make_letter", fails)
+    job = store.new_job(id="h1", title="Dev", company="Acme", status="found", match_score=85, description="Python work. " * 60)
+    write(job)
+    assert job["hold"] == (f"The CV could not be written: {said}. The letter could not be written: {said}. "
+                           "Write them again from this window.")
