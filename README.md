@@ -27,7 +27,8 @@ API key, no per-token bill – and your data stays on your Mac, encrypted.
   Submit.
 - **Private by design.** AES-256-GCM encrypted data, keys in the macOS Keychain, signed rule files.
 - **A real Mac app** with a desktop widget and a weekly run with the window closed.
-- **5,000+ offline tests**, run on every core here and by GitHub Actions on every pull request and every push to main.
+- **6,500+ offline tests**, run on every core here and by GitHub Actions on every pull request and
+  every push to main.
 
 ## Quick start
 
@@ -55,8 +56,9 @@ python -m pytest
 ```
 
 The tests run offline in temporary folders and never touch real data, the Keychain, Claude, a
-mailbox or a browser. GitHub Actions runs the same two commands on a Mac for every pull request and every push to main.
-For pyflakes, install the check tools first: `pip install --require-hashes -r requirements.lock -r requirements-check.lock`.
+mailbox or a browser. GitHub Actions runs the same two commands on a Mac for every pull request and
+every push to main. For pyflakes, install the check tools first:
+`pip install --require-hashes -r requirements.lock -r requirements-check.lock`.
 
 ## Documentation
 
@@ -71,8 +73,8 @@ For pyflakes, install the check tools first: `pip install --require-hashes -r re
 | [Changelog](CHANGELOG.md) | What changed in each version ([releases](https://github.com/defoltbl/JobHelper/releases)); before 1.1.0, day by day |
 
 Before you publish a fork, run `python scripts/push_check.py --install-hook` once: it stops a push
-that would publish a personal detail, a secret or the data folder, or one that it cannot check. It needs Git
-2.50 or newer ([details](docs/CODE.md#the-check-before-a-push)).
+that would publish a personal detail, a secret or the data folder, or one that it cannot check. It
+needs Git 2.50 or newer ([details](docs/CODE.md#the-check-before-a-push)).
 
 ## License
 

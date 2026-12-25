@@ -776,7 +776,7 @@ the fields to fill and the fields to leave.
 | Only empty fields are written | The filling script tests each field again just before it writes |
 | Values are data, never code | They travel as JSON inside the script, and the script travels as an argument of `osascript` |
 | What the page answers is not trusted | `read_answer` and `fill_answer` accept only the expected shape and cut every text to a fixed length |
-| Private fields are left alone | Passwords, payment and personal-status fields are never planned. The planner finds them by their kind, their label or their autocomplete value (`cc-`, `bday`, `sex`, `one-time-code`). It reads labels also in Czech, German, Polish, Slovak, Ukrainian, Spanish and French, with or without accents. One Chinese, Japanese or Korean sign inside a word makes the field private. The review of a form uses the same check. It also keeps private any value that looks like a card number, an IBAN or a social security number, in any field. A field of any kind that gives consent (terms, personal data, a background check, a newsletter) is never answered. This holds for a text box whose label gives consent in the first person too ("Souhlasím", "Ich stimme zu", "Acepto", "J'accepte"). Card words, card brands, and secret or security questions are private too. A held-out set of labels, `tests/fixtures/private_labels.json`, measures the rule |
+| Private fields are left alone | Passwords, payment and personal-status fields are never planned. The planner finds them by their kind, their label or their autocomplete value (`cc-`, `bday`, `sex`, `one-time-code`). It reads labels also in Czech, German, Polish, Slovak, Ukrainian, Spanish and French, with or without accents. One Chinese, Japanese or Korean sign alone inside a word makes the field private. The signs for "of", "and" and "or" (`_EAST_ASIAN_JOINERS`) do not. The review of a form uses the same check. It also keeps private any value that looks like a card number, an IBAN or a social security number, in any field. A field of any kind that gives consent (terms, personal data, a background check, a newsletter) is never answered. This holds for a text box whose label gives consent in the first person too ("Souhlasím", "Ich stimme zu", "Acepto", "J'accepte"). Card words, card brands, and secret or security questions are private too. A held-out set of labels, `tests/fixtures/private_labels.json`, measures the rule |
 | A file is attached only when it is clearly the right one | The field must ask for a CV, a letter or other attachments. It must be empty and take the type of file. The app must know the job. A photo, a passport or a transcript is never attached. The page must report a file of the same size. If not, the field is listed as left |
 | The right page gets the values | The filling script compares the page's address with the one that was read, and writes nothing when they differ |
 | The browser is never started | The request first asks whether the browser is running and stops there when it is not |
@@ -941,7 +941,7 @@ Follow these rules when code changes data:
 2. Check for unused and undefined names:
 
    ```bash
-   python -m pyflakes jobhelper tests scripts
+   python -m pyflakes jobhelper tests scripts app_qt.py run.py status.py
    ```
 
 Both must pass before a change is committed.
