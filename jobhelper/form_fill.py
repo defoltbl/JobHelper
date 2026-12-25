@@ -1838,10 +1838,10 @@ def _row_date(field: dict[str, Any]) -> str:
     return "row_end" if any(_ROW_END.search(part) for part in parts) else ""
 
 
-# signs that show nothing and are no format sign (Cf): every Unicode Default_Ignorable_Code_Point outside Cf \u2013 the
+# signs that show nothing and are no format sign (Cf): every Unicode Default_Ignorable_Code_Point outside Cf – the
 # combining grapheme joiner, the Hangul fillers (NFKC turns "\u3164" and "\uffa0" into "\u1160", so all of them go), the
-# Khmer inherent vowels, the Mongolian variation selectors, the variation selectors, the unassigned U+2065 and U+FFF0\u2013U+FFF8,
-# and the whole tag block (with the variation selectors supplement) \u2013 and the blank braille pattern U+2800. Signs that
+# Khmer inherent vowels, the Mongolian variation selectors, the variation selectors, the unassigned U+2065 and U+FFF0–U+FFF8,
+# and the whole tag block (with the variation selectors supplement) – and the blank braille pattern U+2800. Signs that
 # show (U+FFFC, a combining mark over a digit, U+2E3A, U+301C) stay: a person sees them, so they are no hidden trick.
 _HIDDEN = frozenset(chr(code) for first, last in (
     (0x034F, 0x034F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x2065, 0x2065), (0x2800, 0x2800),
