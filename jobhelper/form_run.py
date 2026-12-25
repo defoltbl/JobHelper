@@ -133,7 +133,7 @@ class FormFillRun:
         try:
             return form_fill.read_answer(chrome.run(form_fill.read_script(host)))
         except (chrome.ChromeError, ValueError) as e:
-            raise Stop(str(e)) from e
+            raise Stop(trouble.said(e)) from e
 
     def _find_job(self) -> None:
         jobs = store.load_jobs()
@@ -157,7 +157,7 @@ class FormFillRun:
                     self._page = again
                     self._todo = form_fill.plan(self._page["fields"], self._mine, self._letter_text(), has_job=self._job is not None)
         except (chrome.ChromeError, ValueError) as e:
-            raise Stop(str(e)) from e
+            raise Stop(trouble.said(e)) from e
 
     def _wanted(self, items: list[dict]) -> list[dict]:
         """The items you did not name to be left out; the others are left, and said so."""
@@ -232,7 +232,7 @@ class FormFillRun:
         try:
             done = form_fill.fill_answer(chrome.run(form_fill.fill_script(fill, url)))
         except (chrome.ChromeError, ValueError) as e:
-            raise Stop(str(e)) from e
+            raise Stop(trouble.said(e)) from e
         if done["moved"]:
             raise Stop(self.MOVED_WRITING)
         self._wrote = self._wrote or bool(done["done"])
@@ -285,7 +285,7 @@ class FormFillRun:
             self._filled += files.attached       # a file the form took is reported, also when a fault stopped the next one
             self._left += files.left
             if isinstance(e, (chrome.ChromeError, ValueError)):
-                raise Stop(str(e)) from e
+                raise Stop(trouble.said(e)) from e
             raise
         self._filled += attached                 # a file the form took is reported, also when the next one stopped
         self._left += not_attached
@@ -556,7 +556,7 @@ class FormFiles:
                     return filled, left, self.MOVED     # the tab changed: nothing more goes to any page
                 got = form_fill.attach_answer(chrome.run(form_fill.attach_script(item["n"], key, path.name, page["url"])))
             except (chrome.ChromeError, ValueError) as e:
-                return filled, left, str(e)             # the files attached before it are still reported
+                return filled, left, trouble.said(e)    # the files attached before it are still reported
             if got["moved"]:
                 return filled, left, self.MOVED
             if got["ok"] and got["size"] == len(content):

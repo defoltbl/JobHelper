@@ -244,7 +244,7 @@ class AssistantService:
                 return no(address.refusal("read forms on this site"))
             page = form_fill.review_answer(chrome.run(form_fill.REVIEW))
         except (chrome.ChromeError, ValueError) as e:
-            return no(str(e))
+            return no(trouble.said(e))
         fields = page["fields"]
         if not fields:
             return no("I found no form fields on this page. Bring the form to the front and ask me again.")

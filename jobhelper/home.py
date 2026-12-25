@@ -127,7 +127,8 @@ class DataHome:
             raise
         except OSError as e:
             shutil.rmtree(incoming, ignore_errors=True)
-            raise HomeError(f"Your data could not be copied into the Library ({e.strerror or e}). It stays where it is.") from e
+            why = e.strerror or "some files could not be copied"   # shutil.Error has no strerror; its text is a list of paths
+            raise HomeError(f"Your data could not be copied into the Library ({why}). It stays where it is.") from e
         files = sum(1 for p in target.rglob("*") if p.is_file())
         kept = _free_name(source.with_name(source.name + MOVED_SUFFIX))
         self._write_note({"moved_from": str(source), "kept_as": str(kept), "files": files, "moved": _now()})

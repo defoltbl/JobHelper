@@ -91,6 +91,20 @@ def test_a_disk_error_is_a_clear_message(places, monkeypatch):
     assert old.is_dir() and where.data_dir() == old
 
 
+def test_a_copy_error_with_a_list_of_paths_shows_none_of_them(places, monkeypatch):
+    """shutil.Error has no strerror: the start-up check showed its whole list of (from, to, why)."""
+    where, old, library, _ = places
+
+    def some_files(*args, **kwargs):
+        raise shutil.Error([(str(old / "cv" / "Private name.docx"), str(library / "x"), "Permission denied")])
+    monkeypatch.setattr(shutil, "copytree", some_files)
+    with pytest.raises(home.HomeError) as failed:
+        where.settle()
+    assert str(failed.value) == ("Your data could not be copied into the Library (some files could not be copied). "
+                                 "It stays where it is.")
+    assert old.is_dir() and where.data_dir() == old
+
+
 def test_a_copy_that_stopped_halfway_is_replaced(places):
     where, old, library, _ = places
     (library / "data.incoming").mkdir(parents=True)
