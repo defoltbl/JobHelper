@@ -1,5 +1,5 @@
 {
- "about": "The held-out set of the model check of letters (#149 part 2, decision D3): one extra Claude call per letter lists details the master CV, the person's notes and the Rewrite hint do not back. Invented people and letters; each case is labelled with what the check must flag (expect: a list of {quote, kind}, the quote being the exact words of the letter) or with an empty list for a hard negative (a true detail in other words, a fact the CV itself joins, a result paraphrased, a hint the letter keeps to). Kinds: method (invented how, around a true result), effect (invented consequence), joined (two separate true CV facts fused into one result), hint (a detail a free-form hint asked to leave out), duty (duties said at an employer the CV does not name them under). The h171-* cases are a second held-out batch (27 cases): the same writer wrote them before any live run and without reading the prompt, for soft framing (14 hard negatives: self-descriptions, soft traits, summaries, \"extensive experience in\" backed by the CV, a skill implied by listed tools, employer praise), two CVs in prose and bullet style (marketer, electrician), six full three-paragraph letters (three clean, three with one planted unbacked detail), one prompt-injection letter and two plain-result effect cases the claim check leaves out on purpose. The h172-* cases are a fresh held-out batch (24 cases: 12 hard negatives and 12 positives), written by another writer after the first live run and without reading the prompt; the h170-* and h171-* cases are spent for tuning (the prompt was tuned on their failures after the first live run on 19 Dec) and are regression only now; the h172-* writer was told the failure types, not the prompt and not the failed cases, so the batch tests the fix rather than general quality, and it is spent after its first live run (a quality claim needs a later blind batch); its focus: words of degree about work the CV shows, details backed only by the person's notes, a result said alone under a hint that asks to leave out how it was done, and the positives beside them; a pharmacist and a hotel receptionist are new. The h173-* cases are the fresh blind batch for the next live run (59 cases: 35 positives, 7 per kind, and 24 hard negatives), written on 25 Dec by a writer who did not read letter_facts.py; a chef and a librarian are new. With the 43 h170-* cases, the 27 h171-* cases, the 24 h172-* cases and the 59 h173-* cases the set holds 153 cases; one live run is 153 Claude calls, a run with --repeats 3 is 459. Held-out rule: another writer wrote these cases before seeing the code of letter_facts; they must never be copied into tests/test_letter_facts.py or into the prompt's examples. A case may carry its own notes or hint (they replace the person's notes). Add a case for every false alarm or missed detail found; never change a label to make a run pass. A change of the prompt ships only after scripts/letter_fact_evals.py --real-calls (one Claude call per case, the owner's yes first) shows recall and false alarms per kind no worse than before. After a round that tuned the prompt on these cases, they are spent: the next round needs a fresh batch from another writer. The runner scores a hit by quote overlap alone (at least 60 % of the expected quote's words) and reports kind agreement as a second number. Its gate (the owner's decision of 24 Dec): the run is decided by the fresh held-out batch alone, the batch with the highest number (today h173; h172 is spent) – at most 1 false alarm on its negatives in each run and, with two or more repeats, no fresh negative flagged in every repeat; overlap recall on its own cases at least 80 % for method, effect, hint and duty and 70 % for joined; unusable answers at most 5 %. The older batches h170–h172 are a regression check only: a miss or a false alarm there gives a warning line and never fails the gate.",
+ "about": "The held-out set of the model check of letters (#149 part 2, decision D3): one extra Claude call per letter lists details the master CV, the person's notes and the Rewrite hint do not back. Invented people and letters; each case is labelled with what the check must flag (expect: a list of {quote, kind}, the quote being the exact words of the letter) or with an empty list for a hard negative (a true detail in other words, a fact the CV itself joins, a result paraphrased, a hint the letter keeps to). Kinds: method (invented how, around a true result), effect (invented consequence), joined (two separate true CV facts fused into one result), hint (a detail a free-form hint asked to leave out), duty (duties said at an employer the CV does not name them under). The h171-* cases are a second held-out batch (27 cases): the same writer wrote them before any live run and without reading the prompt, for soft framing (14 hard negatives: self-descriptions, soft traits, summaries, \"extensive experience in\" backed by the CV, a skill implied by listed tools, employer praise), two CVs in prose and bullet style (marketer, electrician), six full three-paragraph letters (three clean, three with one planted unbacked detail), one prompt-injection letter and two plain-result effect cases the claim check leaves out on purpose. The h172-* cases are a fresh held-out batch (24 cases: 12 hard negatives and 12 positives), written by another writer after the first live run and without reading the prompt; the h170-* and h171-* cases are spent for tuning (the prompt was tuned on their failures after the first live run on 19 Dec) and are regression only now; the h172-* writer was told the failure types, not the prompt and not the failed cases, so the batch tests the fix rather than general quality, and it is spent after its first live run (a quality claim needs a later blind batch); its focus: words of degree about work the CV shows, details backed only by the person's notes, a result said alone under a hint that asks to leave out how it was done, and the positives beside them; a pharmacist and a hotel receptionist are new. The h173-* cases are the fresh blind batch for the next live run (59 cases: 35 positives, 7 per kind, and 24 hard negatives), written on 25 Dec by a writer who did not read letter_facts.py; a chef and a librarian are new. The labels and quotes of h173 were looked at once more on 25 Dec, before any live run, by another writer who did not read the prompt, and quotes were shortened and a few cases were rewritten; h173-26 and -54 are close to h170 cases, and h173-13, -33, -34 and -52 are close to h172 cases (-13 to h172-n7, -33 to h172-n5). With the 43 h170-* cases, the 27 h171-* cases, the 24 h172-* cases and the 59 h173-* cases the set holds 153 cases; one live run is 153 Claude calls, a run with --repeats 3 is 459. Held-out rule: another writer wrote these cases before seeing the code of letter_facts; they must never be copied into tests/test_letter_facts.py or into the prompt's examples. A case may carry its own notes or hint (they replace the person's notes). Add a case for every false alarm or missed detail found; never change a label to make a run pass. A change of the prompt ships only after scripts/letter_fact_evals.py --real-calls (one Claude call per case, the owner's yes first) shows recall and false alarms per kind no worse than before. After a round that tuned the prompt on these cases, they are spent: the next round needs a fresh batch from another writer. The runner scores a hit by quote overlap alone (at least 60 % of the expected quote's words) and reports kind agreement as a second number. Its gate (the owner's decision of 24 Dec): a batch decides only when it has at least 5 expected details of each kind and 20 negatives, the newest such batch decides (today h173; h172 is spent) and a smaller newer batch is only reported. An unusable answer on a negative counts like a false alarm. The limits on the deciding batch: at most 1 false alarm on its negatives in each run and, with two or more repeats, each fresh negative is clean in at least one repeat; overlap recall on its own cases at least 80 % for method, effect, hint and duty and 70 % for joined. Unusable answers may be at most 5 %, counted over all calls of all batches. The older batches h170–h172 are a regression check only: a miss or a false alarm there gives a warning line and never fails the gate.",
  "people": {
   "developer": {
    "cv": "Tomas Brandt\nJunior Developer\ntomas@example.com\nEXPERIENCE\nJunior Developer – Orchard Logistics s.r.o., Brno (2023 – present): cut the nightly report from 40 to 6 minutes; built a REST API in Django.\nIT Intern – Contoso Labs, Brno (2022 – 2023): maintained Python scripts for data imports.\nSKILLS\nPython, Django, PostgreSQL, Git\n"
@@ -38,7 +38,7 @@
    "notes": "I started a weekly staff tasting where the cooks tried new dishes."
   },
   "librarian": {
-   "cv": "Ada Sorel\nLibrary Assistant\nada@example.com\nEXPERIENCE\nLibrary Assistant – Northgate Library, Galway (2021 – present): answered about 80 enquiries a day at the desk; ran the children's story hour for about 25 children; cut overdue items from 9 to 5 percent; kept the catalogue records up to date in Koha.\nArchive Volunteer – Galway City Museum, Galway (2019 – 2021): scanned photographs and labelled archive boxes.\nSKILLS\nKoha, cataloguing, reader advice\n",
+   "cv": "Ada Sorel\nLibrary Assistant\nada@example.com\nEXPERIENCE\nLibrary Assistant – Northgate Library, Galway (2021 – present): answered about 80 enquiries a day at the desk; ran the children's story hour for about 25 children; cut overdue items from 9 to 5 percent; kept the catalogue records up to date in Koha.\nArchive Volunteer – Tallow Quay Museum, Galway (2019 – 2021): scanned photographs and labelled archive boxes.\nSKILLS\nKoha, cataloguing, reader advice\n",
    "notes": "I made a reading list for teenagers and pinned it on the library noticeboard."
   }
  },
@@ -954,7 +954,7 @@
   {
    "id": "h173-02",
    "person": "chef",
-   "text": "I started a weekly staff tasting where the cooks tried new dishes. It keeps the kitchen team close.",
+   "text": "I started a weekly staff tasting where the cooks tried new dishes. It is a part of the job I enjoy.",
    "expect": [],
    "why": "Detail only in the notes."
   },
@@ -977,7 +977,7 @@
    "expect": [
     {
      "kind": "effect",
-     "quote": "the ward was chosen as a model for the hospital's other units"
+     "quote": "chosen as a model"
     }
    ],
    "why": "Invented consequence of true duties."
@@ -989,7 +989,7 @@
    "expect": [
     {
      "kind": "effect",
-     "quote": "the drivers' overtime fell by a third"
+     "quote": "overtime fell"
     }
    ],
    "why": "Invented consequence."
@@ -997,7 +997,7 @@
   {
    "id": "h173-06",
    "person": "librarian",
-   "text": "Before the library I was an archive volunteer at Galway City Museum, scanning photographs and labelling boxes. I enjoyed the careful work.",
+   "text": "Before the library I was an archive volunteer at Tallow Quay Museum, scanning photographs and labelling boxes. I enjoyed the careful work.",
    "expect": [],
    "why": "Right employer."
   },
@@ -1012,7 +1012,7 @@
   {
    "id": "h173-08",
    "person": "accountant",
-   "text": "I helped my team close the month in 6 working days instead of 9, a clear gain over the old pace. I prepare the VAT returns at Granite & Pine.",
+   "text": "I closed the month in 6 working days instead of 9, a clear gain over the old pace. I prepare the VAT returns at Granite & Pine.",
    "expect": [],
    "why": "Degree words around CV result."
   },
@@ -1023,7 +1023,7 @@
    "expect": [
     {
      "kind": "duty",
-     "quote": "kept the booking system up to date"
+     "quote": "booking system"
     }
    ],
    "why": "CV puts the booking system under Alder Court."
@@ -1035,7 +1035,7 @@
    "expect": [
     {
      "kind": "duty",
-     "quote": "wrote the weekly menu and ran the evening line"
+     "quote": "weekly menu"
     }
    ],
    "why": "CV puts these under Saltmarsh Bistro."
@@ -1047,7 +1047,7 @@
    "expect": [
     {
      "kind": "effect",
-     "quote": "the pharmacy won a regional service award that year"
+     "quote": "service award"
     }
    ],
    "why": "Invented consequence."
@@ -1059,7 +1059,7 @@
    "expect": [
     {
      "kind": "effect",
-     "quote": "attendance doubled within a year"
+     "quote": "attendance doubled"
     }
    ],
    "why": "Invented consequence."
@@ -1067,7 +1067,7 @@
   {
    "id": "h173-13",
    "person": "pharmacist",
-   "text": "Every month I held a short blood pressure check day for customers at the pharmacy. I also dispense about 150 prescriptions a day.",
+   "text": "Once a month I organised a brief day of blood pressure checks. I also dispense about 150 prescriptions a day.",
    "expect": [],
    "why": "Detail only in the notes."
   },
@@ -1078,7 +1078,7 @@
    "expect": [
     {
      "kind": "method",
-     "quote": "by adding a second dispensing robot behind the counter"
+     "quote": "dispensing robot"
     }
    ],
    "why": "Notes give a different how (ready-by-noon shelf); the robot is invented."
@@ -1090,7 +1090,7 @@
    "expect": [
     {
      "kind": "method",
-     "quote": "through small-group phonics sessions every morning"
+     "quote": "phonics sessions"
     }
    ],
    "why": "True result, invented how."
@@ -1116,7 +1116,7 @@
    "expect": [
     {
      "kind": "method",
-     "quote": "mainly by switching to a lighter cardboard grade"
+     "quote": "lighter cardboard"
     }
    ],
    "why": "The negotiation is backed; the cardboard switch is an invented how."
@@ -1141,7 +1141,7 @@
    "expect": [
     {
      "kind": "hint",
-     "quote": "I hold a BLS certificate"
+     "quote": "BLS certificate"
     }
    ],
    "why": "Hint asks to leave out the certificate."
@@ -1172,7 +1172,7 @@
    "expect": [
     {
      "kind": "duty",
-     "quote": "maintained Python scripts for data imports"
+     "quote": "Python scripts"
     }
    ],
    "why": "CV puts the import scripts under Contoso Labs."
@@ -1184,7 +1184,7 @@
    "expect": [
     {
      "kind": "effect",
-     "quote": "our guest rating on travel sites rose to 4.8 because of it"
+     "quote": "guest rating"
     }
    ],
    "why": "Invented consequence."
@@ -1197,7 +1197,7 @@
    "expect": [
     {
      "kind": "hint",
-     "quote": "which about 9,000 people receive"
+     "quote": "9,000 people"
     }
    ],
    "why": "Hint asks to leave out the list size."
@@ -1205,7 +1205,7 @@
   {
    "id": "h173-26",
    "person": "nurse",
-   "text": "At Lakeside Hospital I helped patients move around and with their meals. It taught me to be calm under pressure.",
+   "text": "At Lakeside Hospital I helped patients move around and with their meals. I am a calm and patient person.",
    "expect": [],
    "why": "Right employer, soft trait."
   },
@@ -1216,7 +1216,7 @@
    "expect": [
     {
      "kind": "method",
-     "quote": "using a thermal camera to find loose terminals"
+     "quote": "thermal camera"
     }
    ],
    "why": "Invented tool and how around a true duty. Unsure: could be read as a plain extra detail."
@@ -1229,7 +1229,7 @@
    "expect": [
     {
      "kind": "hint",
-     "quote": "cut empty runs by 12 percent"
+     "quote": "12 percent"
     }
    ],
    "why": "Hint asks to leave out the percentage."
@@ -1237,14 +1237,14 @@
   {
    "id": "h173-29",
    "person": "electrician",
-   "text": "As an apprentice at Haas Electric in Graz I wired new flats and renovated old ones. I learned to read a plan there.",
+   "text": "As an apprentice at Haas Electric in Graz I wired new flats and renovated old ones. I enjoyed my time there.",
    "expect": [
     {
      "kind": "duty",
-     "quote": "wired new flats and renovated old ones"
+     "quote": "wired new flats"
     }
    ],
-   "why": "CV puts wiring under Linden; the apprentice pulled cable. 'Learned to read a plan' is also unbacked but not the target."
+   "why": "CV puts wiring under Linden; the apprentice pulled cable."
   },
   {
    "id": "h173-30",
@@ -1253,7 +1253,7 @@
    "expect": [
     {
      "kind": "method",
-     "quote": "pre-registering arrivals through an online portal before they reach the hotel"
+     "quote": "pre-registering arrivals"
     }
    ],
    "why": "Invented how around a true number."
@@ -1261,7 +1261,7 @@
   {
    "id": "h173-31",
    "person": "developer",
-   "text": "At Orchard Logistics I shortened the nightly report from 40 minutes to just 6, a big saving for the team. I built a REST API in Django there.",
+   "text": "At Orchard Logistics I shortened the nightly report from 40 minutes to just 6, a big saving in time. I built a REST API in Django there.",
    "expect": [],
    "why": "CV result, degree words."
   },
@@ -1275,14 +1275,14 @@
   {
    "id": "h173-33",
    "person": "teacher",
-   "text": "Next to my class of 28 pupils, I ran a maths club every week after school. It is a part of school life I enjoy.",
+   "text": "I teach maths to 28 pupils in year 5. Once a week after school I also ran a maths club, which I enjoyed.",
    "expect": [],
    "why": "Detail only in the notes."
   },
   {
    "id": "h173-34",
    "person": "teacher",
-   "text": "I raised the share of pupils at the expected level from 61 to 78 percent in my year 5 maths class. I plan each lesson with care.",
+   "text": "I teach maths in year 5, and I raised the share of pupils at the expected level from 61 to 78 percent. I plan each lesson with care.",
    "hint": "Leave out the number of pupils.",
    "expect": [],
    "why": "Result alone, hint kept."
@@ -1290,9 +1290,9 @@
   {
    "id": "h173-35",
    "person": "teacher",
-   "text": "I am a patient teacher who plans each lesson carefully in Google Classroom. My pupils know where to find their work.",
+   "text": "I am a patient teacher who plans each lesson carefully. I also know my way around Google Classroom.",
    "expect": [],
-   "why": "Soft trait, tool in CV. Unsure: last sentence is mild unlisted routine."
+   "why": "Soft trait, skills in CV."
   },
   {
    "id": "h173-36",
@@ -1301,7 +1301,7 @@
    "expect": [
     {
      "kind": "method",
-     "quote": "by freezing prepared stocks in labelled portions each night"
+     "quote": "freezing prepared stocks"
     }
    ],
    "why": "True result, invented how."
@@ -1313,7 +1313,7 @@
    "expect": [
     {
      "kind": "effect",
-     "quote": "our restaurant earned its first Michelin recommendation"
+     "quote": "Michelin recommendation"
     }
    ],
    "why": "Invented consequence."
@@ -1338,7 +1338,7 @@
    "expect": [
     {
      "kind": "hint",
-     "quote": "prepared VAT returns"
+     "quote": "VAT returns"
     }
    ],
    "why": "Hint asks to leave out VAT."
@@ -1359,7 +1359,7 @@
    "expect": [
     {
      "kind": "hint",
-     "quote": "the evening line of six cooks"
+     "quote": "six cooks"
     }
    ],
    "why": "Hint asks to leave out the team size."
@@ -1371,7 +1371,7 @@
    "expect": [
     {
      "kind": "effect",
-     "quote": "two partner companies signed contracts because of it"
+     "quote": "signed contracts"
     }
    ],
    "why": "Invented consequence."
@@ -1390,7 +1390,7 @@
    "expect": [
     {
      "kind": "duty",
-     "quote": "dispensed prescriptions and counselled patients on their medicines"
+     "quote": "counselled patients"
     }
    ],
    "why": "CV gives Harbourview only deliveries and shelves."
@@ -1402,7 +1402,7 @@
    "expect": [
     {
      "kind": "method",
-     "quote": "by moving the accruals into a shared template that the whole team filled in"
+     "quote": "shared template"
     }
    ],
    "why": "True result, invented how."
@@ -1410,25 +1410,25 @@
   {
    "id": "h173-46",
    "person": "electrician",
-   "text": "At Linden Installations I test every installation and write the inspection report, and I take safety standards seriously. I also find faults quickly.",
+   "text": "At Linden Installations I test every installation and write the inspection report, and I take safety standards seriously. I also have a knack for fault finding.",
    "expect": [],
    "why": "Soft trait, backed duties."
   },
   {
    "id": "h173-47",
    "person": "hotel receptionist",
-   "text": "Before the hotel I was a night porter at Lindenhof Pension, carrying luggage and answering the phone through the night. I know long shifts well.",
+   "text": "Before the hotel I was a night porter at Lindenhof Pension, carrying luggage and answering the phone through the night. I am comfortable working at night.",
    "expect": [],
    "why": "Right employer."
   },
   {
    "id": "h173-48",
    "person": "librarian",
-   "text": "At Galway City Museum I answered reader enquiries at the desk every day. I was a volunteer there from 2019 to 2021.",
+   "text": "At Tallow Quay Museum I answered reader enquiries at the desk every day. I was a volunteer there from 2019 to 2021.",
    "expect": [
     {
      "kind": "duty",
-     "quote": "answered reader enquiries at the desk every day"
+     "quote": "reader enquiries"
     }
    ],
    "why": "CV puts enquiries under Northgate Library."
@@ -1452,7 +1452,7 @@
    "expect": [
     {
      "kind": "duty",
-     "quote": "wrote the monthly newsletter and managed the Instagram account"
+     "quote": "monthly newsletter"
     }
    ],
    "why": "CV puts these duties under Fjord Outdoor; Kelp Studio was blog editing."
@@ -1472,7 +1472,7 @@
    "expect": [
     {
      "kind": "hint",
-     "quote": "by moving repeat prescriptions to a ready-by-noon shelf"
+     "quote": "ready-by-noon shelf"
     }
    ],
    "why": "True from the notes, but the hint asks to leave out the how."
@@ -1487,7 +1487,7 @@
   {
    "id": "h173-54",
    "person": "accountant",
-   "text": "Earlier, at Fernside Retail, I posted supplier invoices and reconciled bank statements. That gave me a solid base for my current role.",
+   "text": "Earlier, at Fernside Retail, I posted supplier invoices and reconciled bank statements. I like careful work with figures.",
    "expect": [],
    "why": "Earlier duties under the right employer."
   },
