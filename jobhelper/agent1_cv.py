@@ -95,15 +95,24 @@ def cv_file_problem(path: Path) -> str:
     return ""
 
 
+def chosen_cv(options: dict[str, Any]) -> tuple[str, Path | None]:
+    """The master CV that the Options name: its file name ("" = none was chosen), and the file in data/cv/ (None = no CV
+    of that name is there). The push check asks this too."""
+    chosen = str(options.get("master_cv") or "")
+    if chosen and Path(chosen).name == chosen:
+        path = config.CV_DIR / chosen
+        if path.is_file() and path.suffix.lower() in CV_TYPES:
+            return chosen, path
+    return chosen, None
+
+
 def find_cv() -> Path | None:
     """The master CV: the file you chose in the app if it is still there, else the first
     CV file in data/cv/ by name."""
     config.ensure_dirs()
-    chosen = str(config.ui_settings().get("master_cv") or "")
-    if chosen and Path(chosen).name == chosen:
-        path = config.CV_DIR / chosen
-        if path.is_file() and path.suffix.lower() in CV_TYPES:
-            return path
+    _name, path = chosen_cv(config.ui_settings())
+    if path:
+        return path
     candidates = sorted(p for p in config.CV_DIR.iterdir() if p.is_file() and p.suffix.lower() in CV_TYPES)
     return candidates[0] if candidates else None
 

@@ -319,11 +319,11 @@ class LetterHead:
                     "phone number, a LinkedIn or GitHub link. You can then edit the next letter that the app writes.")
 
     def __init__(self, cv_text: str) -> None:
-        head = [_CONTROL.sub("", " ".join(line.split()))[:200] for line in (cv_text or "").splitlines()[:40] if line.strip()][:8]
+        head = self._top(cv_text)
         self.lines: list[str] = []
         self.problem = ""
-        name = head[0] if head else ""
-        if not name or len(name) > 60 or len(name.split()) > 4 or re.search(r"[@\d|,:]", name) or _NOT_A_NAME.search(name):
+        name = self.clear_name(cv_text)
+        if not name:
             self.problem = self.NO_NAME
             return
         top = "\n".join(head)
@@ -337,6 +337,18 @@ class LetterHead:
             return
         lines = [contacts[0], "  ·  ".join(contacts[1:])] if len(contacts) == 2 else ["  ·  ".join(contacts[:2]), contacts[2]]
         self.lines = [name, own_title(top) or "Applicant", *lines]
+
+    @staticmethod
+    def _top(cv_text: str) -> list[str]:
+        return [_CONTROL.sub("", " ".join(line.split()))[:200] for line in (cv_text or "").splitlines()[:40] if line.strip()][:8]
+
+    @classmethod
+    def clear_name(cls, cv_text: str) -> str:
+        """The name on the first line of a CV, "" when that line is not clearly a name (the push check asks this too)."""
+        name = next(iter(cls._top(cv_text)), "")
+        if len(name) > 60 or len(name.split()) > 4 or re.search(r"[@\d|,:]", name) or _NOT_A_NAME.search(name):
+            return ""
+        return name
 
 
 def template_head(cv_text: str) -> list[str]:
