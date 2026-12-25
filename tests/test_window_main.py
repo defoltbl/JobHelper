@@ -894,6 +894,9 @@ def test_letter_editor_edits_rewrites_and_saves(ui, monkeypatch):
     _until_open(ui, "letterDialog")
     assert dialog.property("opened") is True and ui.js("letterDialog.texts.length") == 5
     assert ui.js("letterDialog.dirty") is False and ui.find("letterSave").property("enabled") is False
+    note = (f"A rewrite asks Claude {cover_letter.REWRITE_CALLS} times and uses your limit: once more to compare the letter with your CV. "
+            "It follows your letter rules and your CV; nothing is saved until you press Save.")
+    assert [t.property("visible") for t in dialog.findChildren(QObject) if t.property("text") == note] == [True]
 
     found = {"items": [{"quote": "the same drive", "why": "Your CV does not name this drive.", "kind": "effect"}]}
     monkeypatch.setattr(llm, "ask_json", lambda *a, tag="", **k: found if tag == "letter_facts"      # the check after it (#149)

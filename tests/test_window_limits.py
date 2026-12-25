@@ -14,6 +14,7 @@ def test_the_limits_come_from_the_module_that_checks_them():
     assert (limits["request"], limits["question"], limits["answer"]) == (assistant.MAX_REQUEST, form_answers.MAX_QUESTION, form_answers.MAX_ANSWER)
     assert limits["company_notes"] == planner.NOTE_LIMITS and limits["event_note"] == planner.MAX_EVENT_NOTE
     assert limits["experience_notes"] == config.MAX_EXPERIENCE_NOTES and limits["letter_hint"] == cover_letter.MAX_HINT
+    assert limits["rewrite_calls"] == cover_letter.REWRITE_CALLS
     assert limits["options"] == OptionsService.OPTION_TEXTS and limits["list_word"] == OptionsService.MAX_WORD
     from jobhelper import schedule
     assert limits["schedule"] == {"hour": list(schedule.HOURS), "minute": list(schedule.MINUTES)} == {"hour": [0, 23], "minute": [0, 59]}
@@ -52,6 +53,7 @@ def test_no_dialog_keeps_its_own_copy_of_a_checked_limit():
     assert found <= own, found - own
     for name, word in (("AssistantDialog.qml", "maxRequest: 300"), ("FormAnswersDialog.qml", "maxAnswer: 3000"),
                        ("DetailDialog.qml", "notesMax: 2000"), ("OptionsDialog.qml", "expMax: 4000"), ("LetterDialog.qml", "hintMax: 300"),
+                       ("LetterDialog.qml", cover_letter.REWRITE_CALLS),
                        ("PrepEditDialog.qml", "maxLines: 12"), ("TagEditor.qml", "length > 40"), ("AssistantDialog.qml", "most: 2000")):
         assert word not in (UI / name).read_text(encoding="utf-8"), (name, word)
 

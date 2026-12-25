@@ -224,6 +224,7 @@ class SystemService:
         return {"request": assistant.MAX_REQUEST, "question": form_answers.MAX_QUESTION, "answer": form_answers.MAX_ANSWER,
                 "event_note": planner.MAX_EVENT_NOTE, "company_notes": dict(planner.NOTE_LIMITS),
                 "experience_notes": config.MAX_EXPERIENCE_NOTES, "letter_hint": cover_letter.MAX_HINT,
+                "rewrite_calls": cover_letter.REWRITE_CALLS,
                 "list_word": app.MAX_WORD, "list_max": app.MAX_LIST, "options": dict(app.OPTION_TEXTS),
                 "labels": app.labels(), "companies_max": app.MAX_COMPANIES,
                 "schedule": {"hour": list(schedule.HOURS), "minute": list(schedule.MINUTES)},
