@@ -37,17 +37,26 @@ def command_step(module_name: str, args: list[str]) -> Callable[[], int]:
 
 class ScrubbedLog:
     """The weekly run's log as a file: every line a step prints or raises passes `trouble.scrub` first, so the log never
-    keeps a key or an address's query (#93)."""
+    keeps a key or an address's query (#93). Only whole lines are written: `print` sends its parts one by one, and a key
+    in two parts would pass the scrub. `finish` writes the last line that has no end."""
 
     def __init__(self, raw) -> None:
         self._raw = raw
+        self._begun = ""                # the line that is not ended yet
 
     def write(self, text: str) -> int:
-        self._raw.write(trouble.scrub(text))
+        whole, end, self._begun = (self._begun + text).rpartition("\n")
+        self._raw.write(trouble.scrub(whole + end))
         return len(text)
 
     def flush(self) -> None:
+        """The whole lines go to the disk; a begun line waits for its end, so it is scrubbed as one."""
         self._raw.flush()
+
+    def finish(self) -> None:
+        """The log closes: what was begun is written too, so a crash loses no words."""
+        self._raw.write(trouble.scrub(self._begun))
+        self._begun = ""
 
     def isatty(self) -> bool:
         """A log file is no terminal: code that asks before it colours or redraws its output prints plain lines."""
@@ -96,7 +105,11 @@ class WeeklyRun:
         """The log, opened to add to it (never written over), as a ScrubbedLog."""
         self._log.parent.mkdir(parents=True, exist_ok=True)
         with self._log.open("a", encoding="utf-8") as raw:
-            yield ScrubbedLog(raw)
+            log = ScrubbedLog(raw)
+            try:
+                yield log
+            finally:
+                log.finish()
 
     def _logged(self, out) -> int:
         from . import store
