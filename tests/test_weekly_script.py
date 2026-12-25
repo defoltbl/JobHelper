@@ -197,7 +197,7 @@ def test_a_command_inside_the_weekly_run_holds_the_same_lock(isolate_data):
         assert store.RunLock.command(lambda: 7) == 7                            # its step, run.py's main
 
 
-def test_the_weekly_log_never_keeps_a_key_or_an_address_query(tmp_path, monkeypatch):
+def test_the_weekly_log_never_keeps_a_key_or_an_address_query(isolate_data, tmp_path, monkeypatch):
     """#93: a step's traceback went into the log as it was; a key in an error or an address's query stood there."""
     monkeypatch.setattr(config, "JOOBLE_API_KEY", "fakekey-fakekey-fake")
 
@@ -214,7 +214,7 @@ def test_the_weekly_log_never_keeps_a_key_or_an_address_query(tmp_path, monkeypa
     assert "letter failed: key [hidden] rejected" in text
 
 
-def test_a_key_printed_in_parts_is_hidden_and_a_line_with_no_end_is_not_lost(tmp_path, monkeypatch):
+def test_a_key_printed_in_parts_is_hidden_and_a_line_with_no_end_is_not_lost(isolate_data, tmp_path, monkeypatch):
     """`print` sends its parts one by one, and each was scrubbed alone: a key in two parts stood in the log."""
     monkeypatch.setattr(config, "JOOBLE_API_KEY", "fakekey-fakekey-fake")
 
