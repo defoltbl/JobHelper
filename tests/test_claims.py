@@ -1391,3 +1391,45 @@ def test_a_letter_spaced_heading_with_even_gaps_opens_the_skills_part():
         assert _skills_under(heading).misplaced(sentence) == ["'Terraform' at Wide World Importers"], heading
     for heading in ("TOOLBOX TALKS", "T O O L B O X T A L K S", "B I O T E C H N O L O G Y", "S O F T S K I L L S"):
         assert _skills_under(heading).misplaced(sentence) == [], heading
+
+
+@pytest.mark.parametrize("sentence, claimed", [
+    ("I took over the Kafka platform.", ["Kafka"]), ("I took on the Kafka migration.", ["Kafka"]),
+    ("I also took over SAP invoicing.", ["SAP"]), ("I recently took on SAP support.", ["SAP"]),
+    ("We took over Kafka operations.", ["Kafka"]), ("Took over the Kafka platform.", ["Kafka"]),
+    ("Took on the SAP rollout in 2023.", ["SAP"]), ("I joined in May and took over the SAP support desk.", ["SAP"]),
+    ("Last year I took over the Kafka brokers from a colleague.", ["Kafka"]),
+    ("Took over the Kafka brokers, their topics and the alerts.", ["Kafka"]),        # "their" is no employer's here
+    # a lesson, the reader's own things, or nothing named right after "over" or "on"
+    ("I took on a Kafka course.", []), ("I took on an evening class in Kafka.", []), ("I took on learning Kafka.", []),
+    ("I took over learning Kafka from a friend.", []), ("I took over your Kafka questions.", []),
+    ("I took over from a colleague who ran Kafka.", []), ("I took over as the Kafka lead.", []),
+    ("I took over when the Kafka lead left.", []),
+    ("I took on the challenge to learn Kafka.", []), ("I took on the task of studying SAP.", []),
+    ("I took over the job of learning Kafka from a friend.", []),
+    # a task told by a verb or a lesson stays no claim, as before; one told by a thing is work
+    ("I took on the job of running Kafka.", []), ("I took on the challenge of understanding Kafka.", []),
+    ("I took on the task of attending a Kafka course.", []), ("I took over the migration of Kafka.", ["Kafka"]),
+    ("I took over the SAP desk after studying Spark.", ["SAP", "Spark"]),
+    # another "took", another subject, a "not"
+    ("I took a Kafka course.", []), ("I took the time to learn Kafka.", []), ("I took part in a Kafka meetup.", []),
+    ("I took up Kafka.", []), ("I took it on: the Kafka cluster.", []), ("Their platform team took over Kafka in 2022.", []),
+    ("I did not take on Kafka.", []), ("Keen to learn Spark, took over the Kafka brokers.", []),
+    # "taking" and "take" are judged as before
+    ("I am taking Kafka calls.", ["Kafka"]), ("I am taking over the Kafka platform.", ["Kafka"]),
+    ("I am taking on two weekly lessons in SAP.", ["SAP"]), ("I take Kafka calls.", []),
+    ("Responsible for taking Kafka calls.", ["Kafka"]), ("Responsible for taking the lead on Kafka.", ["Kafka"]),
+])
+def test_work_taken_over_or_on_is_a_claim(sentence, claimed):
+    """"I took over the Kafka platform" says the work is the person's (owner's decision, 24 Dec); it was no claim before."""
+    assert ClaimCheck(["Kafka", "SAP", "Spark"]).claimed_terms(sentence) == claimed
+
+
+def test_work_taken_over_or_on_stays_linear():
+    import time
+    check = ClaimCheck(["Kafka"])
+    for hostile in ("I took over " * 20000, "I took on a, " * 20000, "I built a" + " and took over" * 20000, "took over " * 20000,
+                    "I took over " + "a " * 40000):
+        start = time.perf_counter()
+        check.claimed_terms(hostile)
+        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]

@@ -61,7 +61,8 @@ _WISH_END = r".*?(?=" + _WISH_ENDS + r")"
 # shortcut: an opening wish with such a list ("Keen to work on large, distributed Kafka systems") still ends at it; tell an
 # adjective from a verb only if a letter shows one.
 _OPENING_WISH_END = (r".*?(?=" + _WISH_ENDS + r"|(?<!ing),\s*(?-i:(?:[a-z]+ly\s+)?(?:" + _PAST + r"))\b)")
-_DONE = re.compile(r"\b(?:I|I've|we)\s+(?:have\s+|also\s+|then\s+|once\s+|\w+ly\s+)*(" + _PAST + r")\b"
+# "took" is a verb of work only before "over" or "on" and what was taken (_took_work), so it is named here, not in _PAST.
+_DONE = re.compile(r"\b(?:I|I've|we)\s+(?:have\s+|also\s+|then\s+|once\s+|\w+ly\s+)*(" + _PAST + r"|took)\b"
                    r"|\b(?:I'm|I am|I've been|I have been|we're|we've been|we have been)\s+(?:\w+ly\s+)?([a-z]{2,}ing)\b",
                    re.IGNORECASE)
 # Words that only look like an "-ing" verb of work: they join what follows like a preposition ("services including Kafka",
@@ -164,11 +165,25 @@ def _ends_clause(token: str) -> bool:
     return token in _STOPS or token.lower() in _SUBJECTS
 
 
+def _took_work(tokens: list[str], i: int) -> bool:
+    """Whether token `i` is the "took" of work taken over or on ("I took over the Kafka platform"): right after "over" or
+    "on" comes a thing that _work reads as work, not a lesson ("took on a Kafka course"), a verb ("took on learning Kafka")
+    or a clause of its own ("took over when …"), and it is no task told by a verb or a lesson after "to" or "of" ("the
+    challenge to learn Kafka", "the job of running Kafka"). "I took a Kafka course" and "I took over from a colleague" are
+    none."""
+    if [t.lower() for t in tokens[i:i + 2]] not in (["took", "over"], ["took", "on"]):
+        return False
+    taken, after, then = _acts_on(tokens, i + 2)
+    a_task = after == "to" or (after == "of" and any(_an_ing_verb(word) or word in _LEARNING for word in then))
+    return bool(taken) and not (_an_ing_verb(taken[0]) or taken[0] in _OWN_CLAUSE or a_task) and \
+        _work("took", taken, after, then)
+
+
 def _clause(tokens: list[str], verb: str, i: int):
     """Each verb of one first-person clause, from `verb` (the first one, '' when it has no past form) and token `i` after
     it, with what it acts on: the verbs joined by "and", "," or "then" ("I sent events and built consumers"). It ends at a
     stop, at "I" or "we" (their own clause), and where a joiner leads to a new subject with its own verb ("and the team
-    built"). Each token is read at most four times, so a long text stays linear."""
+    built"). Each token is read at most five times, so a long text stays linear."""
     while True:
         if verb:
             yield (verb, *_acts_on(tokens, i))
@@ -180,7 +195,7 @@ def _clause(tokens: list[str], verb: str, i: int):
             i += 1
         if i >= len(tokens):
             return
-        if _PAST_WORD.fullmatch(tokens[i]):
+        if _PAST_WORD.fullmatch(tokens[i]) or _took_work(tokens, i):
             verb, i = tokens[i], i + 1
             continue
         verb = ""                                    # more of what the verb acts on, unless a new subject starts here
@@ -235,6 +250,8 @@ def _fragment(tokens: list[str], sentence: str, starts: list[int], terms=()) -> 
     while k < len(tokens) and tokens[k] == ",":                 # a wish cut before it: "Eager to learn Spark, | built …" (#142)
         k += 1
     k += k < len(tokens) and tokens[k].lower().endswith("ly")
+    if _took_work(tokens, k):                                   # never a participle, so it describes no employer
+        return k
     if k >= len(tokens) or not _PAST_WORD.fullmatch(tokens[k].lower()):
         return -1
     after = tokens[k + 1:k + 3]
@@ -252,8 +269,11 @@ def _deeds(sentence: str, terms=()):
     (_describes_them)."""
     found = list(_TOKEN.finditer(sentence))
     tokens, starts = [m.group(0) for m in found], [m.start() for m in found]
-    done = {m.start(): (m.group(1) or _as_past(m.group(2).lower()), bisect.bisect_left(starts, m.end()))
-            for m in _DONE.finditer(sentence)}
+    done = {}
+    for m in _DONE.finditer(sentence):
+        i = bisect.bisect_left(starts, m.end())
+        if (m.group(1) or "").lower() != "took" or _took_work(tokens, i - 1):
+            done[m.start()] = (m.group(1) or _as_past(m.group(2).lower()), i)
     k = _fragment(tokens, sentence, starts, terms)
     if k >= 0:
         yield from _clause(tokens, tokens[k], k + 1)
