@@ -3,6 +3,7 @@ its value never goes to Claude. Read by the field's name (a labelled set of hard
 shape of the value (a card number, an IBAN, a social security number), whatever the page calls the field."""
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -585,7 +586,8 @@ def test_a_long_hostile_value_full_of_blank_signs_is_read_at_once(value):
 
 
 # ── look-alike letters, labels in other languages, and cards or IBANs in other digits or gaps ──
-# Letters are written as escapes so no reader mistakes a Cyrillic or Greek letter for a Latin one.
+# A look-alike letter inside a Latin word is written as an escape (most by a constant below), so no reader mistakes it
+# for a Latin one; a label wholly in its own language is written as it reads.
 CY_A, CY_O, CY_C, CY_P, GR_O = "\u0430", "\u043e", "\u0421", "\u0420", "\u03bf"
 LOOK_ALIKE_PRIVATE = [
     f"Card n{CY_A}mber", f"P{CY_A}ssword", f"Security c{CY_O}de", f"Passw{GR_O}rd", f"{CY_C}ard number", f"{CY_P}IN",
@@ -655,7 +657,8 @@ def test_a_long_hostile_value_with_the_new_gaps_or_look_alike_letters_is_read_at
 
 
 # ── round two: the fold itself, other scripts, units, gaps, currency, experience, more languages, gender and age ──
-# Every letter that is not Latin is written as an escape; the comment after it says what the word shows.
+# In parts A to K a letter that is not Latin is written as an escape; a comment after it, where there is one, shows
+# what the word reads as.
 def _luhn_ok(digits: str) -> bool:
     total = 0
     for place, char in enumerate(reversed(digits)):
@@ -975,6 +978,14 @@ def test_a_long_hostile_consent_label_on_a_text_box_is_read_at_once(text):
     assert time.perf_counter() - start < LINEAR_SECONDS
 
 
+# M. labels with an experience word that stay private. No new behaviour: a guard, so a later change of the experience rule
+# does not trade them away for the questions it wants to let through
+@pytest.mark.parametrize("label", ["Work experience Дата народження", "Total years Вік", "Your experience Пароль", "Вхід. Знання пароля",
+                                   "Вхід (знання пароля)", "Укажите: знание паспорта"])
+def test_a_private_word_in_a_label_with_an_experience_word_stays_private(label):
+    assert form_fill.classify(_field(label)) == ("", form_fill.PRIVATE)
+
+
 # N. one Chinese, Japanese or Korean sign inside a word of another alphabet hides the word; a real word beside it, and the
 # short words for "of", "and" and "or", do not
 EAST_ASIAN_INSIDE_PRIVATE = ["Acc口unt", "Pasㅇword", "Pas\u110bword", "Passw〇rd", "Пар口ль", "Κωδ口κός", "P工N c口de", "Ｐａｓｓｗ口ｒｄ", "Passーword"]
@@ -1049,3 +1060,98 @@ def test_a_long_hostile_label_for_the_sign_and_the_french_rules_is_read_at_once(
     start = time.perf_counter()
     form_fill._private({"label": text, "hint": text, "name": text, "id": text})
     assert time.perf_counter() - start < LINEAR_SECONDS
+
+
+# P. a held-out set of labels and inner names, written without reading the rule (tests/fixtures/private_labels.json)
+def _held_out() -> list[dict]:
+    return json.loads((FIXTURES / "private_labels.json").read_text(encoding="utf-8"))["cases"]
+
+
+# Known gaps of the rule, not wanted behaviour: take a text off its list when the rule learns it
+HELD_OUT_PRIVATE_READ_AS_ORDINARY = {
+    "Nazwisko panieńskie", "Seria i numer dowodu osobistego", "nr_konta", "dataurodzenia", "Číslo platobnej karty",
+    "Rodné priezvisko", "Číslo občianskeho preukazu", "cislouctu",
+    "Стаж роботи / Дата народження", "Опыт работы, дата рождения", "Пол / стаж (полных лет)"}
+HELD_OUT_ORDINARY_READ_AS_PRIVATE = {
+    "Скільки років ви працюєте з платіжними картками?", "Навыки безопасного хранения паролей",
+    "Years of experience with password managers", "Have you built date-of-birth validation before? Describe your experience",
+    "Zaproponuj hasło reklamowe dla naszej marki", "Znajomość obsługi kont bankowych klientów"}
+
+
+def test_the_held_out_labels_are_read_right_but_for_the_known_gaps():
+    """Exact sets, so a new miss and a repaired one both show."""
+    missed = {True: set(), False: set()}
+    for case in _held_out():
+        if form_fill._private({case["in"]: case["text"]}) != case["private"]:
+            missed[case["private"]].add(case["text"])
+    assert missed[True] == HELD_OUT_PRIVATE_READ_AS_ORDINARY
+    assert missed[False] == HELD_OUT_ORDINARY_READ_AS_PRIVATE
+
+
+def test_the_held_out_set_has_both_answers_in_every_group_and_no_case_twice():
+    cases = _held_out()
+    for group in {c["group"] for c in cases}:
+        assert {c["private"] for c in cases if c["group"] == group} == {True, False}, group
+    assert len({(c["in"], c["text"]) for c in cases}) == len(cases)
+
+
+# Q. each Polish and Slovak branch of the rule, also the Czech ones a Slovak label reaches
+POLISH_SLOVAK_PRIVATE = [
+    # hasło, hasła, hasłem; numer karty, konta, rachunku; urodzenia; narodenia, narodenie
+    "Ustaw hasło", "Powtórz hasła", "Logowanie hasłem", "Numer karty stałego klienta", "Podaj numer konta", "Numer rachunku do wypłaty",
+    "Kraj urodzenia", "Deň, mesiac a rok narodenia", "Narodenie (deň)",
+    # Slovak read by a rule written for Czech, some only without their accent marks ("Národnosť", "Platnosť karty")
+    "Potvrďte heslo", "Číslo karty", "Číslo účtu", "Číslo OP", "Číslo pasu", "Platnosť karty", "Rodné číslo", "Pohlavie",
+    "Štátna príslušnosť", "Národnosť", "Vek", "DIČ", "Daňové identifikačné číslo", "Rodinný stav", "Banková karta"]
+# ordinary labels that share the letters of those branches
+POLISH_SLOVAK_NOT_PRIVATE = [
+    "Hasłowy opis projektu", "Haslinger Straße", "Numer kartoteki", "Numer kontaktowy", "Numer kontraktu", "Numer rachunkowości",
+    "Urodziny firmy", "Urodzaj", "Narodeninová zľava", "Národné projekty", "Heslár", "Číslo pasáže", "Rodinné domy",
+    "Vekslák", "Platnosť ponuky"]
+
+
+@pytest.mark.parametrize("label", POLISH_SLOVAK_PRIVATE)
+def test_a_private_polish_or_slovak_label_is_left_to_you(label):
+    assert form_fill._private(_field(label))
+    assert _reviewed({"label": label, "value": "x1"}) == [(True, "")]
+
+
+@pytest.mark.parametrize("label", POLISH_SLOVAK_NOT_PRIVATE)
+def test_a_polish_or_slovak_label_that_only_shares_letters_with_a_private_one_is_ordinary(label):
+    assert not form_fill._private(_field(label))
+    assert _reviewed({"label": label, "value": "x1"}) == [(False, "x1")]
+
+
+# R. the early returns of the reading: each gives what the rest of its method would, and no more than that
+def test_a_plain_ascii_text_mixes_no_alphabets():
+    assert not form_fill.PrivacyReading("Name / Surname").mixes_alphabets
+
+
+def test_a_text_that_only_starts_in_ascii_is_still_read_for_mixed_alphabets():
+    assert form_fill.PrivacyReading(f"N{CY_A}me").mixes_alphabets
+
+
+def test_an_east_asian_sign_inside_one_word_hides_it_though_the_text_has_one_alphabet():
+    assert form_fill.PrivacyReading("Your Acc\u53e3unt").mixes_alphabets
+
+
+def test_an_east_asian_word_beside_a_latin_one_hides_nothing():
+    assert not form_fill.PrivacyReading("LinkedIn\u306eURL").mixes_alphabets
+
+
+@pytest.mark.parametrize("text, mixes", [("Příjmení", False), ("\u041c\u0456\u0441\u0442\u043e / City", False),
+                                         (f"Passw{GR_O}rd", True)])
+def test_the_alphabets_of_the_whole_text_and_then_of_each_word_are_counted(text, mixes):
+    assert form_fill.PrivacyReading(text).mixes_alphabets is mixes
+
+
+def test_a_text_without_cyrillic_names_nothing_in_cyrillic_even_read_past_the_early_return(monkeypatch):
+    reading = form_fill.PrivacyReading("Password (passport)")
+    assert not reading.private_in_cyrillic
+    latin, _, *others = form_fill._ALPHABETS
+    monkeypatch.setattr(form_fill, "_ALPHABETS", (latin, re.compile(""), *others))     # every text passes the guard
+    assert not reading.private_in_cyrillic
+
+
+def test_one_cyrillic_word_after_latin_ones_is_still_read():
+    assert form_fill.PrivacyReading("ID \u043f\u0430\u0441\u043f\u043e\u0440\u0442").private_in_cyrillic      # ID паспорт
