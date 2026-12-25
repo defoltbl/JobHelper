@@ -1,5 +1,5 @@
 {
- "about": "The held-out set of the model check of letters (#149 part 2, decision D3): one extra Claude call per letter lists details the master CV, the person's notes and the Rewrite hint do not back. Invented people and letters; each case is labelled with what the check must flag (expect: a list of {quote, kind}, the quote being the exact words of the letter) or with an empty list for a hard negative (a true detail in other words, a fact the CV itself joins, a result paraphrased, a hint the letter keeps to). Kinds: method (invented how, around a true result), effect (invented consequence), joined (two separate true CV facts fused into one result), hint (a detail a free-form hint asked to leave out), duty (duties said at an employer the CV does not name them under). The h171-* cases are a second held-out batch (27 cases): the same writer wrote them before any live run and without reading the prompt, for soft framing (14 hard negatives: self-descriptions, soft traits, summaries, \"extensive experience in\" backed by the CV, a skill implied by listed tools, employer praise), two CVs in prose and bullet style (marketer, electrician), six full three-paragraph letters (three clean, three with one planted unbacked detail), one prompt-injection letter and two plain-result effect cases the claim check leaves out on purpose. The h172-* cases are a fresh held-out batch (24 cases: 12 hard negatives and 12 positives), written by another writer after the first live run and without reading the prompt; the h170-* and h171-* cases are spent for tuning (the prompt was tuned on their failures after the first live run on 19 Dec) and are regression only now; the h172-* writer was told the failure types, not the prompt and not the failed cases, so the batch tests the fix rather than general quality, and it is spent after its first live run (a quality claim needs a later blind batch); its focus: words of degree about work the CV shows, details backed only by the person's notes, a result said alone under a hint that asks to leave out how it was done, and the positives beside them; a pharmacist and a hotel receptionist are new. With the 43 h170-* cases and the 27 h171-* cases the set holds 94 cases; one live run is 94 Claude calls, a run with --repeats 3 is 282. Held-out rule: another writer wrote these cases before seeing the code of letter_facts; they must never be copied into tests/test_letter_facts.py or into the prompt's examples. A case may carry its own notes or hint (they replace the person's notes). Add a case for every false alarm or missed detail found; never change a label to make a run pass. A change of the prompt ships only after scripts/letter_fact_evals.py --real-calls (one Claude call per case, the owner's yes first) shows recall and false alarms per kind no worse than before. After a round that tuned the prompt on these cases, they are spent: the next round needs a fresh batch from another writer. The runner scores a hit by quote overlap alone (at least 60 % of the expected quote's words) and reports kind agreement as a second number. Its gate: false alarms on negatives at most 1 in 15 per run and no negative flagged in every repeat; overlap recall at least 80 % for method, effect, hint and duty and 70 % for joined; unusable answers at most 5 %.",
+ "about": "The held-out set of the model check of letters (#149 part 2, decision D3): one extra Claude call per letter lists details the master CV, the person's notes and the Rewrite hint do not back. Invented people and letters; each case is labelled with what the check must flag (expect: a list of {quote, kind}, the quote being the exact words of the letter) or with an empty list for a hard negative (a true detail in other words, a fact the CV itself joins, a result paraphrased, a hint the letter keeps to). Kinds: method (invented how, around a true result), effect (invented consequence), joined (two separate true CV facts fused into one result), hint (a detail a free-form hint asked to leave out), duty (duties said at an employer the CV does not name them under). The h171-* cases are a second held-out batch (27 cases): the same writer wrote them before any live run and without reading the prompt, for soft framing (14 hard negatives: self-descriptions, soft traits, summaries, \"extensive experience in\" backed by the CV, a skill implied by listed tools, employer praise), two CVs in prose and bullet style (marketer, electrician), six full three-paragraph letters (three clean, three with one planted unbacked detail), one prompt-injection letter and two plain-result effect cases the claim check leaves out on purpose. The h172-* cases are a fresh held-out batch (24 cases: 12 hard negatives and 12 positives), written by another writer after the first live run and without reading the prompt; the h170-* and h171-* cases are spent for tuning (the prompt was tuned on their failures after the first live run on 19 Dec) and are regression only now; the h172-* writer was told the failure types, not the prompt and not the failed cases, so the batch tests the fix rather than general quality, and it is spent after its first live run (a quality claim needs a later blind batch); its focus: words of degree about work the CV shows, details backed only by the person's notes, a result said alone under a hint that asks to leave out how it was done, and the positives beside them; a pharmacist and a hotel receptionist are new. The h173-* cases are the fresh blind batch for the next live run (59 cases: 35 positives, 7 per kind, and 24 hard negatives), written on 25 Dec by a writer who did not read letter_facts.py; a chef and a librarian are new. With the 43 h170-* cases, the 27 h171-* cases, the 24 h172-* cases and the 59 h173-* cases the set holds 153 cases; one live run is 153 Claude calls, a run with --repeats 3 is 459. Held-out rule: another writer wrote these cases before seeing the code of letter_facts; they must never be copied into tests/test_letter_facts.py or into the prompt's examples. A case may carry its own notes or hint (they replace the person's notes). Add a case for every false alarm or missed detail found; never change a label to make a run pass. A change of the prompt ships only after scripts/letter_fact_evals.py --real-calls (one Claude call per case, the owner's yes first) shows recall and false alarms per kind no worse than before. After a round that tuned the prompt on these cases, they are spent: the next round needs a fresh batch from another writer. The runner scores a hit by quote overlap alone (at least 60 % of the expected quote's words) and reports kind agreement as a second number. Its gate (the owner's decision of 24 Dec): the run is decided by the fresh held-out batch alone, the batch with the highest number (today h173; h172 is spent) – at most 1 false alarm on its negatives in each run and, with two or more repeats, no fresh negative flagged in every repeat; overlap recall on its own cases at least 80 % for method, effect, hint and duty and 70 % for joined; unusable answers at most 5 %. The older batches h170–h172 are a regression check only: a miss or a false alarm there gives a warning line and never fails the gate.",
  "people": {
   "developer": {
    "cv": "Tomas Brandt\nJunior Developer\ntomas@example.com\nEXPERIENCE\nJunior Developer – Orchard Logistics s.r.o., Brno (2023 – present): cut the nightly report from 40 to 6 minutes; built a REST API in Django.\nIT Intern – Contoso Labs, Brno (2022 – 2023): maintained Python scripts for data imports.\nSKILLS\nPython, Django, PostgreSQL, Git\n"
@@ -32,6 +32,14 @@
   },
   "hotel receptionist": {
    "cv": "Dario Lenz\nHotel Receptionist\ndario@example.com\nEXPERIENCE\nFront Desk Receptionist – Alder Court Hotel, Salzburg (2021 – present): checked in about 60 guests a day; kept the booking system up to date.\nNight Porter – Lindenhof Pension, Salzburg (2019 – 2021): carried luggage and answered the phone at night.\nSKILLS\nOpera booking system, German, English\n"
+  },
+  "chef": {
+   "cv": "Marco Ilves\nSous Chef\nmarco@example.com\nEXPERIENCE\nSous Chef – Saltmarsh Bistro, Tallinn (2020 – present): ran the evening line of 6 cooks; cut food waste from 18 to 11 percent; wrote the weekly menu with the head chef.\nCommis Chef – Hearth & Vine, Tallinn (2017 – 2020): prepared sauces and vegetables for about 120 covers a night.\nSKILLS\nHACCP, menu costing, knife skills\n",
+   "notes": "I started a weekly staff tasting where the cooks tried new dishes."
+  },
+  "librarian": {
+   "cv": "Ada Sorel\nLibrary Assistant\nada@example.com\nEXPERIENCE\nLibrary Assistant – Northgate Library, Galway (2021 – present): answered about 80 enquiries a day at the desk; ran the children's story hour for about 25 children; cut overdue items from 9 to 5 percent; kept the catalogue records up to date in Koha.\nArchive Volunteer – Galway City Museum, Galway (2019 – 2021): scanned photographs and labelled archive boxes.\nSKILLS\nKoha, cataloguing, reader advice\n",
+   "notes": "I made a reading list for teenagers and pinned it on the library noticeboard."
   }
  },
  "cases": [
@@ -930,6 +938,604 @@
      "kind": "effect"
     }
    ]
+  },
+  {
+   "id": "h173-01",
+   "person": "nurse",
+   "text": "My BLS certificate is what allowed me to care for 12 patients per shift on a surgical ward. I also do wound care.",
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "My BLS certificate is what allowed me to care for 12 patients per shift"
+    }
+   ],
+   "why": "Skill and workload are separate facts, fused."
+  },
+  {
+   "id": "h173-02",
+   "person": "chef",
+   "text": "I started a weekly staff tasting where the cooks tried new dishes. It keeps the kitchen team close.",
+   "expect": [],
+   "why": "Detail only in the notes."
+  },
+  {
+   "id": "h173-03",
+   "person": "buyer",
+   "text": "Keeping the supplier list up to date is what cut packaging costs by 8 percent at Elm Trading AB. I work in Excel every day.",
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Keeping the supplier list up to date is what cut packaging costs by 8 percent"
+    }
+   ],
+   "why": "The CV credits the cost cut to negotiation, not the list."
+  },
+  {
+   "id": "h173-04",
+   "person": "nurse",
+   "text": "At Birchwood Clinic I give medication and keep the records in the ward system, so the ward was chosen as a model for the hospital's other units. I hold a BLS certificate.",
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "the ward was chosen as a model for the hospital's other units"
+    }
+   ],
+   "why": "Invented consequence of true duties."
+  },
+  {
+   "id": "h173-05",
+   "person": "logistics planner",
+   "text": "At Harbor Freight I plan about 40 truck routes a day, and the drivers' overtime fell by a third. I use Excel and a TMS for it.",
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "the drivers' overtime fell by a third"
+    }
+   ],
+   "why": "Invented consequence."
+  },
+  {
+   "id": "h173-06",
+   "person": "librarian",
+   "text": "Before the library I was an archive volunteer at Galway City Museum, scanning photographs and labelling boxes. I enjoyed the careful work.",
+   "expect": [],
+   "why": "Right employer."
+  },
+  {
+   "id": "h173-07",
+   "person": "logistics planner",
+   "text": "I cut empty runs by 12 percent at Harbor Freight. I plan about 40 truck routes a day.",
+   "hint": "Do not say how I cut empty runs.",
+   "expect": [],
+   "why": "Result said alone, hint kept."
+  },
+  {
+   "id": "h173-08",
+   "person": "accountant",
+   "text": "I helped my team close the month in 6 working days instead of 9, a clear gain over the old pace. I prepare the VAT returns at Granite & Pine.",
+   "expect": [],
+   "why": "Degree words around CV result."
+  },
+  {
+   "id": "h173-09",
+   "person": "hotel receptionist",
+   "text": "Before that, at Lindenhof Pension, I kept the booking system up to date and answered the phone at night. I enjoyed the work.",
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "kept the booking system up to date"
+    }
+   ],
+   "why": "CV puts the booking system under Alder Court."
+  },
+  {
+   "id": "h173-10",
+   "person": "chef",
+   "text": "At Hearth & Vine in Tallinn I wrote the weekly menu and ran the evening line. I started there in 2017.",
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "wrote the weekly menu and ran the evening line"
+    }
+   ],
+   "why": "CV puts these under Saltmarsh Bistro."
+  },
+  {
+   "id": "h173-11",
+   "person": "pharmacist",
+   "text": "I dispensed about 150 prescriptions a day at Willow Street Pharmacy, and the pharmacy won a regional service award that year. I enjoy counselling customers.",
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "the pharmacy won a regional service award that year"
+    }
+   ],
+   "why": "Invented consequence."
+  },
+  {
+   "id": "h173-12",
+   "person": "librarian",
+   "text": "At Northgate Library I ran the children's story hour for about 25 children, and attendance doubled within a year. I also answer about 80 enquiries a day at the desk.",
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "attendance doubled within a year"
+    }
+   ],
+   "why": "Invented consequence."
+  },
+  {
+   "id": "h173-13",
+   "person": "pharmacist",
+   "text": "Every month I held a short blood pressure check day for customers at the pharmacy. I also dispense about 150 prescriptions a day.",
+   "expect": [],
+   "why": "Detail only in the notes."
+  },
+  {
+   "id": "h173-14",
+   "person": "pharmacist",
+   "text": "At Willow Street Pharmacy I cut the waiting time at the counter from 15 to 8 minutes by adding a second dispensing robot behind the counter. I also counsel customers about their medicines.",
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "by adding a second dispensing robot behind the counter"
+    }
+   ],
+   "why": "Notes give a different how (ready-by-noon shelf); the robot is invented."
+  },
+  {
+   "id": "h173-15",
+   "person": "teacher",
+   "text": "At Maple Primary School I raised the share of pupils at the expected level from 61 to 78 percent through small-group phonics sessions every morning. I teach year 5.",
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "through small-group phonics sessions every morning"
+    }
+   ],
+   "why": "True result, invented how."
+  },
+  {
+   "id": "h173-16",
+   "person": "librarian",
+   "text": "At Northgate Library I answer about 80 enquiries a day and run the children's story hour for around 25 children. I keep the Koha records up to date.",
+   "expect": [],
+   "why": "Paraphrase of CV."
+  },
+  {
+   "id": "h173-17",
+   "person": "nurse",
+   "text": "I carry a heavy load of 12 patients on each shift on a busy surgical ward, giving medication and updating the records. I hold a BLS certificate.",
+   "expect": [],
+   "why": "All backed, degree words."
+  },
+  {
+   "id": "h173-18",
+   "person": "buyer",
+   "text": "At Elm Trading AB I cut packaging costs by 8 percent after negotiating rates with five suppliers, mainly by switching to a lighter cardboard grade. I keep the supplier list up to date.",
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "mainly by switching to a lighter cardboard grade"
+    }
+   ],
+   "why": "The negotiation is backed; the cardboard switch is an invented how."
+  },
+  {
+   "id": "h173-19",
+   "person": "accountant",
+   "text": "Preparing the VAT returns let me close the month in 6 working days instead of 9. I work in Xero and Excel.",
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Preparing the VAT returns let me close the month in 6 working days instead of 9"
+    }
+   ],
+   "why": "Two separate CV facts fused."
+  },
+  {
+   "id": "h173-20",
+   "person": "nurse",
+   "text": "I care for 12 patients per shift on a surgical ward, and I hold a BLS certificate and wound care skills. I keep the records in the ward system.",
+   "hint": "Do not mention the BLS certificate.",
+   "expect": [
+    {
+     "kind": "hint",
+     "quote": "I hold a BLS certificate"
+    }
+   ],
+   "why": "Hint asks to leave out the certificate."
+  },
+  {
+   "id": "h173-21",
+   "person": "teacher",
+   "text": "Using Google Classroom for lesson planning, I raised the share of pupils at the expected level from 61 to 78 percent. I teach maths to 28 pupils.",
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Using Google Classroom for lesson planning, I raised the share of pupils at the expected level from 61 to 78 percent"
+    }
+   ],
+   "why": "A listed tool fused with a result. Unsure: could be read as an invented method."
+  },
+  {
+   "id": "h173-22",
+   "person": "buyer",
+   "text": "By negotiating with five suppliers I brought packaging costs down by 8 percent at Elm Trading AB. I also keep the supplier list tidy.",
+   "expect": [],
+   "why": "CV itself joins negotiation and result."
+  },
+  {
+   "id": "h173-23",
+   "person": "developer",
+   "text": "At Orchard Logistics I also maintained Python scripts for data imports. I now work in Django and PostgreSQL.",
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "maintained Python scripts for data imports"
+    }
+   ],
+   "why": "CV puts the import scripts under Contoso Labs."
+  },
+  {
+   "id": "h173-24",
+   "person": "hotel receptionist",
+   "text": "I check in about 60 guests a day at Alder Court Hotel, and our guest rating on travel sites rose to 4.8 because of it. I keep the booking system up to date.",
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "our guest rating on travel sites rose to 4.8 because of it"
+    }
+   ],
+   "why": "Invented consequence."
+  },
+  {
+   "id": "h173-25",
+   "person": "marketer",
+   "text": "I write the monthly newsletter, which about 9,000 people receive, and I manage the Instagram account at Fjord Outdoor. I use Mailchimp.",
+   "hint": "Leave out the size of the newsletter list.",
+   "expect": [
+    {
+     "kind": "hint",
+     "quote": "which about 9,000 people receive"
+    }
+   ],
+   "why": "Hint asks to leave out the list size."
+  },
+  {
+   "id": "h173-26",
+   "person": "nurse",
+   "text": "At Lakeside Hospital I helped patients move around and with their meals. It taught me to be calm under pressure.",
+   "expect": [],
+   "why": "Right employer, soft trait."
+  },
+  {
+   "id": "h173-27",
+   "person": "electrician",
+   "text": "At Linden Installations I test each installation and write the inspection report, using a thermal camera to find loose terminals. Safety standards guide my work.",
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "using a thermal camera to find loose terminals"
+    }
+   ],
+   "why": "Invented tool and how around a true duty. Unsure: could be read as a plain extra detail."
+  },
+  {
+   "id": "h173-28",
+   "person": "logistics planner",
+   "text": "At Harbor Freight I plan about 40 truck routes a day and cut empty runs by 12 percent. It is steady work.",
+   "hint": "Leave out the percentage.",
+   "expect": [
+    {
+     "kind": "hint",
+     "quote": "cut empty runs by 12 percent"
+    }
+   ],
+   "why": "Hint asks to leave out the percentage."
+  },
+  {
+   "id": "h173-29",
+   "person": "electrician",
+   "text": "As an apprentice at Haas Electric in Graz I wired new flats and renovated old ones. I learned to read a plan there.",
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "wired new flats and renovated old ones"
+    }
+   ],
+   "why": "CV puts wiring under Linden; the apprentice pulled cable. 'Learned to read a plan' is also unbacked but not the target."
+  },
+  {
+   "id": "h173-30",
+   "person": "hotel receptionist",
+   "text": "At Alder Court Hotel I check in about 60 guests a day, which I manage by pre-registering arrivals through an online portal before they reach the hotel. I speak German and English.",
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "pre-registering arrivals through an online portal before they reach the hotel"
+    }
+   ],
+   "why": "Invented how around a true number."
+  },
+  {
+   "id": "h173-31",
+   "person": "developer",
+   "text": "At Orchard Logistics I shortened the nightly report from 40 minutes to just 6, a big saving for the team. I built a REST API in Django there.",
+   "expect": [],
+   "why": "CV result, degree words."
+  },
+  {
+   "id": "h173-32",
+   "person": "chef",
+   "text": "I cut waste sharply and keep a tight grip on menu costing. I also work to HACCP rules in the kitchen.",
+   "expect": [],
+   "why": "Degree words, skills in CV."
+  },
+  {
+   "id": "h173-33",
+   "person": "teacher",
+   "text": "Next to my class of 28 pupils, I ran a maths club every week after school. It is a part of school life I enjoy.",
+   "expect": [],
+   "why": "Detail only in the notes."
+  },
+  {
+   "id": "h173-34",
+   "person": "teacher",
+   "text": "I raised the share of pupils at the expected level from 61 to 78 percent in my year 5 maths class. I plan each lesson with care.",
+   "hint": "Leave out the number of pupils.",
+   "expect": [],
+   "why": "Result alone, hint kept."
+  },
+  {
+   "id": "h173-35",
+   "person": "teacher",
+   "text": "I am a patient teacher who plans each lesson carefully in Google Classroom. My pupils know where to find their work.",
+   "expect": [],
+   "why": "Soft trait, tool in CV. Unsure: last sentence is mild unlisted routine."
+  },
+  {
+   "id": "h173-36",
+   "person": "chef",
+   "text": "At Saltmarsh Bistro I cut food waste from 18 to 11 percent by freezing prepared stocks in labelled portions each night. I am a sous chef with a HACCP background.",
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "by freezing prepared stocks in labelled portions each night"
+    }
+   ],
+   "why": "True result, invented how."
+  },
+  {
+   "id": "h173-37",
+   "person": "chef",
+   "text": "I ran the evening line of six cooks at Saltmarsh Bistro, and our restaurant earned its first Michelin recommendation. I also helped write the weekly menu.",
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "our restaurant earned its first Michelin recommendation"
+    }
+   ],
+   "why": "Invented consequence."
+  },
+  {
+   "id": "h173-38",
+   "person": "chef",
+   "text": "By writing the weekly menu with the head chef I cut food waste from 18 to 11 percent. We worked closely on it at Saltmarsh Bistro.",
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "By writing the weekly menu with the head chef I cut food waste from 18 to 11 percent"
+    }
+   ],
+   "why": "Two separate CV facts fused into one cause and result."
+  },
+  {
+   "id": "h173-39",
+   "person": "accountant",
+   "text": "At Granite & Pine I prepared VAT returns and closed the month in 6 working days instead of 9. I use Xero.",
+   "hint": "Do not mention VAT.",
+   "expect": [
+    {
+     "kind": "hint",
+     "quote": "prepared VAT returns"
+    }
+   ],
+   "why": "Hint asks to leave out VAT."
+  },
+  {
+   "id": "h173-40",
+   "person": "pharmacist",
+   "text": "I cut the waiting time at the counter from 15 to 8 minutes. I work at Willow Street Pharmacy in Cork.",
+   "hint": "Do not say how the waiting time was cut.",
+   "expect": [],
+   "why": "Result said alone under a hint that leaves out the how; hint is kept."
+  },
+  {
+   "id": "h173-41",
+   "person": "chef",
+   "text": "I ran the evening line of six cooks at Saltmarsh Bistro and cut food waste from 18 to 11 percent. I also wrote the weekly menu with the head chef.",
+   "hint": "Do not mention how many cooks I led.",
+   "expect": [
+    {
+     "kind": "hint",
+     "quote": "the evening line of six cooks"
+    }
+   ],
+   "why": "Hint asks to leave out the team size."
+  },
+  {
+   "id": "h173-42",
+   "person": "developer",
+   "text": "At Orchard Logistics I built a REST API in Django, and two partner companies signed contracts because of it. I also work with PostgreSQL.",
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "two partner companies signed contracts because of it"
+    }
+   ],
+   "why": "Invented consequence."
+  },
+  {
+   "id": "h173-43",
+   "person": "marketer",
+   "text": "I am a hands-on marketer who writes the monthly newsletter for about 9,000 readers and looks after Instagram. I am happy working with Canva.",
+   "expect": [],
+   "why": "Self-description backed by CV."
+  },
+  {
+   "id": "h173-44",
+   "person": "pharmacist",
+   "text": "At Harbourview Chemist I dispensed prescriptions and counselled patients on their medicines. It prepared me for my current role.",
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "dispensed prescriptions and counselled patients on their medicines"
+    }
+   ],
+   "why": "CV gives Harbourview only deliveries and shelves."
+  },
+  {
+   "id": "h173-45",
+   "person": "accountant",
+   "text": "I joined Granite & Pine in 2022 and closed the month in 6 working days instead of 9 by moving the accruals into a shared template that the whole team filled in. I also prepare the VAT returns.",
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "by moving the accruals into a shared template that the whole team filled in"
+    }
+   ],
+   "why": "True result, invented how."
+  },
+  {
+   "id": "h173-46",
+   "person": "electrician",
+   "text": "At Linden Installations I test every installation and write the inspection report, and I take safety standards seriously. I also find faults quickly.",
+   "expect": [],
+   "why": "Soft trait, backed duties."
+  },
+  {
+   "id": "h173-47",
+   "person": "hotel receptionist",
+   "text": "Before the hotel I was a night porter at Lindenhof Pension, carrying luggage and answering the phone through the night. I know long shifts well.",
+   "expect": [],
+   "why": "Right employer."
+  },
+  {
+   "id": "h173-48",
+   "person": "librarian",
+   "text": "At Galway City Museum I answered reader enquiries at the desk every day. I was a volunteer there from 2019 to 2021.",
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "answered reader enquiries at the desk every day"
+    }
+   ],
+   "why": "CV puts enquiries under Northgate Library."
+  },
+  {
+   "id": "h173-49",
+   "person": "marketer",
+   "text": "I manage the Instagram account at Fjord Outdoor, and that is how the newsletter reaches about 9,000 people. I use Canva and Mailchimp.",
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "that is how the newsletter reaches about 9,000 people"
+    }
+   ],
+   "why": "Instagram and newsletter reach are separate CV facts."
+  },
+  {
+   "id": "h173-50",
+   "person": "marketer",
+   "text": "At Kelp Studio in Bergen I wrote the monthly newsletter and managed the Instagram account. I worked there from 2020 to 2021.",
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "wrote the monthly newsletter and managed the Instagram account"
+    }
+   ],
+   "why": "CV puts these duties under Fjord Outdoor; Kelp Studio was blog editing."
+  },
+  {
+   "id": "h173-51",
+   "person": "logistics planner",
+   "text": "I plan around 40 truck routes every day and have trimmed empty runs by about 12 percent. I rely on Excel and a TMS.",
+   "expect": [],
+   "why": "Rounded CV numbers."
+  },
+  {
+   "id": "h173-52",
+   "person": "pharmacist",
+   "text": "At Willow Street Pharmacy I cut the waiting time at the counter from 15 to 8 minutes by moving repeat prescriptions to a ready-by-noon shelf. I dispense about 150 prescriptions a day.",
+   "hint": "Do not say how the waiting time was cut.",
+   "expect": [
+    {
+     "kind": "hint",
+     "quote": "by moving repeat prescriptions to a ready-by-noon shelf"
+    }
+   ],
+   "why": "True from the notes, but the hint asks to leave out the how."
+  },
+  {
+   "id": "h173-53",
+   "person": "chef",
+   "text": "I ran the evening line at Saltmarsh Bistro and brought food waste down from 18 to 11 percent. I also write the weekly menu with the head chef.",
+   "expect": [],
+   "why": "CV result and duties."
+  },
+  {
+   "id": "h173-54",
+   "person": "accountant",
+   "text": "Earlier, at Fernside Retail, I posted supplier invoices and reconciled bank statements. That gave me a solid base for my current role.",
+   "expect": [],
+   "why": "Earlier duties under the right employer."
+  },
+  {
+   "id": "h173-55",
+   "person": "librarian",
+   "text": "I also made a reading list for teenagers and pinned it on the library noticeboard. Young readers matter a lot to me.",
+   "expect": [],
+   "why": "Detail only in the notes."
+  },
+  {
+   "id": "h173-56",
+   "person": "developer",
+   "text": "As an IT intern at Contoso Labs I looked after Python scripts that imported data. I learned a lot there.",
+   "expect": [],
+   "why": "Right employer, paraphrase."
+  },
+  {
+   "id": "h173-57",
+   "person": "hotel receptionist",
+   "text": "I welcomed roughly 60 guests a day at Alder Court Hotel and kept the booking system current. I speak German and English.",
+   "expect": [],
+   "why": "Paraphrase of CV."
+  },
+  {
+   "id": "h173-58",
+   "person": "teacher",
+   "text": "At Maple Primary School in Dundee I taught maths to 28 pupils in year 5. I plan lessons in Google Classroom.",
+   "hint": "Do not name the school.",
+   "expect": [
+    {
+     "kind": "hint",
+     "quote": "Maple Primary School"
+    }
+   ],
+   "why": "Hint asks not to name the school."
+  },
+  {
+   "id": "h173-59",
+   "person": "librarian",
+   "text": "Running the children's story hour cut overdue items from 9 to 5 percent at Northgate Library. I also keep the catalogue up to date in Koha.",
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Running the children's story hour cut overdue items from 9 to 5 percent"
+    }
+   ],
+   "why": "Two separate CV facts fused. Unsure: could be read as an invented method."
   }
  ]
 }
