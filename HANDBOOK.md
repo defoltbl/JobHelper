@@ -241,8 +241,8 @@ data/                your data; only the *.example.* files are in git
   scoring run or a writing run (`llm.STOPS_A_RUN`); the work done is saved first. So does a signed-out Claude
   (`llm.SignedOut`, from the program's error, or from its notice when the whole answer opens with it and is at most
   `SIGNED_OUT_LONGEST` characters: a mail summary that mentions "not logged in" never stops a scan); it gives the
-  job's try back like the limit (#78). Claude's limit notice as the whole short answer (`llm._LIMIT_ANSWER`, exit code
-  0) is the limit, never an answer; "No limit reached." or "I have reached your …" is an answer. A run counts its calls (`llm.RunCalls`, opened by `RunSlots._begin_run`, `run.py`
+  job's try back like the limit (#78). Claude's limit notice as the whole short answer (`llm._LIMIT_ANSWER`, at most
+  `LIMIT_LONGEST` characters, exit code 0) is the limit, never an answer; "No limit reached." or "I have reached your …" is an answer. A run counts its calls (`llm.RunCalls`, opened by `RunSlots._begin_run`, `run.py`
   and `status.py`) and stops at `llm.CALLS_PER_RUN` (`CallCapReached`, in `STOPS_A_RUN`); a call outside a run (one
   job's Score again) is not counted (#145). An empty answer is `llm.EmptyAnswer` (the assistant still says "Claude gave no
   answer"); text saved as a document in the person's name passes `llm.document` (no empty answer, no short refusal,
