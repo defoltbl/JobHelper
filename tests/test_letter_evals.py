@@ -129,7 +129,7 @@ def test_the_copy_guard_sees_a_short_sentence_that_opens_a_longer_string():
 
 
 def test_no_held_out_sentence_is_a_development_row():
-    """The held-out h113, h131, h142, h143, h149, h160 and h170 cases stay apart from the development rows in tests/test_claims.py and
+    """The held-out h113, h131, h142, h143, h149, h160, h170, h180, h181 and h182 cases stay apart from the development rows in tests/test_claims.py and
     tests/test_letter_results.py: no string there
     repeats such a sentence, as it is or nearly (case, punctuation and a word or two aside). The h113 cases whose wording
     was seen in development were rewritten in #131: the guard exempts no case. (The inv-* and older cases are
@@ -137,7 +137,7 @@ def test_no_held_out_sentence_is_a_development_row():
     trees = [ast.parse((Path(__file__).parent / name).read_text(encoding="utf-8")) for name in ("test_claims.py", "test_letter_results.py")]
     literals = sorted({n.value for tree in trees for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
                        and len(words_of(n.value)) >= 3})
-    held_out = [c for c in SET["cases"] if c["id"].startswith(("h113", "h131", "h142", "h143", "h149", "h160", "h170"))]
+    held_out = [c for c in SET["cases"] if c["id"].startswith(("h113", "h131", "h142", "h143", "h149", "h160", "h170", "h180", "h181", "h182"))]
     copies = {c["id"]: near_copies(c["text"], literals)[:1] for c in held_out if near_copies(c["text"], literals)}
     assert not copies, f"sentences copied or nearly copied into tests/test_claims.py or tests/test_letter_results.py: {copies}"
 
@@ -150,3 +150,10 @@ def test_a_known_gap_still_says_what_it_said(isolate_data, case):
     got = said(case)
     assert norm(got) == norm(case["now"]), f"the output of a known gap changed: {got}"
     assert norm(got) != norm(case["expect"]), f"{case['id']} is caught now: take its \"gap\" (and \"now\") off so it joins the bar"
+
+
+def test_the_about_text_names_the_counts_of_the_h180_to_h182_batches():
+    """The about text types the size of each fresh batch; a case added or dropped must change the text too."""
+    for batch in ("h180", "h181", "h182"):
+        size = sum(c["id"].startswith(batch + "-") for c in SET["cases"])
+        assert re.search(rf"{batch}-\* cases \({size}\b", SET["about"]), f"the about text does not say {size} cases for {batch}"

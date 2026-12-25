@@ -201,8 +201,9 @@ data/                your data; only the *.example.* files are in git
 ### Things that are easy to get wrong
 
 - **The model check's notes are a hint, never a proof.** The second live run passed the gate on 19 Dec 2026
-  (`scripts/letter_fact_evals.py --real-calls`; the gate is in section 3, "Model check of the letter"). Run it again
-  after every change to the prompt, always with the owner's yes (94 calls for each repeat).
+  (`scripts/letter_fact_evals.py --real-calls`; the gate is in section 3, "Model check of the letter"; since 24 Dec the
+  fresh batch alone decides the next run). Run it again
+  after every change to the prompt, always with the owner's yes (153 calls for each repeat).
 - **The model check of a letter is one call per letter, and a stop after the letter never gives the try back.** The letter
   is already written and paid for: a stop (limit, sign-out, timeout, call cap) during `check_facts` leaves the letter and
   the "could not compare" state, never a second writing of the letter. Never run the check for a hand edit. Its items stay
@@ -659,7 +660,7 @@ data/                your data; only the *.example.* files are in git
   Measured read-only on 53 real letters (13 Nov): 0 flagged before and after #109, and no other letter warning
   changed. A fixed labelled set of sentences in tests/test_claims.py must stay as labelled. Not caught (the list is in the
   docstring of `invented`; owner, 13 Nov: first person only): a lowercase name that ends in a field of work ("at globex
-  audit"; one of three known gaps of the golden set (the other two: a second lowercase "… tooling" name, and a misplaced-work case where the employer check does not take the words as named work), which pins its current output; the 85 held-out cases h113-* were written before the code, but some ids were seen during development: exact copies h113-1n-dev-course, h113-4-dev-present-labs, h113-6-acc-fluent, and nine near copies named in the fixture's `about`), the middle names of a list of three, a lowercase name after
+  audit"; one of three known gaps of the golden set at that time (the other two: a second lowercase "… tooling" name, and a misplaced-work case where the employer check does not take the words as named work), which pins its current output; the 85 held-out cases h113-* were written before the code, but some ids were seen during development: exact copies h113-1n-dev-course, h113-4-dev-present-labs, h113-6-acc-fluent, and nine near copies named in the fixture's `about`), the middle names of a list of three, a lowercase name after
   "my work at", "we built ... at X". Known false alarms: "my time at" an event whose name has no event word ("My time at
   PyCon Prague was fun"); "Java 17" is still a figure (no dot; owner to confirm later); "applied" counts as work unless it is for or to a role, job or application; a role said of another person with "as" is read as the candidate's. Still not caught: a duration ("over the
   past year"), a claim no position names ("used Docker daily"), and a job whose noun is not in `claims._JOB_WORDS` (#66 added the nouns at places of study: pianist,
@@ -749,11 +750,41 @@ data/                your data; only the *.example.* files are in git
   there: a result with no pointing-back word after own work ("Then the night shifts got markedly calmer"), a chain across
   a neutral sentence, and verbs the done-work test does not read ("set up", "joined"). A false alarm is possible:
   "I <did> ... . It became the backbone of ..." said about the company.
+  **Claim rules of 24 and 25 Dec 2026** (owner, 25 Dec: "Ship solid core only"). One rule ships. "I took over X" and "I
+  took on X" are work that the CV must show (`claims._took_work`; owner, 24 Dec); a lesson, learning, the reader's own
+  things ("your Kafka questions") and nothing named after it are no claim, "took" with an object stays no claim, and
+  "taking X" is as before. A task told by a verb ("the job of running Kafka") stays no claim; "If I took over Kafka, …"
+  claims, like "If I built Kafka …" on main. Four rounds also tried, and then dropped: a duty over learning only as no
+  claim (it lost real claims: "Responsible for learning Kafka: keeping 12 brokers alive.", "… as the sole Kafka
+  administrator"), a note on a result with no strong word, a note on a duty at the wrong employer, a stricter backing of
+  results with its comparison of hyphen, possessive and "-ies" forms, "redid" and "retook", and four narrowings of #146
+  (a tool known "from" a source, a verb class after a gerund subject, an adjective list in an opening wish, a time or
+  place word after a plural). They made new false notes on true sentences or lost claims that main caught: "I raised the
+  alarm" read as a result, "Closing the cash desk" read as a noun line, a CV's "customer complaints" against a letter's
+  "guest complaints", "calls" backed by "on-call hours". **Decision rule:** a kept piece that gives a new false note or
+  loses a claim goes back to main and is not patched a second time.
+  **Lesson:** a claim rule that is loosened or added by sentence shape needs the parity gate first. **Parity gate:**
+  `tests/test_claim_parity.py` with `tests/fixtures/claim_parity.json` (955 cases, main's own output at 50837ba frozen)
+  is two-sided: the branch must say exactly what main said. A difference needs the owner's decision; then the case gets
+  the family "changed", with `changed` (the decision, starting "owner, ") and `now` (the new output). A regression is
+  never marked "changed". Today 10 cases are changed, all for "took over/on". **Numbers** (exact cases, expected items
+  found, clean sentences flagged; main to now): h180 26/56, 6/33, 3/23 to 30/56, 11/33, 3/23; h181 36/57, 12/31, 2/26,
+  the same; h182 48/79, 21/46, 6/33 to 50/79, 23/46, 6/33; h160, h170-c and h131 the same as main. Whole golden set: 623
+  cases, 513 exact (507 on main), 110 known gaps; seven cases differ from main, none worse. h180, h181 and h182 are
+  spent: the next claim-rule change needs a fresh blind batch. Real letters, read-only (25 Dec 2026, 53 letters): no note
+  or warning changed against main.
+  **Known limits:** a result with no strong word and a duty at the wrong employer are not noted; "I took over X" after a
+  wish with no "I", "I have taken over X" and "taking on a Kafka class" read as on main; wording of study after "took on"
+  ("Kafka self-study", "the Kafka learning curve", "a Kafka module") claims. "Running Kafka takes discipline.", "I know
+  Kafka from your posting." and the wish list "Keen to work on large, distributed Kafka systems." are known false
+  notes, accepted by the owner. "I am responsible for learning Kafka." is a false note too; it is back as on main
+  under the decision rule above. Also open: "ML" for Machine Learning, the "there" tie-back reading
+  a place, and the counted noun (3,000 customers against 3,000 orders).
   **Measure of a figure** (D4 round, 19 Dec 2026): a CV figure said with a measure (%, a time span, a multiple) backs only the
   same figure with the same measure, so the CV's "5 %" no longer backs "a team of five drivers" (the h160-13 gap). A bare
   "lower" in the CV ("a lower price tier") is no lowering verb; "3,000 customer orders" counts orders. Fresh held-out
-  batch h170 (24 cases in `tests/fixtures/letter_evals.json`, two new people "buyer" and "support"): the next claim-rule
-  change needs another fresh batch.
+  batch h170 (24 cases in `tests/fixtures/letter_evals.json`, two new people "buyer" and "support"). The batch h170 was
+  fresh in that round.
   **Model check of the letter** (`letter_facts.LetterFactCheck`, `LetterFacts`; D3, #149 part 2; owner decision): after
   the app WRITES a letter (`agent3_letters.check_facts`: Write documents, the search, the weekly run) or REWRITES a
   paragraph (`api_letters` rewrite), ONE Claude call compares the letter with the master CV, the notes ("More about your
@@ -766,15 +797,25 @@ data/                your data; only the *.example.* files are in git
   A quote under `LEAST_QUOTE` (8 characters) is dropped. A `hint` item counts only inside the rewritten paragraph. The
   lines show only under a letter the app wrote. The editor drops them when the person types; Save shows the list that
   is still true. The CV in every prompt is cut at `config.MAX_CV_IN_PROMPT` (12,000 characters).
-  Held-out set `tests/fixtures/letter_fact_evals.json` (94 cases: 43 in h170, 27 in h171, 24 in h172, hard negatives
-  included), run offline by `tests/test_letter_fact_evals.py` with a faked answer. The live run is
-  `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]`: cases × repeats real calls (94 per repeat),
-  only with the owner's yes. The gate: false alarms at most 1 in 15 per run, recall 80 % for
-  method/effect/hint/duty and 70 % for joined, unusable answers at most 5 %. Even after a pass, the check's notes are
-  a hint, not a proof.
+  Held-out set `tests/fixtures/letter_fact_evals.json` (153 cases: 43 in h170, 27 in h171, 24 in h172, 59 in h173, hard
+  negatives included), run offline by `tests/test_letter_fact_evals.py` with a faked answer. The live run is
+  `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]`: cases × repeats real calls (153 per repeat),
+  only with the owner's yes. The gate, as the rule for the NEXT live run (owner, 24 and 25 Dec 2026):
+  the fresh blind batch alone decides; older batches are a regression check only. The fresh batch is the one with the
+  highest number in its id prefix (today h173: 59 cases, 35 positives, 7 per kind, and 24 negatives, written by a writer
+  who did not read `letter_facts.py`; h172 is spent); the report names it (`fresh_batch`). The gate fails when the fresh
+  batch has more than 1 false alarm on its negatives in any one run, when, with two or more repeats, a fresh negative is
+  flagged in every repeat, when the fresh batch has no negatives, when it has no positive cases ("recall cannot be judged"), when the run has no cases ("nothing to judge"), or when batches share the highest number. Recall by
+  quote overlap is counted on the fresh batch's own cases: at least 80 % for method/effect/hint/duty and 70 % for joined
+  (a kind with no fresh case is not gated). Unusable answers: at most 5 % of all calls. The old rate of 1 in 15 is gone, because 12 negatives cannot show such a
+  rate. In older batches the numbers are reported apart; a false alarm or a miss there gives a warning line ("regression"
+  in the result file) and never fails the gate. Even after a pass, the check's notes are
+  a hint, not a proof. Open before the NEXT live run: an unusable answer on a fresh negative counts as clean (only the
+  5 % limit over all calls sees it), and a newer batch of any size becomes the fresh one. The labels and quotes of h173
+  also need one more look (h173-02 is a clean case that ends with an effect).
   First live run (19 Dec 2026, 3 runs of 70 cases with one repeat each = 210 calls): recall method 33/33, effect 26/27, hint 18/18,
-  joined 18/18, duty 21/21, false alarms 2/32 per run, 0 unusable; the gate failed because one negative was flagged in
-  all 3 runs (h171-n14-accountant, "extensive experience in" two backed duties). Fix: four "NOT unbacked" rules in
+  joined 18/18, duty 21/21, false alarms 2/32 per run, 0 unusable; the gate, applied by hand across the three one-repeat runs,
+  failed because one negative was flagged in all 3 runs (h171-n14-accountant, "extensive experience in" two backed duties). Fix: four "NOT unbacked" rules in
   `LetterFactCheck.SYSTEM` (a detail the notes state; a CV result said alone; words of degree about backed work; a
   result without the how when the hint leaves the how out). h170 and h171 are spent for tuning. h172 was written
   after the run by another writer who was told the failure types but not the prompt, so it tests the fix, not general

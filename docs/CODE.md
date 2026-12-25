@@ -432,6 +432,13 @@ checks all of it against the CV in one place. `claims.mentions` is the one whole
 Some claim rules in short:
 
 - `claims.ImpactCheck` notes a result that the letter gives your work. The CV or the notes must name a result about the same thing (`_thing`, `_about`). The verbs match by stem (`_stem`) or by a small family of verbs of one direction (for example "cut" and "reduce"). A size with no strong word ("hundreds of", "dozens of") is noted too, unless the CV gives that size.
+- "I took over" and "I took on" a thing count as work (`claims._took_work`). A lesson ("took on a Kafka course"), learning ("took on learning Kafka") and the things of the reader ("your Kafka questions") are no claim. "Took" with an object ("took a course") is no claim.
+- Some false notes are known. The owner accepted three of them. Two are "Running Kafka takes discipline." and "I know Kafka from your posting." The third is a wish list like "Keen to work on large, distributed Kafka systems." "I am responsible for learning Kafka." is also a false note. The rule that removed it lost real claims, so the code does the same as main again.
+- The main-parity gate is `tests/test_claim_parity.py` with `tests/fixtures/claim_parity.json` (955 cases). The gate is two-sided. On these 955 cases, the claim code must say exactly what it said at commit 50837ba. Only the 10 cases that the owner decided are different.
+- To make the claim code differ from main, get the decision of the owner first. Then the case records the decision (`changed`) and the new output (`now`). Do not mark a regression as decided.
+- Plain code does not note a result with no strong word, for example "I lowered packaging costs".
+- Plain code does not note a duty that your CV puts at another employer. The employer check places named skills and tools.
+- "I have taken over the Kafka platform" is no claim, and "I am taking on a Kafka class" is read as a claim.
 - A number word that counts people is a figure ("a team of five"). "One", "Q4" and "H2" are not (`claims._counts`).
 - `ClaimCheck.claimed_terms` gives every unbacked term of a sentence. `claimed_in` gives the first.
 - `EmployerCheck.misplaced` drops an aside opener ("Beyond …,"). `EmployerCheck._QUALITIES` is the list of qualities.
@@ -444,7 +451,24 @@ Some claim rules in short:
 
 `LetterFacts` keeps the result on the job under the key `letter_facts` and gives the lines that the windows show (`FOUND`, `FAILED`). It is separate from `letter_notes`. The lines show only under a letter that the app wrote, not under a letter you imported. The letter editor removes them when you type. **Save** then shows the list that is still true.
 
-The golden set `tests/fixtures/letter_evals.json` has a newest held-out batch, h170. `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]` runs the model check on `tests/fixtures/letter_fact_evals.json` (94 cases: 43 in batch h170, 27 in batch h171, 24 in batch h172). It makes cases × repeats real calls. The report gives recall and false alarms for each batch apart. A fresh batch is read on its own. Run it only with the owner's yes. The gate has three parts. False alarms are at most 1 in 15 per run. Recall is 80 % for `method`, `effect`, `hint` and `duty`, and 70 % for `joined`. Unusable answers are at most 5 %. `tests/test_letter_fact_evals.py` runs the set offline with a faked answer.
+The golden set `tests/fixtures/letter_evals.json` has a newest held-out batch of claim cases, h182.
+
+`scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]` runs the model check on `tests/fixtures/letter_fact_evals.json`. The set has 153 cases: 43 in batch h170, 27 in batch h171, 24 in batch h172, 59 in batch h173. The script makes cases × repeats real calls, so one live run makes 153 calls for each repeat. Run it only with the owner's yes. `tests/test_letter_fact_evals.py` runs the set offline with a faked answer.
+
+The report gives recall and false alarms for each batch apart. The fresh batch is the batch with the highest number in its id prefix (today h173). The report names it (`fresh_batch`). The fresh batch alone decides the next live run.
+
+Older batches are a regression check only. Their numbers are shown apart. A false alarm, a miss or a recall under the floor there gives a warning line and never fails the gate.
+
+The gate passes only when all these conditions are true:
+
+- The fresh batch has at most 1 false alarm on its negatives in one run.
+- With two or more repeats, no fresh negative is flagged in every repeat.
+- The fresh batch has negatives.
+- The fresh batch has positive cases. Without them, recall cannot be judged.
+- The run has cases.
+- No other batch has the same highest number.
+- Recall on the fresh batch is at least 80 % for `method`, `effect`, `hint` and `duty`, and 70 % for `joined`. A kind with no fresh case is not gated.
+- Unusable answers are at most 5 % of all calls.
 
 The check runs after `agent3_letters.check_facts` writes a letter (Write documents, a search, the weekly run) and after `api_letters` rewrites a paragraph. It costs exactly one call for each letter, so a rewrite takes two or three calls. A hand edit never runs it. `LetterFacts.after_edit` keeps only the items whose words are still in the saved letter. When the check cannot run, the job keeps the state "could not compare" and the letter stays. A stop (limit, sign-out, timeout, call cap) during the check leaves the letter and this state. The run stops as usual, and the letter is not written again.
 
