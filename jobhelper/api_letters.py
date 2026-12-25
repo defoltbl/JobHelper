@@ -123,7 +123,7 @@ class LettersService:
 
     def rewrite_paragraph(self, job_id, paragraphs, index, hint=""):
         """Ask Claude for a new version of one paragraph (not saved), then check the letter with it in place against your
-        CV, notes and hint (#149, D3). Two or three calls."""
+        CV, notes and hint (#149, D3). cover_letter.REWRITE_CALLS says how many calls."""
         j = store.find(store.load_jobs(), job_id)
         if not self.editable_letter(j):
             return {"ok": False, "msg": "Only letters the app wrote can be rewritten here."}

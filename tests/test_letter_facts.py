@@ -155,6 +155,23 @@ def test_a_rewrite_is_checked_once_and_save_keeps_only_the_items_still_in_the_le
 
 
 @needs_template
+def test_a_rewrite_asks_claude_as_often_as_the_window_says(api, monkeypatch):
+    store.save_jobs([_lead_with_docs()])
+    asked = []
+    for tries in ([REWRITTEN], ["Alex made a small booking service.", REWRITTEN]):       # the second: sent back once, not in the first person
+        replies = iter(tries)
+        claude = FakeClaude(other=lambda prompt, replies=replies: {"paragraph": next(replies)})
+        monkeypatch.setattr(llm, "ask_json", claude)
+        assert api.rewrite_paragraph("lead", PARAS, 1)["paragraph"] == REWRITTEN
+        asked.append(len(claude.tags))
+    assert asked == [2, 3] and cover_letter.REWRITE_CALLS == "two or three"
+    claude = FakeClaude(other={"paragraph": "Alex made a small booking service."})       # refused every time: no third try
+    monkeypatch.setattr(llm, "ask_json", claude)
+    assert api.rewrite_paragraph("lead", PARAS, 1)["ok"] is False
+    assert len(claude.tags) == 2 and "letter_facts" not in claude.tags, "nothing to check, so 3 calls stay the most"
+
+
+@needs_template
 def test_a_hand_edit_makes_no_call_and_only_drops_items(api, monkeypatch):
     job = _lead_with_docs()
     words = PARAS[2].split(".")[0]                                 # a span of the saved letter

@@ -171,7 +171,7 @@ Dialog {
                         text: "Up to " + hintField.maximumLength + " characters." }
                 }
                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
-                    text: "A rewrite asks Claude two or three times and uses your limit: once more to compare the letter with your CV. It follows your letter rules and your CV; nothing is saved until you press Save." }
+                    text: "A rewrite asks Claude " + win.limits.rewrite_calls + " times and uses your limit: once more to compare the letter with your CV. It follows your letter rules and your CV; nothing is saved until you press Save." }
                 // a message can quote the model's paragraph or the posting: shown as plain text, never as markup
                 Text { objectName: "letterErr"; visible: letterDialog.err !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText
                     color: theme.crit; font.pixelSize: 12; font.bold: true; text: letterDialog.err }

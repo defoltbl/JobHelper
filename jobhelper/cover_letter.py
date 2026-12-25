@@ -27,6 +27,7 @@ BODY_PARAGRAPHS = 5
 MIN_WORDS, MAX_WORDS = 320, 410        # instruction: about 330-400 words
 MAX_CHARS = 2550                       # keeps the letter on one page (example: 2240)
 MAX_HINT = 300                         # what you ask to change in one paragraph
+REWRITE_CALLS = "two or three"         # how often a rewrite asks Claude: one or two tries (rewrite_paragraph), then letter_facts' check
 
 # Check 3 of the instruction (a gap admitted), the forward-looking wish (rule 1, option 2) and wording that claims
 # hands-on experience: one set of rules for every text in the person's voice (claims.py).
