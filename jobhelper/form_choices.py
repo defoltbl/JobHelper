@@ -109,10 +109,10 @@ def settle(choice: dict[str, Any], mine: dict[str, str], job: dict[str, Any] | N
 def facts_block(cv_text: str, mine: dict[str, str], job: dict[str, Any] | None) -> str:
     lines = [config.facts_block(cv_text)]
     for key, label in (("country", "Lives in"), ("notice_period", "Notice period")):
-        lines.append(f"- {label}: {mine.get(key) or 'not stated'}")
+        lines.append(f"- {label}: {mine.get(key) or config.NOT_STATED}")
     lines += details.facts(mine)                    # every job (which ones are current), every degree, the salary
     source = str((job or {}).get("source") or "").split("/")[0].strip()
-    lines.append(f"- Found the posting on: {source or 'not stated'}")
+    lines.append(f"- Found the posting on: {source or config.NOT_STATED}")
     return "\n".join(lines)[:config.MAX_CV_IN_PROMPT]   # as much as the CV beside it: a details file changed by hand stays bounded
 
 
@@ -152,7 +152,7 @@ def decide(choices: list[dict[str, Any]], cv_text: str, mine: dict[str, str], jo
                         system=SYSTEM, tag="form_answers")
     by_n = {c["n"]: c for c in todo}
     # "Notice period: not stated" is the app's own line about a gap: its words back no answer ("not stated" in a form)
-    backing = _norm(cv_text + "\n" + "\n".join(line for line in facts.splitlines() if "not stated" not in line))
+    backing = _norm(cv_text + "\n" + "\n".join(line for line in facts.splitlines() if config.NOT_STATED not in line))
     out: dict[int, str] = {}
     for item in (data.get("choices") if isinstance(data, dict) else None) or []:
         if not isinstance(item, dict) or not isinstance(item.get("n"), int) or item["n"] not in by_n \
