@@ -19,6 +19,9 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 - **Claude's limit:** a short answer such as "No limit reached." or "I have reached your salary limit." is now kept as an answer. Before, the app took it for the usage limit and paused. The app now also knows Claude's other limit messages, such as "You're out of extra usage" and "You've hit your org's monthly spend limit". Before, such a message could be saved as the answer.
 - **Weekly run:** a key that a step prints in two parts is now hidden in the log too. Before, only a key printed in one part was hidden.
 - **Command line:** reading your email from the command line and in the weekly run now stops when one run asked Claude too many times. It says so and keeps what was read, and the next scan reads the rest. Writing documents again from the command line (`retailor`) no longer says it finished when this stop comes at the last letter. Before, there was no stop there.
+- **Start-up check:** when a check fails with an error that has no text, the line now names the kind of error once. Before, it showed it twice ("RuntimeError: RuntimeError").
+- **Assistant:** a sentence that ends with "…" no longer gets a full stop after it. Before, it ended "….".
+- **Check backups:** when the key for your data is not in the Keychain, the message now says so. Before, it said that protection is off.
 
 ## 1.4.0 – 19 December 2026
 
