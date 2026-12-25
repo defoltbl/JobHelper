@@ -1525,13 +1525,19 @@ _WORD = re.compile(r"[^\W\d_\u02b0-\u02ff]+")
 # Cyrillic, Greek, and every other script as one more ("ᴡ" U+1D21, Armenian "Օ", Cherokee "Ꮲ", Coptic "Ⲣ"). Each other
 # script counts as the same one, so Japanese "メール履歴" (kana and kanji) is one word in one alphabet. Han, kana
 # (also halfwidth), Bopomofo and Hangul count as no alphabet: they are written together with Latin ("Eメール", "CV简历",
-# "LinkedIn프로필").
+# "LinkedIn프로필"); only one such sign alone inside a word hides it (`_EAST_ASIAN_INSIDE`).
 _LATIN, _CYRILLIC, _GREEK = (r"A-Za-z\u00c0-\u02af\u1e00-\u1eff\u2c60-\u2c7f\ua720-\ua7ff",
                              r"\u0400-\u052f\u1c80-\u1c8f\u2de0-\u2dff\ua640-\ua69f", r"\u0370-\u03ff\u1f00-\u1fff")
 _EAST_ASIAN = (r"\u1100-\u11ff\u3005-\u3007\u3040-\u30ff\u3100-\u318f\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff"
                r"\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\uff66-\uffdc\U00020000-\U0003ffff")
 _ALPHABETS = (*(re.compile("[" + letters + "]") for letters in (_LATIN, _CYRILLIC, _GREEK)),
               re.compile("[^" + _LATIN + _CYRILLIC + _GREEK + _EAST_ASIAN + "]"))
+# one East Asian sign with a letter of another alphabet directly on each side ("Acc口unt", "Passw〇rd", "Пар口ль"): a sign
+# that looks like a letter. A real word there has more signs ("WebサイトURL"), or is one of the words for "of", "and", "or"
+# ("LinkedInのURL", "WeChat或QQ"); one missing from this list leaves an ordinary field empty, the safe side
+_EAST_ASIAN_JOINERS = "のとやか的和或与與及跟의와과나및"
+_EAST_ASIAN_INSIDE = re.compile(r"(?<=[^\W\d_" + _EAST_ASIAN + "])(?![" + _EAST_ASIAN_JOINERS + "])[" + _EAST_ASIAN + r"](?=[^\W\d_"
+                                + _EAST_ASIAN + "])")
 # a unit sign, not a letter: the micro sign "µ" before a unit ("µm", "10µg") and the ohm sign "Ω" after a prefix
 # ("kΩ"). NFKC makes them the Greek "μ" and "Ω", the letters a page often writes for them, so the rule reads those
 _UNIT_SIGN = re.compile(r"(?<![^\W\d_])\u03bc|\u03a9(?![^\W\d_])")
@@ -1584,10 +1590,13 @@ class PrivacyReading:
         """Whether one word holds letters of two alphabets (`_ALPHABETS`), the shape of a hidden word: "Name" with a
         Cyrillic "a", "Парοль" with a Greek "ο", "Passᴡord". "Ім'я / Name" is two words, each in one alphabet; a unit
         sign is no letter (`_UNIT_SIGN`: "Size (µm)", "10 kΩ"), but a "μ" inside a word is ("Accoμnt"). A Latin letter in
-        a Cyrillic word ("Прiзвище" with a Latin "i", "ВІС") is mixed too: private on the safe side."""
+        a Cyrillic word ("Прiзвище" with a Latin "i", "ВІС") is mixed too: private on the safe side. An East Asian sign
+        is of no alphabet, but one alone inside a word hides it ("Acc口unt", `_EAST_ASIAN_INSIDE`)."""
         if self.written.isascii():
             return False
         words = _WORD.findall(_UNIT_SIGN.sub(" ", self.written))
+        if any(map(_EAST_ASIAN_INSIDE.search, words)):
+            return True
         if sum(bool(alphabet.search(" ".join(words))) for alphabet in _ALPHABETS) < 2:
             return False                            # one alphabet in the whole text: no word can mix two
         return any(sum(bool(alphabet.search(word)) for alphabet in _ALPHABETS) > 1 for word in words)
