@@ -1127,7 +1127,7 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       r"|name on (?:the )?card|card ?holder|expir(?:y|ation)? ?(?:date|month|year)|valid (?:thru|through|until)"
                       r"|citizenship|nationality"
                       r"|\btax ?(?:id|number|no\b|code|identif)|tax ?payer|\bvat ?(?:id|number|no\b)|\bust.?id"   # not "before tax"
-                      r"|security code|\bexp\.? ?date\b|\bnaissance"
+                      r"|security code|\bexp\.? ?date\b"
                       r"|narozen|pohlav|p[řr][íi]slu[šs]nost|rodn[ée] [čc][íi]slo|ob[čc]ansk|ob[čc]anstv|n[áa]rodnost|\bv[ěe]k\b"
                       r"|da[ňn]ov[ée] identifika|\bdi[čc]\b|rodinn[ýy] stav|[čc][íi]slo (?:karty|[úu][čc]tu|op\b|pasu|pas\b)|platnost karty"
                       r"|geburt|geboren|geschlecht|staatsangeh|staatsb(?:[üu]|ue)rger|nationalit|steuer(?:liche)? ?(?:nummer|nr\b|-?id|ident)"
@@ -1148,7 +1148,24 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       # "Mot de passe", "Número de tarjeta", "Titulaire de la carte"), not "Palabras clave" or "Passe-temps"
                       r"|contrase[ñn]a|\bclave (?:de acceso|secreta)\b|\bmots? de passe\b|\bcode (?:secret|confidentiel)\b"
                       r"|\bn[úu]mero de (?:la )?tarjeta|\bnum[ée]ro de (?:la )?carte\b|titular de la tarjeta|titulaire de la carte"
-                      r"|\btarjeta de (?:cr[ée]dito|d[ée]bito)|\bcarte (?:bancaire|de cr[ée]dit|de d[ée]bit)|c[óo]digo de seguridad|cryptogramme")
+                      r"|\btarjeta de (?:cr[ée]dito|d[ée]bito)|\bcarte (?:bancaire|de cr[ée]dit|de d[ée]bit)|c[óo]digo de seguridad|cryptogramme"
+                      # the card's code, the bank account, the birth and the maiden name in French and Spanish, by the noun of
+                      # the thing, also as an inner name ("compteBancaire", "fechanacimiento"). Without accents: a reading
+                      # with none is always asked too (`PrivacyReading.latin_readings`). "bancaire" counts only after what is
+                      # yours, not in "Expérience bancaire"; "naissance" not in "Connaissances" or "Renaissance"
+                      r"|\b(?:code|numero) ?(?:de ?)?securite\b|\bcode de ?verification\b|\bcodigo ?(?:de ?)?(?:seguridad|verificacion)\b"
+                      r"|\bcode (?:de )?(?:la |votre )?carte\b|\bcodigo (?:de )?(?:la |su |tu )?tarjeta\b"
+                      r"|\bcode a \d chiffres|\bcodigo de \d (?:digitos|cifras)|\b(?:dos|dorso|reverso) de (?:la|votre|su|tu) (?:carte|tarjeta)\b"
+                      r"|(?:comptes?|cartes?|coordonnees|donnees|informations?|references?|identites?|domiciliation|code) ?bancaires?\b"
+                      r"|(?:cuentas?|tarjetas?|datos|informacion|coordenadas|detalles|referencias?|clave) ?bancari[ao]s?\b"
+                      # "N° de compte", "Nº de cuenta"; not a report ("compte rendu"), "No cuenta con …" or "Número de cuentas"
+                      r"|(?:numeros?|\bnum|\bnro|\bn ?°|\bn ?o(?= d[eu] )) ?(?:d[eu] ?)?(?:(?:la|votre|su|tu) )?(?:comptes?\b(?! ?rendu)|cuenta\b)"
+                      r"|\b(?:compte|cuenta) (?:numero\b|n ?°)|\btitulaire du compte\b|\btitular de la cuenta\b|\brib\b|\bclabe\b"
+                      r"|\bcomptes? (?:en banque|courants?|(?:d.)?epargne)\b|\bcuentas? (?:corrientes?|de ahorros?|en (?:el |un )?banco|del banco)\b"
+                      r"|\b(?:code|nom de (?:la|votre)) banque\b|\bcode guichet\b|\bnombre del banco\b"
+                      r"|(?<!con)(?<!re)naissance|(?<!re)nacimiento|\bdate ?(?:de )?naiss\b|\b(?:fecha|fec|f) (?:de )?nac\b|cumpleanos"
+                      r"|\bné(?:[ ·/]?e)? (?:le|à|en)\b|\bne ?e le\b|\bnacid[oa](?:[ /]?a)? (?:el|en)\b"
+                      r"|\bnom ?(?:de ?)?jeune ?fille\b|\b(?:apellidos?|nombre) ?(?:de ?)?solter[ao]\b")
 # the same in Ukrainian, and as Russian spells it, because pages copy those labels ("Пароль", "Номер картки",
 # "Код безпеки", "Дата народження", "Серія паспорта", "ІПН", "ПІН-код", "Номер счёта"), not an invoice ("Номер
 # рахунку-фактури") or "Народжених дітей"; gender, citizenship, nationality, age and marital status as `_PRIVATE` has

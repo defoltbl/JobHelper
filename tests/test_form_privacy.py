@@ -1001,3 +1001,51 @@ def test_a_latin_word_beside_a_real_east_asian_word_is_no_private_field(label):
 def test_two_east_asian_signs_or_one_at_the_edge_of_a_word_are_not_caught(label):
     """A known gap of the rule, not wanted behaviour: take a label out when the rule learns it."""
     assert not form_fill._private(_field(label))
+
+
+# O. the card's code, the bank account, the birth and the maiden name in French and Spanish
+FRENCH_SPANISH_PRIVATE = [
+    "Code de sécurité", "CODE DE SÉCURITÉ", "Code de se\u0301curite\u0301", "Cryptogramme visuel", "Code de vérification de la carte", "Code à 3 chiffres",
+    "3 chiffres au dos de votre carte", "Numéro de compte", "Numero de compte", "Numéros de comptes", "N° de compte", "Compte bancaire",
+    "Comptes bancaires", "Coordonnées bancaires", "Compte courant", "Titulaire du compte", "RIB", "Nom de la banque", "Date de naissance",
+    "Lieu de naissance", "Né(e) le", "Née le", "Né le", "NE(E) LE", "Né à", "Nom de jeune fille",
+    "Código de verificación de la tarjeta", "Codigo de verificacion", "Código de la tarjeta", "Código de 3 dígitos", "Número de cuenta",
+    "Numero de cuenta", "Nº de cuenta", "Nro. de cuenta", "Cuenta bancaria", "Cuentas bancarias", "Cuenta corriente", "Datos bancarios",
+    "Titular de la cuenta", "Fecha de nacimiento", "Fecha de nac.", "Lugar de nacimiento", "Nacido/a el", "Apellido de soltera",
+    "Apellidos de soltera", "Nombre de soltera"]
+FRENCH_SPANISH_NOT_PRIVATE = [
+    "Connaissances en Python", "Reconnaissance vocale", "Musée de la Renaissance", "Expérience bancaire", "Expérience dans le secteur bancaire",
+    "Date de début", "Nom de l'entreprise", "Nom", "Code postal", "Code promo", "Compte LinkedIn", "Compte GitHub", "Numéro de téléphone",
+    "Numéro de compte rendu", "Carte de visite", "Années d'expérience", "Sécurité informatique",
+    "Experience with formal code verification", "Describe your code verification process",
+    "Experiencia en banca", "Experiencia con sistemas bancarios", "Fecha de inicio", "Nombre", "Apellidos", "Cuenta de GitHub",
+    "Número de teléfono", "Número de cuentas gestionadas", "Si no cuenta con experiencia, escriba 0", "Código postal", "Arte del Renacimiento"]
+
+
+@pytest.mark.parametrize("label", FRENCH_SPANISH_PRIVATE)
+def test_a_french_or_spanish_card_code_account_birth_or_maiden_name_is_left_to_you(label):
+    assert form_fill.classify(_field(label)) == ("", form_fill.PRIVATE)
+    assert _reviewed({"label": label, "value": "x1"}) == [(True, "")]
+
+
+@pytest.mark.parametrize("name", ["dateNaissance", "datenaissance", "date_naissance", "fecha_nacimiento", "fechaNacimiento", "fechanacimiento",
+                                  "numeroCuenta", "numerocuenta", "num_compte", "compteBancaire", "comptebancaire", "datosBancarios",
+                                  "codeSecurite", "codesecurite", "codeDeVerification", "codigo_verificacion", "nomJeuneFille", "apellido_soltera"])
+def test_a_french_or_spanish_inner_name_of_the_same_things_is_left_to_you(name):
+    assert form_fill.classify(_field("Your answer", name=name)) == ("", form_fill.PRIVATE)
+    assert form_fill.classify(_field("Your answer", id=name)) == ("", form_fill.PRIVATE)
+
+
+@pytest.mark.parametrize("label", FRENCH_SPANISH_NOT_PRIVATE)
+def test_a_french_or_spanish_label_that_only_shares_a_word_with_those_is_no_private_field(label):
+    assert form_fill.classify(_field(label))[1] != form_fill.PRIVATE
+    assert _reviewed({"label": label, "value": "x1"}) == [(False, "x1")]
+
+
+@pytest.mark.parametrize("text", [
+    "a口" * 25_000, "口" * 50_000, "aの" * 25_000,
+    "numero de " * 5_000 + "x", "numero de compte rendu " * 2_000, "code de " * 6_000, "né e " * 10_000, "n °" * 16_000, "con" + "naissance" * 5_000 + "x"])
+def test_a_long_hostile_label_for_the_sign_and_the_french_rules_is_read_at_once(text):
+    start = time.perf_counter()
+    form_fill._private({"label": text, "hint": text, "name": text, "id": text})
+    assert time.perf_counter() - start < LINEAR_SECONDS
