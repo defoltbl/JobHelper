@@ -611,8 +611,9 @@ def restore_test() -> dict:
     {ok, backup, files: [{name, ok, problem}], older: {files, readable, unreadable: [names]}}"""
     import shutil
     import tempfile
-    if state() != "ok":
+    if state() == "off":
         raise VaultError("Protection is off on this Mac, so there are no encrypted backups to test.")
+    data_key()                                      # while the data is locked: raises with the reason and the way out
     live = {p.name: read_bytes(p) for p in data_files() if Path(p).is_file()}
     backup = make_backup(RESTORE_TEST)
     scratch = Path(tempfile.mkdtemp(prefix="jobhelper-restore-"))

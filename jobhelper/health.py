@@ -19,7 +19,8 @@ def _check(name: str, fn) -> dict[str, Any]:
     try:
         found = fn() or ""
     except Exception as e:  # noqa: BLE001 - a crashing check is itself a finding
-        found = f"The check itself failed ({type(e).__name__}: {trouble.said(e)})."
+        kind, text = type(e).__name__, trouble.said(e)           # said() gives the kind when the error has no text
+        found = f"The check itself failed ({kind if text == kind else f'{kind}: {text}'})."
     problem, action = found if isinstance(found, tuple) else (found, "")
     return {"name": name, "ok": not problem, "problem": problem, "action": action}
 

@@ -106,7 +106,7 @@ _NON_LATIN = re.compile("[" + "".join(NON_LATIN_RANGES) + "]")
 def sentence(text) -> str:
     """The text as a sentence with one full stop: a name such as "Tailspin Toys s.r.o." or a question already ends it."""
     text = str(text or "").rstrip()
-    return text if not text or text.endswith((".", "!", "?")) else text + "."
+    return text if not text or text.endswith((".", "!", "?", "…")) else text + "."
 
 
 def has_non_latin(text) -> bool:

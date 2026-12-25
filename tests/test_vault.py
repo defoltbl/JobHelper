@@ -320,6 +320,16 @@ def test_restore_test_needs_protection_to_be_on(isolate_data, monkeypatch):
     assert "status.py" not in str(raised.value)
 
 
+def test_restore_test_says_the_key_is_missing_not_that_protection_is_off(isolate_data):
+    vault.data_key()                                    # folder is now tied to the test key
+    vault.use_keychain(vault.MemoryKeychain())          # Keychain lost the key
+    with pytest.raises(vault.VaultError) as raised:
+        vault.restore_test()
+    assert str(raised.value) == ("This data is encrypted, but its key is not in the Keychain. Paste your recovery key in the "
+                                 "Account card.")
+    assert not vault.backups_dir().exists() or not list(vault.backups_dir().glob("restore_test_*"))
+
+
 # ── one backup of everything ────────────────────────────────────────────────
 def _everything(isolate_data):
     from jobhelper import config

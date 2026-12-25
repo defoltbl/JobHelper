@@ -120,6 +120,12 @@ def test_an_incomplete_job_entry_and_a_crashing_check(healthy, monkeypatch):
     assert "The check itself failed (RuntimeError: disk gone)." == report["checks"][0]["problem"]
 
 
+def test_a_crashing_check_without_a_text_names_the_error_once():
+    def boom():
+        raise RuntimeError
+    assert health._check("Folders writable", boom)["problem"] == "The check itself failed (RuntimeError)."
+
+
 def test_a_read_only_folder_is_noticed(healthy, monkeypatch):
     import os
     real = os.access

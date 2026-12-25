@@ -51,3 +51,7 @@ def test_text_that_already_has_lines_is_only_tidied():
 def test_inline_bullets_and_empty_input():
     assert textfmt.readable("We offer • Flexible hours • Home office • Meal vouchers") == "WE OFFER\n• Flexible hours\n• Home office\n• Meal vouchers"
     assert textfmt.readable("") == "" and textfmt.readable(None) == "" and textfmt.readable("  Show more Show less ") == ""
+
+
+def test_a_text_cut_with_an_ellipsis_gets_no_extra_stop():
+    assert [textfmt.sentence(t) for t in ("Loading…", "Loading… ", "Loading...", "Loading")] == ["Loading…", "Loading…", "Loading...", "Loading."]
