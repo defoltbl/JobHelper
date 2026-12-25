@@ -208,18 +208,44 @@ _SEEN = r"""
     for (q = hit; q && q.nodeType === 1 && q.ownerDocument === doc && chain.indexOf(q) < 0; q = up(q)) if (/fixed|sticky/.test(view.getComputedStyle(q).position)) return false;
     return true;
   }
-  // a box out of the window or of its sheet is scrolled to the middle for the asking, and every scroll is put back at once (no frame
-  // is drawn in between): a box below the window is never "not covered" unasked. A box no scroll brings into sight is covered.
+  // where a box is scrolled to, read or (with `to`) set the browser's own way: a page may have put its own property on the box
+  function scrolled(q, name, to) {
+    var own = Object.getOwnPropertyDescriptor(q.ownerDocument.defaultView.Element.prototype, name) || {};
+    if (to === undefined) return own.get ? own.get.call(q) : q[name];
+    if (own.set) own.set.call(q, to);
+  }
+  function moved(k) { return scrolled(k[0], 'scrollLeft') !== k[1] || scrolled(k[0], 'scrollTop') !== k[2]; }
+  // a box that scrolls smoothly would only start to move, so it jumps for the moment; its own style is put back as it was.
+  // The page itself scrolls the way its root element says.
+  function jump(k) {
+    var doc = k[0].ownerDocument, box = k[0] === doc.scrollingElement ? doc.documentElement : k[0], css = box.style, had = box.hasAttribute('style');
+    var smooth = doc.defaultView.getComputedStyle(box).scrollBehavior === 'smooth', value = css.getPropertyValue('scroll-behavior'), rank = css.getPropertyPriority('scroll-behavior');
+    if (smooth) css.setProperty('scroll-behavior', 'auto', 'important');
+    try {
+      scrolled(k[0], 'scrollLeft', k[1]);
+      scrolled(k[0], 'scrollTop', k[2]);
+    } finally {
+      if (smooth) {
+        if (value) css.setProperty('scroll-behavior', value, rank); else css.removeProperty('scroll-behavior');
+        if (!had && box.hasAttribute('style')) box.removeAttribute('style');       // asked first: the browser writes the emptied attribute only then
+      }
+    }
+  }
+  // a box out of the window or of its sheet is scrolled to the middle for the asking, and every scroll is put back at once, each on
+  // its own (no frame is drawn in between): a box below the window is never "not covered" unasked. A box no scroll brings into sight,
+  // or whose page breaks the asking, is covered.
   function covered(el, r) {
     var view = el.ownerDocument.defaultView, said = coverHere(el, r), kept = [];
     if (said !== null || !view.innerWidth || !view.innerHeight) return !!said;     // a page that is not drawn has no window to ask in
-    for (var q = up(el); q && q.nodeType === 1; q = up(q)) kept.push([q, q.scrollLeft, q.scrollTop]);
+    for (var q = up(el); q && q.nodeType === 1; q = up(q)) kept.push([q, scrolled(q, 'scrollLeft'), scrolled(q, 'scrollTop')]);
     try {
       el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
       said = coverHere(el, el.getBoundingClientRect());
-    } finally {
-      kept.forEach(function (k) { if (k[0].scrollLeft !== k[1] || k[0].scrollTop !== k[2]) k[0].scrollTo({left: k[1], top: k[2], behavior: 'instant'}); });
-    }
+    } catch (e) { said = null; }
+    kept.forEach(function (k) {
+      try { if (moved(k)) jump(k); } catch (e) { }                                 // the page broke this one: the others still go back
+      try { if (moved(k)) k[0].scrollTo({left: k[1], top: k[2], behavior: 'instant'}); } catch (e) { }   // the page replaced the browser's own way
+    });
     return said !== false;
   }
   function trap(el) {
