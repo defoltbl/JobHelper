@@ -8,20 +8,24 @@ with 1 when the gate fails. It reads the fixture and jobhelper.letter_facts only
     env -u ANTHROPIC_API_KEY python scripts/letter_fact_evals.py --real-calls [--repeats 3] [--out result.json]
 
 The gate (the owner's decisions of 24 and 25 Dec; the numbers are named below): the run is decided by the FRESH held-out
-batch. A batch is the prefix of the case id ("h173"); the fresh batch is the one with the highest number, because each
-round adds a new blind batch from another writer and the older ones are spent. The report names the fresh batch and lists
-the spent ones as "regression only". When two or more batches share the highest number (for example names without a
-number), the gate fails and names them: give each batch a number.
-  - false alarms on the fresh batch's negatives: at most 1 in each run, and (with two or more repeats) no negative of the
-    fresh batch flagged in every repeat (a batch of a few dozen negatives cannot show a rate such as 1 in 15, so the
-    limit is a count). A fresh batch with no negatives fails: its false alarms cannot be judged;
-  - recall by overlap on the fresh batch's own cases: at least 80 % for method, effect, hint and duty, and 70 % for joined.
-    A kind with no case in the fresh batch is not gated (the report says so), but a fresh batch with no positive case at
-    all fails: its recall cannot be judged;
-  - a run with no cases at all fails;
-  - unusable answers: at most 5 % of all calls, over all batches. An unusable answer counts as a miss and as no clean pass.
-The older batches are a regression check only: their numbers are reported apart, and a batch with a false alarm, a miss
-or a kind's recall under its floor gets a warning line ("regression" in the result). They never fail the gate.
+batch. A batch is the prefix of the case id ("h173"); each round adds a new blind batch with a higher number from another
+writer, and the older ones are spent. The fresh batch is the one with the highest number among the batches with ENOUGH
+cases: at least 5 expected details of each gated kind and at least 20 negatives, counted once however many repeats run.
+  - A newer batch without enough cases is reported as "too small to decide", with what it lacks and its own numbers. It
+    never decides and never fails the gate.
+  - When no batch has enough cases, the gate fails and says what the newest one lacks. A run with no cases at all fails.
+  - When two or more batches with enough cases share the highest number (for example names without a number), the gate
+    fails and names them: give each batch a number.
+The fresh batch passes when:
+  - at most 1 of its negatives is not clean in each run, and with two or more repeats each negative is clean in at least
+    one repeat. A negative is clean only with a usable answer and no item; a false alarm and an unusable answer count
+    against the same limit and are reported apart (the limit is a count, because a few dozen negatives cannot show a rate);
+  - its own recall by overlap is at least 80 % for method, effect, hint and duty, and 70 % for joined. An unusable answer
+    counts as a miss.
+The gate also fails when unusable answers are over 5 % of all calls; this limit counts every batch.
+The older batches are a regression check only: their numbers are reported apart, and a batch with a false alarm, an
+unusable negative, a miss or a kind's recall under its floor gets warning lines ("regression" in the result). These
+warnings never fail the gate.
 """
 from __future__ import annotations
 
@@ -32,6 +36,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Callable
 
@@ -39,9 +44,13 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "letter_fact_evals.json"
 
 MIN_OVERLAP = 0.6                  # share of the expected quote's words that the item's quote must hold
-MOST_FRESH_FALSE_ALARMS = 1        # false alarms on the fresh batch's negatives in one run
+MOST_FRESH_FALSE_ALARMS = 1        # false alarms and unusable answers together on the fresh batch's negatives in one run
 MIN_RECALL = {"method": 0.8, "effect": 0.8, "hint": 0.8, "duty": 0.8, "joined": 0.7}
 MOST_UNUSABLE = 0.05               # unusable answers per call
+# Enough distinct cases to decide: with a recall floor of 80 %, 5 details of a kind are the fewest that allow one miss; with
+# 20 negatives, the limit of 1 that is not clean means at most 5 %.
+ENOUGH_DETAILS_PER_KIND = 5
+ENOUGH_NEGATIVES = 20
 
 
 def load_cases() -> tuple[dict, list[dict]]:
@@ -68,31 +77,50 @@ def matches(item: dict, expected: dict) -> bool:
 
 
 class Batch:
-    """One batch of cases (the prefix of the case id, "h172"): its counts, with the false alarms per run the gate needs."""
+    """One batch of cases (the prefix of the case id, "h172"): its counts, whether it has enough cases to decide the gate,
+    and the gate itself."""
 
     def __init__(self, name: str, repeats: int) -> None:
         self.name = name
-        self.found: dict[str, int] = {}             # kind -> expected details found
-        self.expected: dict[str, int] = {}          # kind -> expected details
+        self.kinds_by_case: dict[str, list[str]] = {}   # case id -> the kinds of its expected details ([] = a negative)
+        self.found: dict[str, int] = {}                 # kind -> expected details found
+        self.expected: dict[str, int] = {}              # kind -> expected details
         self.alarms_per_run = [0] * repeats
+        self.unusable_per_run = [0] * repeats           # unusable answers on negatives
         self.negatives_per_run = [0] * repeats
-        self.alarm_runs: dict[str, int] = {}       # negative id -> the repeats in which it was flagged
+        self.alarm_runs: dict[str, int] = {}            # negative id -> the repeats in which it was flagged
+        self.unusable_runs: dict[str, int] = {}         # negative id -> the repeats without a usable answer
 
     @property
     def number(self) -> int:
-        """The number in the name ("h172" -> 172), -1 without one; the highest number is the fresh batch."""
+        """The number in the name ("h172" -> 172), -1 without one; a higher number is a newer batch."""
         digits = re.search(r"\d+", self.name)
         return int(digits.group()) if digits else -1
 
-    def add_negative(self, case_id: str, repeat: int, flagged: bool) -> None:
+    def add_case(self, case: dict) -> None:
+        """Note a distinct case; a repeat of the same case adds nothing."""
+        self.kinds_by_case[case["id"]] = [e["kind"] for e in case["expect"]]
+
+    def add_negative(self, case_id: str, repeat: int, flagged: bool, usable: bool) -> None:
         self.negatives_per_run[repeat] += 1
-        if flagged:
+        if not usable:
+            self.unusable_per_run[repeat] += 1
+            self.unusable_runs[case_id] = self.unusable_runs.get(case_id, 0) + 1
+        elif flagged:
             self.alarms_per_run[repeat] += 1
             self.alarm_runs[case_id] = self.alarm_runs.get(case_id, 0) + 1
 
     def add_expected(self, kind: str, hit: bool) -> None:
         self.expected[kind] = self.expected.get(kind, 0) + 1
         self.found[kind] = self.found.get(kind, 0) + hit
+
+    def lacks(self) -> list[str]:
+        """What the batch has too few of to decide the gate, counted in distinct cases; empty when it has enough."""
+        cases = self.kinds_by_case.values()
+        details = {kind: sum(kinds.count(kind) for kinds in cases) for kind in MIN_RECALL}
+        out = [f"{kind} {n} of {ENOUGH_DETAILS_PER_KIND}" for kind, n in details.items() if n < ENOUGH_DETAILS_PER_KIND]
+        negatives = sum(not kinds for kinds in cases)
+        return out + ([f"negatives {negatives} of {ENOUGH_NEGATIVES}"] if negatives < ENOUGH_NEGATIVES else [])
 
     def recall_under_floor(self, label: str) -> list[str]:
         """One line per kind of this batch whose recall is under its MIN_RECALL floor (a kind with no case has none)."""
@@ -101,50 +129,59 @@ class Batch:
                 if self.expected.get(kind) and self.found[kind] / self.expected[kind] < least]
 
     def recall_lines(self) -> list[str]:
-        """The recall per gated kind, for the report; a kind with no case here is named as not gated."""
-        return [f"  {kind}: {self.found[kind]}/{self.expected[kind]} (least {least:.0%})" if self.expected.get(kind)
-                else f"  no fresh case for kind {kind}: not gated" for kind, least in MIN_RECALL.items()]
+        """The recall per gated kind, for the report of the fresh batch (it has cases of each kind)."""
+        return [f"  {kind}: {self.found[kind]}/{self.expected[kind]} (least {least:.0%})" for kind, least in MIN_RECALL.items()]
 
     def always_flagged(self) -> list[str]:
         """Negatives flagged in every repeat (only meaningful from two repeats on)."""
-        repeats = len(self.alarms_per_run)
-        return sorted(i for i, n in self.alarm_runs.items() if n == repeats) if repeats > 1 else []
+        return self._bad_in_every_repeat(self.alarm_runs)
+
+    def never_clean(self) -> list[str]:
+        """Negatives flagged or without a usable answer in every repeat (only meaningful from two repeats on)."""
+        return self._bad_in_every_repeat(self.alarm_runs, self.unusable_runs)
+
+    def _bad_in_every_repeat(self, *bad_runs: dict[str, int]) -> list[str]:
+        """The negatives whose bad repeats, added up over `bad_runs`, are all the repeats; none when there is only one."""
+        repeats, bad = len(self.alarms_per_run), sum(map(Counter, bad_runs), Counter())
+        return sorted(i for i, n in bad.items() if n == repeats) if repeats > 1 else []
+
+    def never_clean_lines(self, label: str) -> list[str]:
+        return [f"{label}: {i} is not clean in any repeat (false alarms {self.alarm_runs.get(i, 0)}, "
+                f"unusable answers {self.unusable_runs.get(i, 0)})" for i in self.never_clean()]
 
     def row(self) -> list[int]:
         """[found, expected, false alarms, negatives], summed over the repeats."""
         return [sum(self.found.values()), sum(self.expected.values()), sum(self.alarms_per_run), sum(self.negatives_per_run)]
 
+    def numbers_line(self) -> str:
+        found, expected, alarms, negatives = self.row()
+        return (f"{self.name}: false alarms {alarms}/{negatives}, unusable negatives {sum(self.unusable_per_run)}/{negatives}, "
+                f"found {found}/{expected}")
+
     def gate_failures(self) -> list[str]:
-        """The gate for the fresh batch: its false alarms and its own recall per kind."""
-        return self.false_alarm_failures() + self.recall_failures()
+        """The gate for the fresh batch: its negatives and its own recall per kind."""
+        label = f"{self.name} (fresh)"
+        return self.negative_failures(label) + self.recall_under_floor(label)
 
-    def recall_failures(self) -> list[str]:
-        """Each gated kind under its floor; no positive case of a gated kind at all cannot pass."""
-        if not any(self.expected.get(kind) for kind in MIN_RECALL):
-            return [f"the fresh batch {self.name} has no positive cases: recall cannot be judged"]
-        return self.recall_under_floor(f"{self.name} (fresh)")
-
-    def false_alarm_failures(self) -> list[str]:
-        """At most MOST_FRESH_FALSE_ALARMS per run and none every repeat; no negatives at all cannot pass."""
-        if not sum(self.negatives_per_run):
-            return [f"the fresh batch {self.name} has no negatives: false alarms cannot be judged"]
-        out = [f"{self.name} (fresh): false alarms {alarms}/{negatives} in run {run} (most {MOST_FRESH_FALSE_ALARMS} per run)"
-               for run, (alarms, negatives) in enumerate(zip(self.alarms_per_run, self.negatives_per_run), 1)
-               if alarms > MOST_FRESH_FALSE_ALARMS]
-        if self.always_flagged():
-            out.append(f"{self.name} (fresh): flagged in every repeat: {', '.join(self.always_flagged())}")
-        return out
+    def negative_failures(self, label: str) -> list[str]:
+        """At most MOST_FRESH_FALSE_ALARMS negatives not clean per run, and each one clean in at least one repeat."""
+        runs = zip(self.alarms_per_run, self.unusable_per_run, self.negatives_per_run)
+        return [f"{label}: false alarms {alarms}/{negatives}, unusable negatives {unusable}/{negatives} in run {run} "
+                f"(most {MOST_FRESH_FALSE_ALARMS} together per run)"
+                for run, (alarms, unusable, negatives) in enumerate(runs, 1)
+                if alarms + unusable > MOST_FRESH_FALSE_ALARMS] + self.never_clean_lines(label)
 
     def regression_lines(self) -> list[str]:
-        """Warnings for an older batch: a false alarm or a miss (compare it with the batch's last run), and each kind whose
-        recall is under its floor. They never fail the gate."""
-        found, expected, alarms, negatives = self.row()
-        if not alarms and found == expected:
+        """Warnings for an older batch: a negative that is not clean or a miss (compare it with the batch's last run), and
+        each kind whose recall is under its floor. They never fail the gate."""
+        found, expected, alarms, _ = self.row()
+        if not alarms and not sum(self.unusable_per_run) and found == expected:
             return []
-        line = f"{self.name}: false alarms {alarms}/{negatives}, found {found}/{expected}"
-        if self.always_flagged():
-            line += f", flagged in every repeat: {', '.join(self.always_flagged())}"
-        return [line] + self.recall_under_floor(self.name)
+        return [self.numbers_line()] + self.never_clean_lines(self.name) + self.recall_under_floor(self.name)
+
+    def too_small_lines(self) -> list[str]:
+        """What a batch without enough cases lacks, and its own numbers."""
+        return [f"{self.name} is too small to decide: it has only {', '.join(self.lacks())}", self.numbers_line()]
 
 
 class EvalRun:
@@ -167,13 +204,14 @@ class EvalRun:
     def add(self, case: dict, answer: dict, repeat: int = 0) -> None:
         self.calls += 1
         batch = self._batch(case)
+        batch.add_case(case)
         usable = bool(answer.get("ok"))
         items = answer.get("items", []) if usable else []
         if not usable:
             self.unusable += 1
             self.failed.append(f"{case['id']}: the check gave no usable answer")
         if not case["expect"]:
-            batch.add_negative(case["id"], repeat, bool(items))
+            batch.add_negative(case["id"], repeat, bool(items), usable)
             if items:
                 self.failed.append(f"{case['id']}: false alarm on {[i['quote'] for i in items]}")
             return
@@ -206,25 +244,36 @@ class EvalRun:
         """Negatives of any batch flagged in every repeat (only meaningful from two repeats on)."""
         return sorted(i for b in self.batches.values() for i in b.always_flagged())
 
-    def _highest(self) -> list[str]:
-        """The names of the batches with the highest number, sorted."""
-        best = max((b.number for b in self.batches.values()), default=None)
-        return sorted(name for name, b in self.batches.items() if b.number == best)
+    def never_clean(self) -> list[str]:
+        """Negatives of any batch flagged or without a usable answer in every repeat (from two repeats on)."""
+        return sorted(i for b in self.batches.values() for i in b.never_clean())
+
+    def _newest_with_enough(self) -> list[Batch]:
+        """The batches with the highest number among those with enough cases, sorted by name."""
+        enough = [b for b in self.batches.values() if not b.lacks()]
+        best = max((b.number for b in enough), default=None)
+        return sorted((b for b in enough if b.number == best), key=lambda b: b.name)
 
     def tied(self) -> list[str]:
-        """Two or more batches sharing the highest number (names without a number): no batch is picked as the fresh one."""
-        highest = self._highest()
-        return highest if len(highest) > 1 else []
+        """Two or more batches with enough cases share the highest number: no batch is picked as the fresh one."""
+        newest = self._newest_with_enough()
+        return [b.name for b in newest] if len(newest) > 1 else []
 
     def fresh(self) -> Batch | None:
-        """The batch that decides the gate: the one with the highest number (None before the first case or on a tie)."""
-        highest = self._highest()
-        return self.batches[highest[0]] if len(highest) == 1 else None
+        """The batch that decides the gate: the newest one with enough cases (None when there is none, or on a tie)."""
+        newest = self._newest_with_enough()
+        return newest[0] if len(newest) == 1 else None
+
+    def too_small(self) -> list[Batch]:
+        """The batches newer than the newest one with enough cases (all when none has enough), newest first."""
+        newest = self._newest_with_enough()
+        return sorted((b for b in self.batches.values() if not newest or b.number > newest[0].number),
+                      key=lambda b: (b.number, b.name), reverse=True)
 
     def older(self) -> list[Batch]:
         """The spent batches, a regression check only."""
-        fresh = self.fresh()
-        return [b for name, b in sorted(self.batches.items()) if b is not fresh]
+        apart = [self.fresh(), *self.too_small()]
+        return [b for _, b in sorted(self.batches.items()) if b not in apart]
 
     def regression(self) -> list[str]:
         """Warning lines for the older batches; they never fail the gate."""
@@ -234,9 +283,13 @@ class EvalRun:
         if not self.batches:
             return ["no cases: the run has nothing to judge"]
         fresh, tied = self.fresh(), self.tied()
-        out = fresh.gate_failures() if fresh else []
-        if tied:
-            out.append(f"no fresh batch: {', '.join(tied)} share the highest number (give each batch a number, such as h173)")
+        if fresh:
+            out = fresh.gate_failures()
+        elif tied:
+            out = [f"no fresh batch: {', '.join(tied)} share the highest number (give each batch a number, such as h173)"]
+        else:
+            newest = self.too_small()[0]
+            out = [f"no batch has enough cases to judge by: the newest, {newest.name}, has only {', '.join(newest.lacks())}"]
         if self.unusable_rate() > MOST_UNUSABLE:
             out.append(f"unusable answers {self.unusable_rate():.0%} are over {MOST_UNUSABLE:.0%}")
         return out
@@ -248,11 +301,13 @@ class EvalRun:
         hits, same = sum(self.found.values()), sum(self.kind_same.values())
         lines.append(f"Kind agreement on the hits: {same}/{hits}")
         lines.append(f"False alarms on negatives: {sum(self.alarms_per_run)}/{sum(self.negatives_per_run)}")
+        unusable_negatives = sum(sum(b.unusable_per_run) for b in self.batches.values())
+        lines.append(f"Unusable answers on negatives: {unusable_negatives}/{sum(self.negatives_per_run)}")
         lines.append(f"Unusable answers: {self.unusable}/{self.calls} ({self.unusable_rate():.0%})")
-        lines.append("Per batch (found/expected, false alarms/negatives):")
+        lines.append("Per batch (found/expected, false alarms/negatives, unusable negatives/negatives):")
         for name, batch in sorted(self.batches.items()):
             found, expected, alarms, negatives = batch.row()
-            lines.append(f"  {name}: {found}/{expected}, {alarms}/{negatives}")
+            lines.append(f"  {name}: {found}/{expected}, {alarms}/{negatives}, {sum(batch.unusable_per_run)}/{negatives}")
         fresh, tied = self.fresh(), self.tied()
         if fresh:
             older = ", ".join(b.name for b in self.older()) or "none"
@@ -261,6 +316,10 @@ class EvalRun:
             lines += fresh.recall_lines()
         elif tied:
             lines.append(f"No fresh batch: {', '.join(tied)} share the highest number; the gate fails")
+        elif self.batches:
+            lines.append("No batch has enough cases to decide; the gate fails")
+        for batch in self.too_small():
+            lines += batch.too_small_lines()
         regression = self.regression()
         lines.append("Regression warnings (older batches, not the gate):" if regression else "Regression warnings: none.")
         lines += ["  " + line for line in regression]
@@ -271,9 +330,10 @@ class EvalRun:
         return {"calls": self.calls, "repeats": self.repeats, "recall": {k: [self.found.get(k, 0), n] for k, n in self.total.items()},
                 "kind_agreement": [sum(self.kind_same.values()), sum(self.found.values())],
                 "false_alarms_per_run": self.alarms_per_run, "negatives_per_run": self.negatives_per_run,
-                "always_flagged": self.always_flagged(), "unusable": [self.unusable, self.calls],
+                "always_flagged": self.always_flagged(), "never_clean": self.never_clean(),
+                "unusable_negatives_per_run": {name: b.unusable_per_run for name, b in self.batches.items()}, "unusable": [self.unusable, self.calls],
                 "batches": {name: b.row() for name, b in self.batches.items()},
-                "fresh_batch": fresh.name if fresh else None,
+                "fresh_batch": fresh.name if fresh else None, "too_small": {b.name: b.lacks() for b in self.too_small()},
                 "fresh_recall": {k: [fresh.found[k], n] for k, n in fresh.expected.items()} if fresh else {}, "regression": self.regression(),
                 "failed": self.failed, "gate_failures": self.gate_failures()}
 

@@ -293,6 +293,10 @@ def runner():
     return module
 
 
+_SCRIPT = runner()
+ENOUGH_NEGATIVES, ENOUGH_DETAILS = _SCRIPT.ENOUGH_NEGATIVES, _SCRIPT.ENOUGH_DETAILS_PER_KIND
+
+
 def make_case(cid, expect=()):
     return {"id": cid, "person": "p", "text": "x", "expect": [{"quote": q, "kind": k} for q, k in expect]}
 
@@ -331,104 +335,16 @@ def test_an_unusable_answer_is_a_miss_and_counts_in_the_denominators():
     assert any("unusable answers" in f for f in run.gate_failures())
 
 
-def test_a_clean_run_passes_the_gate():
-    r = runner()
-    run = r.EvalRun()
-    for n in range(15):
-        run.add(make_case(f"h173-n{n}"), answer())
-    for kind in r.MIN_RECALL:
-        run.add(make_case(f"h173-{kind}", [(f"the {kind} detail here", kind)]), answer((f"the {kind} detail here", kind)))
-    assert run.gate_failures() == []
-    assert run.as_dict()["fresh_recall"] == {kind: [1, 1] for kind in r.MIN_RECALL}
-
-
 FLAG = answer(("some flagged words", "method"))
+UNUSABLE = answer(ok=False)
 
 
 def negatives(prefix, count):
     return [make_case(f"{prefix}-n{n}") for n in range(count)]
 
 
-def hit(prefix):
-    """One positive case of a batch and its matching answer: a fresh batch needs one, or its recall cannot be judged."""
-    return make_case(f"{prefix}-hit", [("the found detail here", "method")]), answer(("the found detail here", "method"))
-
-
-FOUND_QUOTE = "led a team of five agents"
-
-
-def found_case(cid):
-    """A positive case for main(): its letter holds the quote, so the faked FOUND answer passes the real check."""
-    return {"id": cid, "person": "p", "text": f"I {FOUND_QUOTE}.", "expect": [{"quote": FOUND_QUOTE, "kind": "effect"}]}
-
-
-def fake_found(*args, **kwargs):
-    """The faked Claude answer for main(): it flags FOUND_QUOTE, which only a found_case letter holds."""
-    return {"items": [{"quote": FOUND_QUOTE, "kind": "effect", "why": "w"}]}
-
-
-def test_one_false_alarm_on_the_fresh_batch_in_each_run_passes():
-    r = runner()
-    cases = negatives("h172", 12)
-    run = r.EvalRun(repeats=3)  # a different fresh negative in each run: 1 in 12 per run, over the old limit of 1 in 15
-    for repeat in range(3):
-        run.add(*hit("h172"), repeat)
-        for case in cases:
-            run.add(case, FLAG if case["id"] == f"h172-n{repeat}" else answer(), repeat)
-    assert run.alarms_per_run == [1, 1, 1] and run.gate_failures() == []
-
-
-def test_two_false_alarms_on_the_fresh_batch_in_one_run_fail():
-    r = runner()
-    run = r.EvalRun()
-    run.add(*hit("h172"))
-    for case in negatives("h170", 40) + negatives("h172", 12):  # 2 in 52 over all batches, under the old 1 in 15
-        run.add(case, FLAG if case["id"] in ("h172-n0", "h172-n1") else answer())
-    assert run.gate_failures() == ["h172 (fresh): false alarms 2/12 in run 1 (most 1 per run)"]
-
-
-def test_false_alarms_on_an_older_batch_alone_do_not_fail_the_gate_and_show_as_regression():
-    r = runner()
-    run = r.EvalRun(repeats=2)
-    for repeat in range(2):
-        run.add(*hit("h172"), repeat)
-        for case in negatives("h170", 15) + negatives("h172", 12):
-            run.add(case, FLAG if case["id"] in ("h170-n0", "h170-n1", "h170-n2") else answer(), repeat)
-    assert run.gate_failures() == []
-    regression = ["h170: false alarms 6/30, found 0/0, flagged in every repeat: h170-n0, h170-n1, h170-n2"]
-    assert run.regression() == regression and run.as_dict()["regression"] == regression
-    assert "  " + regression[0] in run.report_lines()
-    assert "Regression warnings (older batches, not the gate):" in run.report_lines()
-
-
-def test_a_fresh_negative_flagged_in_every_repeat_fails_and_an_older_one_is_only_a_warning():
-    r = runner()
-    run = r.EvalRun(repeats=3)
-    for repeat in range(3):
-        run.add(*hit("h172"), repeat)
-        for case in negatives("h171", 12) + negatives("h172", 12):
-            run.add(case, FLAG if case["id"] in ("h171-n5", "h172-n5") else answer(), repeat)
-    assert run.gate_failures() == ["h172 (fresh): flagged in every repeat: h172-n5"]
-    assert run.always_flagged() == ["h171-n5", "h172-n5"]
-    assert run.regression() == ["h171: false alarms 3/36, found 0/0, flagged in every repeat: h171-n5"]
-
-
-def test_the_batch_with_the_highest_number_decides_and_is_named(monkeypatch, capsys):
-    r = runner()
-    run = r.EvalRun()
-    for cid in ("h172-a", "h99-b", "h171-c", "x-d"):  # by number, not by text: h99 sorts after h172 as text
-        run.add(make_case(cid), answer())
-    assert run.fresh().name == "h172" and [b.name for b in run.older()] == ["h171", "h99", "x"]
-    assert run.as_dict()["fresh_batch"] == "h172"
-    assert "Gate decided by the fresh batch h172; spent, regression only: h171, h99, x" in run.report_lines()
-    assert "Regression warnings: none." in run.report_lines()
-    assert r.EvalRun().fresh() is None
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    cases = [make_case("h171-n1"), make_case("h172-n1"), found_case("h172-p1")]
-    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, cases))
-    monkeypatch.setattr(llm, "ask_json", fake_found)
-    assert r.main(["--real-calls"]) == 0
-    assert "Gate decided by the fresh batch h172; spent, regression only: h171" in capsys.readouterr().out
+def clean(prefix, count=ENOUGH_NEGATIVES):
+    return [(case, answer()) for case in negatives(prefix, count)]
 
 
 def positives(prefix, kind, count, found):
@@ -437,65 +353,261 @@ def positives(prefix, kind, count, found):
              answer((f"{kind} detail number {n}", kind)) if n < found else answer()) for n in range(count)]
 
 
-def run_of(r, *groups):
-    run = r.EvalRun()
-    for case, given in (pair for group in groups for pair in group):
-        run.add(case, given)
+def full(prefix, count=ENOUGH_NEGATIVES, **kinds):
+    """A batch with just enough cases to decide, all answered right; `method=(10, 7)` gives 10 method cases, 7 found."""
+    enough = (ENOUGH_DETAILS, ENOUGH_DETAILS)
+    return clean(prefix, count) + [pair for kind in KINDS for pair in positives(prefix, kind, *kinds.get(kind, enough))]
+
+
+def run_of(r, *groups, repeats=1, instead=None):
+    """Feed the (case, answer) pairs in every repeat; `instead` maps (case id, repeat) to another answer."""
+    run = r.EvalRun(repeats)
+    for repeat in range(repeats):
+        for case, given in (pair for group in groups for pair in group):
+            run.add(case, (instead or {}).get((case["id"], repeat), given), repeat)
     return run
 
 
-def clean(prefix, count=12):
-    return [(case, answer()) for case in negatives(prefix, count)]
+def every_repeat(given, repeats, *ids):
+    return {(cid, repeat): given for cid in ids for repeat in range(repeats)}
 
 
-def test_recall_under_the_floor_fails_per_kind_and_joined_has_a_lower_floor():
+FOUND_QUOTE = "led a team of five agents"
+
+
+def found_case(cid, kind="effect"):
+    """A positive case for main(): its letter holds the quote, so the faked FOUND answer passes the real check."""
+    return {"id": cid, "person": "p", "text": f"I {FOUND_QUOTE}.", "expect": [{"quote": FOUND_QUOTE, "kind": kind}]}
+
+
+def full_cases(prefix):
+    """The cases of a batch with just enough cases, for main()."""
+    return negatives(prefix, ENOUGH_NEGATIVES) + [found_case(f"{prefix}-{kind}{n}", kind)
+                                                  for kind in KINDS for n in range(ENOUGH_DETAILS)]
+
+
+def fake_found(*args, **kwargs):
+    """The faked Claude answer for main(): it flags FOUND_QUOTE, which only a found_case letter holds."""
+    return {"items": [{"quote": FOUND_QUOTE, "kind": "effect", "why": "w"}]}
+
+
+def right_answer(case):
+    return answer(*((e["quote"], e["kind"]) for e in case["expect"]))
+
+
+def test_a_clean_run_passes_the_gate():
     r = runner()
-    run = run_of(r, clean("h173"), positives("h173", "method", 10, 7), positives("h173", "joined", 10, 7))
+    run = run_of(r, full("h173"))
+    assert run.gate_failures() == []
+    assert run.as_dict()["fresh_recall"] == {kind: [5, 5] for kind in r.MIN_RECALL}
+
+
+# ── the negatives of the fresh batch: clean only with a usable answer and no item ──
+def test_one_false_alarm_on_the_fresh_batch_in_each_run_passes():
+    # a different fresh negative in each run: 1 in 12 per run would be over the old limit of 1 in 15, so the limit is a count
+    run = run_of(runner(), full("h172"), repeats=3, instead={(f"h172-n{n}", n): FLAG for n in range(3)})
+    assert run.alarms_per_run == [1, 1, 1] and run.gate_failures() == []
+
+
+def test_two_false_alarms_on_the_fresh_batch_in_one_run_fail():
+    run = run_of(runner(), clean("h170", 40), full("h172"), instead={("h172-n0", 0): FLAG, ("h172-n1", 0): FLAG})
+    assert run.gate_failures() == ["h172 (fresh): false alarms 2/20, unusable negatives 0/20 in run 1 (most 1 together per run)"]
+
+
+def test_one_unusable_fresh_negative_in_each_run_passes_and_is_reported_apart_from_false_alarms():
+    run = run_of(runner(), full("h172"), repeats=2, instead={("h172-n0", 0): UNUSABLE, ("h172-n1", 1): UNUSABLE})
+    assert run.gate_failures() == [] and run.alarms_per_run == [0, 0]
+    assert run.as_dict()["unusable_negatives_per_run"] == {"h172": [1, 1]}
+    lines = run.report_lines()
+    assert "False alarms on negatives: 0/40" in lines and "Unusable answers on negatives: 2/40" in lines
+    assert "  h172: 50/50, 0/40, 2/40" in lines
+
+
+def test_a_false_alarm_and_an_unusable_fresh_negative_in_one_run_fail_together_and_are_named_apart():
+    run = run_of(runner(), full("h172"), repeats=2, instead={("h172-n0", 1): FLAG, ("h172-n1", 1): UNUSABLE})
+    assert run.unusable_rate() < 0.05, "the limit over all calls is not what fails here"
+    assert run.gate_failures() == ["h172 (fresh): false alarms 1/20, unusable negatives 1/20 in run 2 (most 1 together per run)"]
+
+
+@pytest.mark.parametrize("second, counts", [(UNUSABLE, "false alarms 0, unusable answers 2"), (FLAG, "false alarms 1, unusable answers 1")],
+                         ids=["unusable twice", "unusable, then flagged"])
+def test_a_fresh_negative_that_is_clean_in_no_repeat_fails(second, counts):
+    run = run_of(runner(), full("h172"), repeats=2, instead={("h172-n5", 0): UNUSABLE, ("h172-n5", 1): second})
+    assert run.gate_failures() == [f"h172 (fresh): h172-n5 is not clean in any repeat ({counts})"]
+    assert run.always_flagged() == [] and run.as_dict()["never_clean"] == ["h172-n5"]
+
+
+def test_an_unusable_negative_of_an_older_batch_is_a_warning_and_never_fails():
+    run = run_of(runner(), clean("h170"), full("h172"), repeats=2, instead=every_repeat(UNUSABLE, 2, "h170-n0", "h170-n1"))
+    assert run.gate_failures() == []
+    assert run.regression() == ["h170: false alarms 0/40, unusable negatives 4/40, found 0/0",
+                                "h170: h170-n0 is not clean in any repeat (false alarms 0, unusable answers 2)",
+                                "h170: h170-n1 is not clean in any repeat (false alarms 0, unusable answers 2)"]
+
+
+def test_unusable_answers_over_all_calls_still_have_their_own_limit():
+    run = run_of(runner(), clean("h170", 15), full("h172"), instead={(f"h170-n{n}", 0): UNUSABLE for n in range(4)})
+    assert run.gate_failures() == ["unusable answers 7% are over 5%"]
+
+
+def test_false_alarms_on_an_older_batch_alone_do_not_fail_the_gate_and_show_as_regression():
+    run = run_of(runner(), clean("h170", 15), full("h172"), repeats=2, instead=every_repeat(FLAG, 2, "h170-n0", "h170-n1"))
+    assert run.gate_failures() == []
+    regression = ["h170: false alarms 4/30, unusable negatives 0/30, found 0/0",
+                  "h170: h170-n0 is not clean in any repeat (false alarms 2, unusable answers 0)",
+                  "h170: h170-n1 is not clean in any repeat (false alarms 2, unusable answers 0)"]
+    assert run.regression() == regression and run.as_dict()["regression"] == regression
+    assert "  " + regression[0] in run.report_lines()
+    assert "Regression warnings (older batches, not the gate):" in run.report_lines()
+
+
+def test_a_fresh_negative_flagged_in_every_repeat_fails_and_an_older_one_is_only_a_warning():
+    run = run_of(runner(), clean("h171", 12), full("h172"), repeats=3, instead=every_repeat(FLAG, 3, "h171-n5", "h172-n5"))
+    assert run.gate_failures() == ["h172 (fresh): h172-n5 is not clean in any repeat (false alarms 3, unusable answers 0)"]
+    assert run.always_flagged() == ["h171-n5", "h172-n5"]
+    assert run.regression() == ["h171: false alarms 3/36, unusable negatives 0/36, found 0/0",
+                                "h171: h171-n5 is not clean in any repeat (false alarms 3, unusable answers 0)"]
+
+
+def test_a_negative_flagged_in_every_repeat_fails_the_gate_only_from_two_repeats():
+    r = runner()
+    twice = run_of(r, full("h172"), repeats=2, instead=every_repeat(FLAG, 2, "h172-n0"))
+    assert twice.always_flagged() == ["h172-n0"] and twice.calls == 90
+    assert any("not clean in any repeat" in f for f in twice.gate_failures())
+    once = run_of(r, full("h172"), instead={("h172-n0", 0): FLAG})
+    assert once.always_flagged() == [] and once.gate_failures() == []
+    sometimes = run_of(r, full("h172"), repeats=2, instead={("h172-n0", 0): FLAG})
+    assert sometimes.always_flagged() == [] and sometimes.gate_failures() == []
+
+
+# ── which batch decides: the newest one with enough distinct cases ──
+def test_the_newest_batch_with_enough_cases_decides_and_is_named(monkeypatch, capsys):
+    r = runner()
+    run = run_of(r, full("h172"), full("h99"), full("h171"), full("x"))  # by number, not by text: h99 sorts after h172 as text
+    assert run.fresh().name == "h172" and [b.name for b in run.older()] == ["h171", "h99", "x"]
+    assert run.as_dict()["fresh_batch"] == "h172" and run.as_dict()["too_small"] == {}
+    assert "Gate decided by the fresh batch h172; spent, regression only: h171, h99, x" in run.report_lines()
+    assert "Regression warnings: none." in run.report_lines()
+    assert r.EvalRun().fresh() is None
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, [make_case("h171-n1"), *full_cases("h172")]))
+    monkeypatch.setattr(llm, "ask_json", fake_found)
+    assert r.main(["--real-calls"]) == 0
+    assert "Gate decided by the fresh batch h172; spent, regression only: h171" in capsys.readouterr().out
+
+
+def test_a_newer_batch_that_is_too_small_never_decides_and_is_named_with_what_it_lacks():
+    run = run_of(runner(), full("h173", method=(5, 0)), clean("h174", 1), positives("h174", "method", 1, 1))
+    assert run.fresh().name == "h173" and run.older() == []
+    assert run.gate_failures() == ["h173 (fresh): recall method 0/5 (0%) is under 80%"]
+    lacks = ["method 1 of 5", "effect 0 of 5", "hint 0 of 5", "duty 0 of 5", "joined 0 of 5", "negatives 1 of 20"]
+    assert run.as_dict()["too_small"] == {"h174": lacks}
+    lines = run.report_lines()
+    assert f"h174 is too small to decide: it has only {', '.join(lacks)}" in lines
+    assert "Gate decided by the fresh batch h173; spent, regression only: none" in lines
+
+
+def test_the_faults_of_a_newer_batch_that_is_too_small_are_reported_and_never_fail_the_gate():
+    run = run_of(runner(), full("h173"), clean("h174", 4), positives("h174", "duty", 2, 0),
+                 instead={("h174-n0", 0): FLAG, ("h174-n1", 0): FLAG, ("h174-n2", 0): UNUSABLE})
+    assert run.gate_failures() == [] and run.regression() == []
+    assert "h174: false alarms 2/4, unusable negatives 1/4, found 0/2" in run.report_lines()
+
+
+@pytest.mark.parametrize("small, lack", [(full("h174", 19), "negatives 19 of 20"), (full("h174", hint=(4, 4)), "hint 4 of 5"),
+                                         (full("h174", joined=(0, 0)), "joined 0 of 5")], ids=["negatives", "hint", "joined"])
+def test_one_case_too_few_is_not_enough_to_decide(small, lack):
+    run = run_of(runner(), full("h173"), small)
+    assert run.fresh().name == "h173" and run.as_dict()["too_small"] == {"h174": [lack]}
+
+
+def test_repeats_do_not_make_a_small_batch_big_enough():
+    small = clean("h174", 7) + [pair for kind in KINDS for pair in positives("h174", kind, 2, 2)]
+    run = run_of(runner(), full("h173"), small, repeats=3)  # 21 negative answers and 6 of each kind, from 7 and 2 cases
+    assert run.fresh().name == "h173"
+    assert run.as_dict()["too_small"] == {"h174": [f"{k} 2 of 5" for k in ("method", "effect", "hint", "duty", "joined")] + ["negatives 7 of 20"]}
+
+
+def test_two_expected_details_in_one_case_count_as_two():
+    pair = make_case("h173-two", [("first hint detail", "hint"), ("second hint detail", "hint")])
+    run = run_of(runner(), full("h173", hint=(3, 3)), [(pair, right_answer(pair))])
+    assert run.fresh().name == "h173" and run.gate_failures() == []
+
+
+def test_with_no_batch_big_enough_the_run_fails_and_says_what_the_newest_one_lacks():
+    run = run_of(runner(), clean("h172"), full("h173", 7), repeats=3)
+    assert run.fresh() is None and run.tied() == [] and run.as_dict()["fresh_batch"] is None
+    assert run.gate_failures() == ["no batch has enough cases to judge by: the newest, h173, has only negatives 7 of 20"]
+    lines = run.report_lines()
+    assert "No batch has enough cases to decide; the gate fails" in lines
+    assert "h173 is too small to decide: it has only negatives 7 of 20" in lines
+
+
+def test_batches_that_share_the_highest_number_fail_clearly_and_none_is_picked():
+    r = runner()
+    run = run_of(r, full("alpha"), full("beta"))
+    assert run.fresh() is None and run.tied() == ["alpha", "beta"] and run.as_dict()["fresh_batch"] is None
+    assert run.gate_failures() == ["no fresh batch: alpha, beta share the highest number (give each batch a number, such as h173)"]
+    assert "No fresh batch: alpha, beta share the highest number; the gate fails" in run.report_lines()
+    assert run_of(r, full("alpha"), full("h173")).fresh().name == "h173", "a numbered batch beats a name without one"
+    assert run_of(r, full("alpha")).gate_failures() == [], "one batch alone is no tie"
+
+
+def test_a_tie_counts_only_batches_with_enough_cases():
+    r = runner()
+    assert run_of(r, full("h173"), clean("x173", 2)).fresh().name == "h173", "a small batch with the same number is no tie"
+    run = run_of(r, full("h173"), full("x173"), clean("h174", 2))
+    assert run.fresh() is None and run.tied() == ["h173", "x173"] and list(run.as_dict()["too_small"]) == ["h174"]
+    assert run.gate_failures() == ["no fresh batch: h173, x173 share the highest number (give each batch a number, such as h173)"]
+
+
+# ── the real set through the real classes, with faked answers ──
+def test_the_real_batch_h173_has_enough_cases_and_right_answers_pass_the_gate():
+    r = runner()
+    run = r.run_all(SET["people"], CASES, 3, lambda case, person: right_answer(case))
+    assert run.batches["h173"].lacks() == [] and run.fresh().name == "h173" and run.too_small() == []
+    assert run.gate_failures() == [] and run.regression() == [] and run.failed == []
+
+
+def test_two_new_cases_beside_the_real_set_do_not_hide_a_batch_h173_that_is_all_wrong():
+    r = runner()
+    new = [make_case("h174-n0"), make_case("h174-p0", [("the new detail here", "method")])]
+    run = r.run_all({**SET["people"], "p": {}}, CASES + new, 1,
+                    lambda case, person: answer() if case["id"].startswith(BATCH_173) else right_answer(case))
+    assert run.fresh().name == "h173" and len(run.gate_failures()) == len(KINDS)
+
+
+def test_seven_unusable_negatives_of_the_real_batch_h173_in_every_run_fail_the_gate():
+    r = runner()
+    lost = [c["id"] for c in batch(BATCH_173) if not c["expect"]][:7]
+    run = r.run_all(SET["people"], CASES, 3, lambda case, person: UNUSABLE if case["id"] in lost else right_answer(case))
+    assert run.unusable_rate() < 0.05, "the limit over all calls does not see it"
+    runs = [f"h173 (fresh): false alarms 0/24, unusable negatives 7/24 in run {n} (most 1 together per run)" for n in (1, 2, 3)]
+    assert run.gate_failures()[:3] == runs and len(run.gate_failures()) == 3 + len(lost)
+
+
+# ── recall ──
+def test_recall_under_the_floor_fails_per_kind_and_joined_has_a_lower_floor():
+    run = run_of(runner(), full("h173", method=(10, 7), joined=(10, 7)))
     assert run.gate_failures() == ["h173 (fresh): recall method 7/10 (70%) is under 80%"]  # joined 7/10 meets its 70 %
 
 
 def test_fresh_recall_under_the_floor_fails_even_when_the_older_batches_are_perfect():
-    r = runner()
-    run = run_of(r, positives("h170", "method", 20, 20), clean("h172"), positives("h172", "method", 5, 3))
+    run = run_of(runner(), positives("h170", "method", 20, 20), full("h172", method=(5, 3)))
     assert run.recall("method") == pytest.approx(23 / 25)  # 92 % over all batches: the old gate passed
     assert run.gate_failures() == ["h172 (fresh): recall method 3/5 (60%) is under 80%"]
-    assert run.as_dict()["fresh_recall"] == {"method": [3, 5]}
-    assert "  method: 3/5 (least 80%)" in run.report_lines()
+    assert run.as_dict()["fresh_recall"] == {**{kind: [5, 5] for kind in KINDS}, "method": [3, 5]}
+    lines = run.report_lines()
+    assert "Recall of the fresh batch h172 (the gate):" in lines and "  method: 3/5 (least 80%)" in lines
 
 
 def test_older_recall_under_the_floor_is_a_regression_warning_and_never_fails():
-    r = runner()
-    run = run_of(r, positives("h170", "duty", 5, 1), positives("h171", "joined", 10, 7), clean("h172"),
-                 positives("h172", "duty", 5, 5))
+    run = run_of(runner(), positives("h170", "duty", 5, 1), positives("h171", "joined", 10, 7), full("h172"))
     assert run.gate_failures() == []
-    warnings = ["h170: false alarms 0/0, found 1/5", "h170: recall duty 1/5 (20%) is under 80%",
-                "h171: false alarms 0/0, found 7/10"]  # h171's joined 7/10 meets its floor: no recall line
+    warnings = ["h170: false alarms 0/0, unusable negatives 0/0, found 1/5", "h170: recall duty 1/5 (20%) is under 80%",
+                "h171: false alarms 0/0, unusable negatives 0/0, found 7/10"]  # h171's joined 7/10 meets its floor: no recall line
     assert run.regression() == warnings and run.as_dict()["regression"] == warnings
     assert "  h170: recall duty 1/5 (20%) is under 80%" in run.report_lines()
-
-
-def test_a_kind_with_no_fresh_case_is_not_gated_and_the_report_says_so():
-    r = runner()
-    run = run_of(r, positives("h172", "joined", 5, 0), clean("h173"), positives("h173", "method", 5, 5))
-    assert run.gate_failures() == []
-    lines = run.report_lines()
-    assert "Recall of the fresh batch h173 (the gate):" in lines and "  method: 5/5 (least 80%)" in lines
-    assert {f"  no fresh case for kind {k}: not gated" for k in ("effect", "hint", "duty", "joined")} <= set(lines)
-    assert "Gate decided by the fresh batch h173; spent, regression only: h172" in lines
-    assert "h172: recall joined 0/5 (0%) is under 70%" in run.regression()
-
-
-def test_a_fresh_batch_with_no_negatives_fails_because_false_alarms_cannot_be_judged():
-    r = runner()
-    run = run_of(r, clean("h172"), positives("h173", "method", 5, 5))
-    assert run.gate_failures() == ["the fresh batch h173 has no negatives: false alarms cannot be judged"]
-
-
-def test_a_fresh_batch_with_no_positive_cases_fails_because_recall_cannot_be_judged():
-    r = runner()
-    run = run_of(r, positives("h172", "method", 5, 5), clean("h173"))
-    assert run.gate_failures() == ["the fresh batch h173 has no positive cases: recall cannot be judged"]
-    assert {f"  no fresh case for kind {k}: not gated" for k in r.MIN_RECALL} <= set(run.report_lines())
 
 
 def test_a_run_with_no_cases_fails_clearly(monkeypatch, capsys):
@@ -505,35 +617,6 @@ def test_a_run_with_no_cases_fails_clearly(monkeypatch, capsys):
     monkeypatch.setattr(r, "load_cases", lambda: ({}, []))
     assert r.main(["--real-calls"]) == 1
     assert "Gate: FAILED.\n  no cases: the run has nothing to judge" in capsys.readouterr().out
-
-
-def test_batches_that_share_the_highest_number_fail_clearly_and_none_is_picked():
-    r = runner()
-    run = run_of(r, clean("alpha"), clean("beta"))
-    assert run.fresh() is None and run.tied() == ["alpha", "beta"] and run.as_dict()["fresh_batch"] is None
-    assert run.gate_failures() == ["no fresh batch: alpha, beta share the highest number (give each batch a number, such as h173)"]
-    assert "No fresh batch: alpha, beta share the highest number; the gate fails" in run.report_lines()
-    assert run_of(r, clean("alpha"), clean("h173")).fresh().name == "h173", "a numbered batch beats a name without one"
-    assert run_of(r, clean("alpha"), [hit("alpha")]).gate_failures() == [], "one batch alone is no tie"
-
-
-def test_a_negative_flagged_in_every_repeat_fails_the_gate_only_from_two_repeats():
-    r = runner()
-    people = {"p": {"cv": "c"}}
-    positive, found = hit("h172")
-    cases = negatives("h172", 30) + [positive]
-    flagged = lambda case, person: (found if case is positive else  # noqa: E731
-                                    answer(("flagged words here", "method")) if case["id"] == "h172-n0" else answer())
-    twice = r.run_all(people, cases, 2, flagged)
-    assert twice.always_flagged() == ["h172-n0"] and twice.calls == 62
-    assert any("every repeat" in f for f in twice.gate_failures())
-    once = r.run_all(people, cases, 1, flagged)
-    assert once.always_flagged() == [] and once.gate_failures() == []
-    sometimes = r.run_all(people, cases, 2, lambda case, person: flagged(case, person) if sometimes_calls.append(1) or len(sometimes_calls) <= 30 else answer())
-    assert sometimes.always_flagged() == []
-
-
-sometimes_calls: list = []
 
 
 def test_the_runner_refuses_without_real_calls_and_names_the_call_count(capsys):
@@ -559,12 +642,12 @@ def test_the_prompt_hash_is_a_sha256_and_the_result_file_holds_no_prompt(tmp_pat
     from jobhelper import letter_facts
     out = tmp_path / "result.json"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, [make_case("n1"), found_case("n1-p")]))
+    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
     monkeypatch.setattr(llm, "ask_json", fake_found)
     assert r.main(["--real-calls", "--out", str(out)]) == 0
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert saved["prompt_sha256"] == r.prompt_hash(letter_facts.LetterFactCheck.SYSTEM) and len(saved["prompt_sha256"]) == 64
-    assert saved["calls"] == 2 and saved["model"] and re.fullmatch(r"\d{4}-\d\d-\d\d", saved["date"])
+    assert saved["calls"] == 45 and saved["model"] and re.fullmatch(r"\d{4}-\d\d-\d\d", saved["date"])
     assert letter_facts.LetterFactCheck.SYSTEM[:60] not in out.read_text(encoding="utf-8")
     assert "Gate: passed." in capsys.readouterr().out
 
@@ -573,17 +656,18 @@ def test_nothing_is_written_without_out(tmp_path, monkeypatch):
     r = runner()
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, [make_case("n1"), found_case("n1-p")]))
+    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
     monkeypatch.setattr(llm, "ask_json", fake_found)
     assert r.main(["--real-calls"]) == 0 and list(tmp_path.iterdir()) == []
 
 
-def test_a_failing_gate_exits_one(monkeypatch):
+def test_a_failing_gate_exits_one(monkeypatch, capsys):
     r = runner()
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, [make_case("m", [("detail quote here", "method")])]))
+    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"items": []})
     assert r.main(["--real-calls"]) == 1
+    assert "Gate: FAILED.\n  h173 (fresh): recall method 0/5 (0%) is under 80%" in capsys.readouterr().out
 
 
 def test_each_batch_is_counted_apart_so_a_fresh_batch_is_read_on_its_own():
@@ -597,7 +681,7 @@ def test_each_batch_is_counted_apart_so_a_fresh_batch_is_read_on_its_own():
     run.add(make_case("h172-n2"), answer())
     run.add(make_case("h172-n3"), answer(ok=False), repeat=1)
     assert {name: b.row() for name, b in run.batches.items()} == {"h170": [1, 2, 0, 0], "h172": [1, 2, 1, 3]}
-    assert "  h172: 1/2, 1/3" in run.report_lines()
+    assert "  h172: 1/2, 1/3, 1/3" in run.report_lines()
     assert run.as_dict()["batches"]["h172"] == [1, 2, 1, 3]
     parts = [b.row() for b in run.batches.values()]
     assert sum(b[1] for b in parts) == sum(run.total.values()) == 4
