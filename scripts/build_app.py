@@ -253,7 +253,7 @@ class BuildPackages:
     only came along with some other tool. So the build runs only where every installed package is one of the
     locked ones, at its locked version."""
 
-    TOOLS = frozenset({"pip", "pyflakes"})          # the checks run them; the app never imports them
+    TOOLS = frozenset({"pip"}) | lock_requirements.CHECK.names()   # the checks run them; the app never imports them
 
     def __init__(self, installed: dict[str, str] | list[tuple[str, str]] | None = None,
                  locks: tuple[lock_requirements.Lock, ...] = (lock_requirements.APP, lock_requirements.BUILD)) -> None:

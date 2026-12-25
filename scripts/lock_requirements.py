@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Write requirements.lock and requirements-build.lock: every package, pinned to an
+"""Write requirements.lock, requirements-build.lock and requirements-check.lock: every package, pinned to an
 exact version and to the SHA-256 of the file pip would install on this machine.
 
-    python scripts/lock_requirements.py            # refresh both locks (needs network)
+    python scripts/lock_requirements.py            # refresh the three locks (needs network)
     pip install --require-hashes -r requirements.lock                          # the app
     pip install --require-hashes -r requirements.lock -r requirements-build.lock   # and the tools that build it
+    pip install --require-hashes -r requirements.lock -r requirements-check.lock   # and the tools that check the code
 
 With --require-hashes pip refuses any download whose content differs from what
 was locked, so a tampered or swapped package cannot be installed. A lock is
@@ -30,6 +31,16 @@ def normal_name(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+def run_pip(*args: str) -> str:
+    """What one pip call prints. The person's pip settings (an own index, a constraint) must not decide what gets
+    locked: --isolated ignores the PIP_ variables and the user's file, and only PIP_CONFIG_FILE=os.devnull also
+    skips the global file and the one of the virtual environment."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("PIP_")}
+    env["PIP_CONFIG_FILE"] = os.devnull
+    return subprocess.run([sys.executable, "-m", "pip", "--isolated", *args], env=env, check=True,
+                          stdout=subprocess.PIPE, text=True, timeout=PIP_TIME).stdout
+
+
 class Lock:
     """One requirements file and the lock made from it. A lock made `beside` another leaves out what that one
     pins, so pip can install the two together without a package named twice."""
@@ -53,12 +64,10 @@ class Lock:
         with tempfile.TemporaryDirectory() as tmp:
             report, pinned = Path(tmp) / "report.json", Path(tmp) / "installed.txt"
             # Lock the versions that are installed (and tested) here, not whatever is newest today.
-            frozen = subprocess.run([sys.executable, "-m", "pip", "freeze", "--exclude-editable"],
-                                    check=True, capture_output=True, text=True, timeout=PIP_TIME).stdout
+            frozen = run_pip("freeze", "--exclude-editable")
             pinned.write_text("\n".join(ln for ln in frozen.splitlines() if "==" in ln) + "\n", encoding="utf-8")
-            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--dry-run", "--ignore-installed",
-                            "--only-binary", ":all:", "--report", str(report),
-                            "-r", str(self.requirements), "-c", str(pinned)], check=True, timeout=PIP_TIME)
+            run_pip("install", "--quiet", "--dry-run", "--ignore-installed", "--only-binary", ":all:",
+                    "--report", str(report), "-r", str(self.requirements), "-c", str(pinned))
             items = json.loads(report.read_text(encoding="utf-8"))["install"]
         if not items:
             raise SystemExit(f"pip resolved nothing for {self.requirements.name}: {self.path.name} is left as it was.")
@@ -91,10 +100,11 @@ class Lock:
 
 APP = Lock(ROOT / "requirements.txt", ROOT / "requirements.lock")
 BUILD = Lock(ROOT / "requirements-build.txt", ROOT / "requirements-build.lock", beside=APP)
+CHECK = Lock(ROOT / "requirements-check.txt", ROOT / "requirements-check.lock", beside=APP)
 
 
 def main() -> int:
-    for lock in (APP, BUILD):                      # the app's lock first: the build lock leaves out what it pins
+    for lock in (APP, BUILD, CHECK):               # the app's lock first: the other two leave out what it pins
         print(f"Locked {lock.write()} packages in {lock.path.name}")
     return 0
 
