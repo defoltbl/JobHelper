@@ -200,9 +200,9 @@ data/                your data; only the *.example.* files are in git
 
 ### Things that are easy to get wrong
 
-- **The model check's notes are a hint, never a proof.** The second live run passed the gate on 19 Dec 2026
+- **The model check's notes are a hint, never a proof.** The third live run passed the gate on 26 Dec 2026
   (`scripts/letter_fact_evals.py --real-calls`; the gate is in section 3, "Model check of the letter"; since 24 Dec the
-  fresh batch alone decides the next run). Run it again
+  fresh batch alone decides the next run, and h173 is spent). Run it again
   after every change to the prompt, always with the owner's yes (153 calls for each repeat).
 - **The model check of a letter is one call per letter, and a stop after the letter never gives the try back.** The letter
   is already written and paid for: a stop (limit, sign-out, timeout, call cap) during `check_facts` leaves the letter and
@@ -809,7 +809,7 @@ data/                your data; only the *.example.* files are in git
   the fresh blind batch alone decides; older batches are a regression check only. A batch has enough cases with at least 5
   expected details of each kind and 20 negatives. The fresh batch is the newest such batch, by the number in its id prefix
   (today h173: 59 cases, 35 positives, 7 per kind, and 24 negatives, written by a writer who did not read
-  `letter_facts.py`; h172 is spent); the report names it (`fresh_batch`). A newer batch that is too small is reported
+  `letter_facts.py`; h172 is spent, and h173 since 26 Dec); the report names it (`fresh_batch`). A newer batch that is too small is reported
   with what it lacks and never decides. The gate fails when more than 1 fresh negative is not clean in any one run (a false
   alarm or an unusable answer), when, with two or more repeats, a fresh negative is clean in no repeat, when recall by
   quote overlap on the fresh batch's own cases is under 80 % for method/effect/hint/duty or 70 % for joined, when unusable
@@ -822,8 +822,8 @@ data/                your data; only the *.example.* files are in git
   ("regression" in the result file) and never fails the gate. Even after a pass, the check's notes are a hint, not a
   proof. The two gaps of the old rule (an unusable negative counted as clean; a newer batch of any size became the fresh
   one) are closed. On 25 Dec two writers who did not read the prompt looked at the labels and quotes of h173 once more
-  (12 letters made clear, 27 quotes shortened, one museum renamed). The next live run is READY to start: 153 calls for
-  each repeat, only with the owner's yes.
+  (12 letters made clear, 27 quotes shortened, one museum renamed). h173 is spent since the third live run (below), so
+  BEFORE the next live run a writer who has not read the prompt must add a new blind batch (h174, with enough cases).
   First live run (19 Dec 2026, 3 runs of 70 cases with one repeat each = 210 calls): recall method 33/33, effect 26/27, hint 18/18,
   joined 18/18, duty 21/21, false alarms 2/32 per run, 0 unusable; the gate, applied by hand across the three one-repeat runs,
   failed because one negative was flagged in all 3 runs (h171-n14-accountant, "extensive experience in" two backed duties). Fix: four "NOT unbacked" rules in
@@ -837,6 +837,11 @@ data/                your data; only the *.example.* files are in git
   joined 21/21, duty 33/33, hint 23/24; 0 unusable. The one miss (h170-h3-planner, an employer name the hint leaves
   out, missed in 1 of 3 runs) broke the rule "h170/h171 recall per kind not below the first run" by one case. For a
   Rewrite hint, the plain-code `RewriteHint` rule also catches it. The owner accepted the result: the gate passes.
+  Third run (26 Dec 2026, one run of 153 cases with 3 repeats = 459 calls, 20 minutes, the same prompt as the second run):
+  the gate PASSED. The fresh batch h173 decided it: 105/105 found (21/21 of each kind) and 0/72 false alarms. All batches:
+  method 60/60, effect 57/57, joined 42/42, duty 54/54, hint 43/45; 0/204 false alarms; 0/459 unusable. The two misses are
+  h170-h3-planner again, in 2 of 3 repeats: a steady weak spot, not chance. The letters are invented and each kind has 7
+  fresh cases, so the result shows that the check works, not a rate for real letters.
   **Rewrite hint** (`RewriteHint`, #149): the hint goes into the prompt fenced as data (`<hint>`). A hint that asks to
   leave something out ("not ...", "without ...", "leave out ...", "do not mention ...") is checked in plain code: the new
   paragraph must not name it; one retry, then the dialog says "The new paragraph still names 'X', which your hint asks to

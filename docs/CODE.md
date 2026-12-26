@@ -455,7 +455,7 @@ The golden set `tests/fixtures/letter_evals.json` has a newest held-out batch of
 
 `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]` runs the model check on `tests/fixtures/letter_fact_evals.json`. The set has 153 cases: 43 in batch h170, 27 in batch h171, 24 in batch h172, 59 in batch h173. The script makes cases × repeats real calls, so one live run makes 153 calls for each repeat. Run it only with the owner's yes. `tests/test_letter_fact_evals.py` runs the set offline with a faked answer.
 
-The report gives recall and false alarms for each batch apart. A batch has enough cases when it has at least 5 expected details of each kind and at least 20 negatives. The fresh batch is the batch with enough cases that has the highest number in its id prefix (today h173). The report names it (`fresh_batch`). The fresh batch alone decides the next live run. A newer batch without enough cases is too small to decide. The report says what it lacks and shows its numbers.
+The report gives recall and false alarms for each batch apart. A batch has enough cases when it has at least 5 expected details of each kind and at least 20 negatives. The fresh batch is the batch with enough cases that has the highest number in its id prefix (today h173). The report names it (`fresh_batch`). The fresh batch alone decides a live run. Batch h173 was used on 26 December 2026. Before the next live run, a writer must add a new batch. A newer batch without enough cases is too small to decide. The report says what it lacks and shows its numbers.
 
 Older batches are a regression check only. Their numbers are shown apart. A false alarm, an unusable negative, a miss or a recall under the floor there gives a warning line and never fails the gate.
 
