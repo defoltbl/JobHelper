@@ -1628,11 +1628,13 @@ _BOTH_NAMES = re.compile("(?:" + _FIRST_WORD + ")" + _JOINED + "(?:" + _LAST_WOR
 # a bare "Name" or "Jméno": the whole name, or only the first name when the form asks the surname in a field of its own
 _BARE_NAME = re.compile(r"(?:name|jméno) ?\*?")
 
+# a notice period in English: for the detail that fills it and for the days beside it (`_NOTICE_LABEL`)
+_NOTICE_ENGLISH = "notice period|period of notice"
 _RULES = (("linkedin", re.compile(r"linked ?in")),
           ("github", re.compile(r"git ?hub")),
           ("email", re.compile(r"e ?mail")),
           ("phone", re.compile(r"phone|mobile|\bcell\b|telefon|\btel\b")),
-          ("notice_period", re.compile(r"notice period|period of notice|výpovědní")),
+          ("notice_period", re.compile(_NOTICE_ENGLISH + "|výpovědní")),
           ("start", _AVAILABLE),
           ("salary", re.compile(r"salary|compensation|remuneration|expected pay|pay expectation")),
           ("employer", re.compile(r"(?:current|present|latest|most recent|last) (?:employer|company|organi[sz]ation)|\bemployer\b|^company\b|company ?name")),
@@ -1697,6 +1699,10 @@ _ALPHABETS = (*(re.compile("[" + letters + "]") for letters in (_LATIN, _CYRILLI
 _EAST_ASIAN_JOINERS = "のとやか的和或与與及跟의와과나및"
 _EAST_ASIAN_INSIDE = re.compile(r"(?<=[^\W\d_" + _EAST_ASIAN + "])(?![" + _EAST_ASIAN_JOINERS + "])[" + _EAST_ASIAN + r"](?=[^\W\d_"
                                 + _EAST_ASIAN + "])")
+# the whole hint "dní" (Czech, Slovak) or "dni" (Polish) beside a label about notice is its unit, days, not the Spanish
+# identity card "DNI" ("DNI (NIF)" still is); both are read without accents. The label and the inner names are never read so
+_NOTICE_LABEL = re.compile(r"\bvypoved|\bwypowiedzen|" + _NOTICE_ENGLISH)
+_DAYS_HINT = re.compile(r"[\s*]*dni[\s*:.?]*")
 # a unit sign, not a letter: the micro sign "µ" before a unit ("µm", "10µg") and the ohm sign "Ω" after a prefix
 # ("kΩ"). NFKC makes them the Greek "μ" and "Ω", the letters a page often writes for them, so the rule reads those
 _UNIT_SIGN = re.compile(r"(?<![^\W\d_])\u03bc|\u03a9(?![^\W\d_])")
@@ -1794,7 +1800,10 @@ def _names_private(latin: dict[str, str]) -> bool:
     """Whether the parts of a field's name (`_NAME_KEYS`), read as Latin, name personal or payment information, as
     written or as plain words."""
     written = " ".join(latin.values()).lower()
-    parts = [_words({"label": _HINT.sub(" ", text)}) for text in latin.values()]
+    plain = {key: _words({"label": _HINT.sub(" ", text)}) for key, text in latin.items()}
+    if _DAYS_HINT.fullmatch(_unmarked(_words({"label": latin["hint"]}))) and _NOTICE_LABEL.search(_unmarked(plain["label"])):
+        plain["hint"] = ""
+    parts = list(plain.values())
     alone = bool(_PRIVATE_ALONE.match(parts[0]))      # the label only: name="username" on an email box
     whole = any(_PRIVATE_WHOLE.search(part) and not _ASKS_EXPERIENCE.search(part) for part in parts)
     return bool(_PRIVATE.search(written) or _PRIVATE.search(_words(latin)) or alone or whole)
