@@ -5,31 +5,19 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
-## Unreleased
+## 1.5.0 – 26 December 2026
 
-- **Form assistant:** more French and Spanish fields are now private, with and without accents. They are for the card security code, the bank account, the birth date and place, and the maiden name. Before, some of these fields could be filled or sent to Claude.
-- **Form assistant:** many more Polish and Slovak fields are now private, with and without accents, for example the birth date, age, sex, citizenship, marital status, health, identity card, passport, tax number, bank account and payment card ("Płeć", "Stan cywilny", "Číslo platobnej karty"). Before, such a field could be filled or sent to Claude.
-- **Form assistant:** a label that hides a word with one Chinese, Japanese or Korean sign ("Acc口unt") is now private. "LINEアカウント" and "LinkedInのURL" stay ordinary fields. Before, such a field could be filled or sent to Claude.
-- **Form assistant:** a short answer that only repeats the app's own words "not stated" is no longer typed into a form. Before, such an answer could be filled in when you had not given the fact.
-- **Form assistant:** when the assistant scrolls a page to see whether a box is covered, the page now ends where it was. Before, a page that changes how it scrolls could stay scrolled.
-- **Form assistant:** a page that blocks the scroll to one box no longer stops the reading of the whole form. That box is left to you.
-- **Claude's limit:** a short answer such as "No limit reached." or "I have reached your salary limit." is now kept as an answer. Before, the app took it for the usage limit and paused.
-- **Claude's limit:** the app now also knows Claude's other limit messages, such as "You're out of extra usage" and "You've hit your org's monthly spend limit". Before, such a message could be saved as the answer.
-- **Cover letters:** "I took over …" and "I took on …" now count as work that your CV must show. "I took a course" and "I took on a Kafka course" are still no claim. Before, "I took over the Kafka platform" gave no note.
-- **Interview preparation:** Claude can start a skills line with "You", "Your" or "The CV shows". The app now writes such a line in the first person ("I used pytest at …", "My CV shows I built …"). A preparation that you saved stays as it is. Before, such a line could mix "you", "I" and "the CV".
-- **Assistant:** a sentence that ends with "…" no longer gets a full stop after it. Before, it ended "….".
-- **Check backups:** when the key for your data is not in the Keychain, the message now says so. Before, it said that protection is off.
-- **Error messages:** the line on a job whose documents could not be written no longer shows a key. It also hides the end of a web address that can hold one. The same two rules apply to a browser error that the assistant shows.
-- **Error messages:** when your data cannot be copied into the Library, the start-up message no longer lists the paths of your files.
-- **Start-up check:** when a check fails with an error that has no text, the line now names the kind of error once. Before, it showed it twice ("RuntimeError: RuntimeError").
-- **Weekly run:** a key that a step prints in two parts is now hidden in the log too. Before, only a key printed in one part was hidden.
-- **Command line:** reading your email from the command line and in the weekly run now stops after one run asks Claude 1000 times. It says so and keeps what was read, and the next scan reads the rest. Before, this stop did not apply there.
-- **Command line:** when you write documents again with the "retailor" command and this stop comes at the last letter, the command no longer says that it finished.
-- **Push check:** the push now stops when your master CV is set but cannot be read. It also stops when the CV has no clear name at its top, or when the Options do not open. The message says what to do. With no master CV the push still works. Before, an unreadable CV gave only a warning and the push went ahead.
-- **Push check:** it now also reads the message and the tagger's e-mail of a version tag. It also looks for secrets in commit messages. Before, it did neither.
-- **Push check:** a name made only of short words, such as "Li Wu", is now looked for. A Word file or PDF with its ending in capital letters is now read as a document. Before, both could pass.
-- **Push check:** when a file name or a git message holds a private detail, the output now shows "[hidden]" in its place. Before, it showed the detail.
-- **Push check:** it now names the kinds of details it looks for and counts the files it did not read. It needs Git 2.50 or newer.
+- **Form assistant:** more French, Spanish, Polish and Slovak fields are now private, with and without accents. Examples are bank account, card and birth details. Before, the assistant could fill some of these fields or send them to Claude.
+- **Form assistant:** a field name that hides a word with a Chinese, Japanese or Korean sign is now private.
+- **Form assistant:** it no longer types "not stated" into a form when you did not give the fact.
+- **Form assistant:** after it looks for covered boxes, the page is again where it was. A page that blocks the scroll to one box no longer stops the reading of the form. That box is left to you.
+- **Claude's limit:** the app now knows more of Claude's limit messages and does not save them as answers. A short answer such as "No limit reached." no longer pauses the app.
+- **Cover letters:** "I took over …" and "I took on …" now count as work that your CV must show. Before, you got no note.
+- **Interview preparation:** new skills lines are now in the first person. They no longer mix "you", "I" and "the CV". A preparation that you saved stays as it is.
+- **Error messages:** more messages and the log of the weekly run now hide keys. The start-up message no longer lists the paths of your files.
+- **Small fixes:** "Check backups" now says when the key for your data is not in the Keychain. A failed start-up check names the kind of error only once. The assistant no longer adds a full stop after "…".
+- **Command line:** email reading now stops after 1000 calls to Claude in one run, also in the weekly run. It keeps what was read, and the next scan reads the rest. The "retailor" command no longer says that it finished when this stop comes at the last letter.
+- **For developers:** the push check now stops when it cannot read your master CV. It also reads version tags, looks for secrets in commit messages, and finds names made only of short words. Its output hides private details. It needs Git 2.50 or newer.
 
 ## 1.4.0 – 19 December 2026
 
