@@ -18,7 +18,7 @@ pip install --require-hashes -r requirements.lock -r requirements-build.lock   #
 pip install --require-hashes -r requirements.lock -r requirements-check.lock   # also the tool that checks the code (pyflakes)
 python app_qt.py                                                   # the window
 python -m pyflakes jobhelper tests scripts app_qt.py run.py status.py
-python -m pytest                                                   # about 7,200 tests on every core, offline, about 1 minute
+python -m pytest                                                   # about 7,800 tests on every core, offline, about 1 minute
 python scripts/build_app.py                                        # dist/JobHelper.app, then its checks
 python -m pytest tests/guide_shots.py -q -o addopts=""             # the user guide's pictures
 python scripts/guide_pdf.py                                        # docs/GUIDE.pdf and docs/CODE.pdf

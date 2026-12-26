@@ -5,6 +5,10 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
+## Unreleased
+
+- **Form assistant:** more Czech, German, Spanish, French, Polish and Slovak fields are now private, for example age, marital status, passport and health. Before, the assistant could fill some of these fields or send them to Claude.
+
 ## 1.5.0 – 26 December 2026
 
 - **Form assistant:** more French, Spanish, Polish and Slovak fields are now private, with and without accents. Examples are bank account, card and birth details. Before, the assistant could fill some of these fields or send them to Claude.

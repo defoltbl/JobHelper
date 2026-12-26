@@ -1064,8 +1064,13 @@ def test_a_long_hostile_label_for_the_sign_and_the_french_rules_is_read_at_once(
 
 # P. a held-out set of labels and inner names, written without reading the rule (tests/fixtures/private_labels.json)
 # The groups "polish" and "slovak" were seen when the Polish and Slovak rule was written, so they are a regression set now.
-# "polish_2" and "slovak_2" were written blind and used once on the finished rule. Of the private cases added here, Polish
+# "polish_2" and "slovak_2" were written blind and used once on the finished rule. Of their private cases, Polish
 # read right 5 of 13 before and 11 of 13 after, Slovak 9 of 13 before and 12 of 13 after; no ordinary one of either read as private.
+# "spanish_2", "french_2", "czech" and "german" were also written blind and used once on the finished rule. Of the 14 private
+# cases of each, read right before and after: Spanish 5 and 13, French 9 and 14, Czech 12 and 14, German 11 and 14. Of the 14
+# ordinary ones of each, all read right before and after but one German, read as private before too. Two French cases, one of
+# each answer, were in the file already, so "french_2" holds 13 of each. The corrections made after the review
+# changed none of these answers.
 def _held_out() -> list[dict]:
     return json.loads((FIXTURES / "private_labels.json").read_text(encoding="utf-8"))["cases"]
 
@@ -1073,11 +1078,13 @@ def _held_out() -> list[dict]:
 # Known gaps of the rule, not wanted behaviour: take a text off its list when the rule learns it
 HELD_OUT_PRIVATE_READ_AS_ORDINARY = {
     "Стаж роботи / Дата народження", "Опыт работы, дата рождения", "Пол / стаж (полных лет)",
-    "Gdzie sie Pan/Pani urodzil(a)?", "Ile masz lat?", "prihlasovacieheslo"}
+    "Gdzie sie Pan/Pani urodzil(a)?", "Ile masz lat?", "prihlasovacieheslo",
+    "¿Cuál es el nombre de tu primera mascota?"}
 HELD_OUT_ORDINARY_READ_AS_PRIVATE = {
     "Скільки років ви працюєте з платіжними картками?", "Навыки безопасного хранения паролей",
     "Years of experience with password managers", "Have you built date-of-birth validation before? Describe your experience",
-    "Zaproponuj hasło reklamowe dla naszej marki", "Znajomość obsługi kont bankowych klientów"}
+    "Zaproponuj hasło reklamowe dla naszej marki", "Znajomość obsługi kont bankowych klientów",
+    "Steuernummer des Unternehmens"}
 
 
 def test_the_held_out_labels_are_read_right_but_for_the_known_gaps():
@@ -1133,7 +1140,8 @@ POLISH_PERSONAL = [
     "Czy jest Pan/Pani osobą niepełnosprawną?", "Osoba z niepełnosprawnością", "Inwalidztwo", "Stan zdrowia", "Informacje o zdrowiu",
     "Grupa krwi", "Dowód osobisty", "Dowód (seria i numer)", "Numer dowodu", "nr dowodu", "Seria i numer dowodu osobistego",
     "Seria i numer dokumentu", "Dokument tożsamości", "Numer dowodu tożsamości", "Paszport", "Numer paszportu", "Dane paszportowe",
-    "Numer prawa jazdy", "Numer ubezpieczenia", "Nazwisko panieńskie", "Nazwisko rodowe matki"]
+    "Numer prawa jazdy", "Numer ubezpieczenia", "Nazwisko panieńskie", "Nazwisko rodowe matki", "Panieńskie nazwisko", "Miejsce ur.",
+    "Niepełnosprawny", "Niepełnosprawna", "Niepełnosprawny/a"]
 POLISH_PAYMENT = [
     "NIP", "NIP:", "NIP (bez kresek)", "Numer NIP", "nr NIP", "Numer VAT", "Numer podatkowy", "Numer identyfikacji podatkowej",
     "Nr konta", "nr rachunku", "Właściciel konta", "Właściciel rachunku", "Posiadacz rachunku", "Karta płatnicza", "Karta kredytowa",
@@ -1146,7 +1154,8 @@ SLOVAK_PERSONAL = [
     "Invalidita", "Stupeň invalidity", "Poberateľ invalidného dôchodku", "Krvná skupina", "ZŤP", "ZŤP/P", "Preukaz ZŤP",
     "Občiansky preukaz", "Číslo občianskeho preukazu", "Cestovný pas", "Číslo cestovného pasu", "Číslo dokladu totožnosti",
     "Preukaz totožnosti", "Číslo vodičského preukazu", "Číslo poistenca", "Overenie rodného čísla", "Rodné priezvisko", "Rodné meno",
-    "Priezvisko za slobodna", "Rodné mesto", "Rodný list"]
+    "Priezvisko za slobodna", "Rodné mesto", "Rodný list", "Dievčenské priezvisko", "Miesto nar.", "Rodné č.", "Zdravotne postihnutý",
+    "Zdravotne postihnutá", "Zdravotne postihnutý/á"]
 SLOVAK_PAYMENT = [
     "IČ DPH", "Č. účtu", "Zmena čísla účtu", "Majiteľ účtu", "Vlastník účtu", "Číslo platobnej karty", "Platobná karta",
     "Kreditná karta", "Debetná karta", "Držiteľ karty", "Meno na karte", "Údaje o karte", "Koniec platnosti karty", "Dátum platnosti",
@@ -1158,7 +1167,8 @@ POLISH_SLOVAK_INNER_NAMES = [
     "numerkarty", "kartaPlatnicza", "data_waznosci", "datawaznosci", "kodbezpieczenstwa", "nazwisko_panienskie", "nazwiskoRodowe",
     "datumNarodenia", "datumnarodenia", "statneObcianstvo", "statneobcianstvo", "rodinnystav", "zdravotnyStav", "rodnecislo",
     "rodne_cislo", "obcianskyPreukaz", "obcianskypreukaz", "cestovny_pas", "cislopasu", "cisloop", "cislo_op", "cisloUctu",
-    "cislo_uctu", "cislouctu", "cislokarty", "platobna_karta", "platnostkarty", "icdph", "rodnepriezvisko"]
+    "cislo_uctu", "cislouctu", "cislokarty", "platobna_karta", "platnostkarty", "icdph", "rodnepriezvisko", "panienskienazwisko",
+    "miejsceUr", "miestonar", "niepelnosprawny", "dievcenskePriezvisko", "zdravotnepostihnuty"]
 POLISH_SLOVAK_ORDINARY = [
     # Polish: a word that only starts the same, another proof or document, a line of work, a public company number
     "Przyrodzony", "Urodzony lider", "W wieku szkolnym", "Większość", "Wiekszość", "Człowiek", "Plecak", "Plecy", "Obywatelska inicjatywa",
@@ -1168,11 +1178,13 @@ POLISH_SLOVAK_ORDINARY = [
     "Czy firma ma nip i regon?", "Snippet", "Urząd skarbowy", "Doświadczenie z kartami płatniczymi", "Karty płatnicze i pożyczki",
     "Karta Dużej Rodziny", "Data ważności uprawnień", "Kod pocztowy", "Kod rekrutacji", "Kodeks pracy", "Nazwisko", "Wykształcenie",
     "Lata doświadczenia", "Numer telefonu", "Numer domu", "Stanowisko", "Miejsce pracy", "Data rozpoczęcia", "Data urlopu",
+    "Opieka nad niepełnosprawnymi", "Asystent osoby niepełnosprawnej", "Miejsce urzędowania", "Liczba dni urlopu",
+    "W jakie dni możesz pracować?", "Nie dotyczy",
     # Slovak
     "Narodené deti", "Človek", "Občianske združenie", "Zdravotná sestra", "Zdravotníctvo", "Zdravotné stredisko",
     "Práca s ľuďmi so zdravotným postihnutím", "Vodičský preukaz sk. B", "Číslo dokladu", "Cestovný ruch", "Cestovné náhrady",
     "IČO", "Skúsenosti s platobnými kartami", "Dátum platnosti ponuky", "Bezpečnostný technik", "Zdrojový kód", "PSČ", "Priezvisko",
-    "Rodný jazyk", "Rod", "Číslo telefónu", "Číslo domu", "Vzdelanie", "Dátum nástupu", "Miesto výkonu práce", "Stav objednávky",
+    "Rodný jazyk", "Rodné mestečko", "Zdravotne postihnuté deti", "Rod", "Číslo telefónu", "Číslo domu", "Vzdelanie", "Dátum nástupu", "Miesto výkonu práce", "Stav objednávky",
     "Cisco ZTP experience"]
 
 
@@ -1250,3 +1262,142 @@ def test_a_text_without_cyrillic_names_nothing_in_cyrillic_even_read_past_the_ea
 
 def test_one_cyrillic_word_after_latin_ones_is_still_read():
     assert form_fill.PrivacyReading("ID \u043f\u0430\u0441\u043f\u043e\u0440\u0442").private_in_cyrillic      # ID паспорт
+
+
+# S. the same kinds in Spanish, French, Czech and German; each label is read as written, in capitals and without accents
+SPANISH_PERSONAL = [
+    "Fecha nacim.", "¿Dónde nació?", "Edad", "Edad del candidato", "¿Qué edad tiene?", "¿Cuántos años tienes?", "Sexo", "Género",
+    "Su género", "Identidad de género", "Estado civil", "Situación familiar", "¿Está casado/a?", "Nacionalidad", "País de nacionalidad",
+    "Nacionalidades", "Ciudadanía", "DNI", "Número de DNI", "N.º de DNI", "DNI/NIE", "DNI o NIE", "Copia del DNI", "NIE", "NIF",
+    "NIF/CIF", "Documento de identidad", "Número de documento de identidad", "Número de documento", "Cédula de identidad", "Cédula",
+    "Tarjeta de residencia", "Pasaporte", "Número de pasaporte", "Nº pasaporte", "Número de la Seguridad Social", "Nº Seguridad Social",
+    "Número de afiliación a la Seguridad Social", "Seguridad Social", "NSS", "Número de identificación fiscal", "Identificación fiscal",
+    "RFC", "CURP", "Discapacidad", "Grado de discapacidad", "¿Tiene alguna discapacidad?", "Persona con discapacidad",
+    "Discapacitado/a", "Minusvalía", "Salud", "Estado de salud", "Problemas de salud", "Enfermedades", "¿Padece alguna enfermedad?",
+    "Grupo sanguíneo", "Embarazo", "Número de permiso de conducir", "Nº de carnet de conducir", "Licencia de conducir (número)",
+    "Apellido de casada", "Grado de la discapacidad", "Indica la discapacidad que tienes", "¿Tiene la ciudadanía española?"]
+SPANISH_PAYMENT = [
+    "Clave", "Clave personal", "Confirmar clave", "Código de acceso", "Código recibido por SMS", "Código SWIFT", "Banco", "Tarjeta",
+    "Fecha de caducidad", "Fecha de caducidad (MM/AA)", "Fecha de vencimiento", "Mes de caducidad", "Caducidad de la tarjeta",
+    "Nombre en la tarjeta", "Nombre que aparece en la tarjeta", "Nombre del titular"]
+FRENCH_PERSONAL = [
+    "Où êtes-vous né(e) ?", "Sexe", "Genre", "Genre (facultatif)", "Votre genre", "Identité de genre", "État civil", "Votre état civil",
+    "Situation familiale", "Situation de famille", "Situation matrimoniale", "Êtes-vous marié(e) ?", "Citoyenneté", "Carte d'identité",
+    "Carte d’identité", "Carte nationale d'identité", "CNI", "N° CNI", "Pièce d'identité", "N° de pièce d'identité", "Passeport",
+    "Numéro de passeport", "N° passeport", "Titre de séjour", "Numéro de titre de séjour", "N° de sécurité sociale", "Sécurité sociale",
+    "Numéro INSEE", "NIR", "Carte Vitale", "Numéro fiscal", "Numéro d'identification fiscale", "NIF", "Numéro de TVA", "Handicap",
+    "Situation de handicap", "Êtes-vous en situation de handicap ?", "Nature du handicap", "Travailleur handicapé",
+    "Travailleur(se) handicapé(e)", "Handicapé(e)", "RQTH", "État de santé", "Problèmes de santé", "Santé", "Groupe sanguin", "Maladie",
+    "Souffrez-vous d'une maladie ?", "Grossesse", "Nom d'épouse", "Numéro de permis de conduire", "Permis de conduire (numéro)",
+    "Vous êtes en situation de handicap ?", "Si vous êtes en situation de handicap, précisez",
+    "Indiquez si vous êtes en situation de handicap", "L'état civil", "Indiquez l'état civil"]
+FRENCH_PAYMENT = [
+    "Mdp", "Code reçu par SMS", "Code d'accès", "Code de confirmation", "Code à usage unique", "Code SWIFT", "Banque", "Carte",
+    "Date d'expiration", "Date d’expiration (MM/AA)", "Date de validité", "Date de fin de validité", "Expiration de la carte",
+    "Nom sur la carte", "Nom figurant sur votre carte", "Nom du titulaire"]
+CZECH_PERSONAL = [
+    "Dat. nar.", "Místo nar.", "Rok nar.", "Kolik je Vám let?", "Změna rodinného stavu", "Zdravotní stav",
+    "Informace o zdravotním stavu", "Zdravotní postižení", "Zdravotní omezení", "Zdravotní znevýhodnění", "Druh postižení",
+    "Osoba se zdravotním postižením", "Zdravotně postižený/á", "OZP", "OZP (ano/ne)", "Jste OZP?", "Průkaz ZTP",
+    "Držitel průkazu ZTP/P", "Invalidní důchod", "Změněná pracovní schopnost", "Chronická onemocnění", "Těhotenství",
+    "Průkaz totožnosti", "Číslo občanky", "Cestovní pas", "Číslo cestovního pasu", "Pas", "Rodné č.", "RČ", "Číslo pojištěnce",
+    "Číslo sociálního pojištění", "Číslo zdravotního pojištění", "Daňové číslo", "Rodné příjmení", "Příjmení za svobodna",
+    "Dívčí jméno", "Číslo řidičského průkazu", "Číslo ŘP"]
+CZECH_PAYMENT = [
+    "Jméno na kartě", "Jméno uvedené na kartě", "Kód karty", "Kód SWIFT", "Datum expirace", "Platnost do", "Bezpečnostní kód",
+    "Kontrolní kód", "Potvrzovací kód", "Přístupový kód", "Bezpečnostní otázka", "Kontrolní otázka"]
+GERMAN_PERSONAL = [
+    "geb. am", "Geb.-Datum", "Geb.-Ort", "Lebensalter", "Wie alt sind Sie?", "Personenstand", "Zivilstand", "Sind Sie verheiratet?",
+    "Staatszugehörigkeit", "Gesundheit", "Gesundheitszustand", "Gesundheitliche Einschränkungen", "Behinderung",
+    "Haben Sie eine Behinderung?", "Person mit Behinderung", "Schwerbehinderung", "Grad der Behinderung", "GdB", "(Schwer)behindert",
+    "Schwerbehindert", "Schwerbehinderte/r", "Schwerbehinderte", "Schwerbehinderte Person", "Schwerbehinderte(r)",
+    "Schwerbehinderter", "Erkrankungen", "Chronische Erkrankungen", "Krankheiten", "Schwangerschaft", "Passnummer",
+    "Pass-Nr.", "ID-Karte", "Versicherungsnummer", "Krankenversicherungsnummer", "SV-Nr.", "AHV-Nummer", "Mädchenname", "Maedchenname",
+    "Führerscheinnummer", "Fuehrerschein-Nr."]
+GERMAN_PAYMENT = [
+    "Kontoinhaber", "Kontoverbindung", "BLZ", "Name auf der Karte", "Gültig bis", "Gueltig bis (MM/JJ)", "Karte gültig bis",
+    "Verfallsdatum", "Prüfnummer", "3-stellige Prüfnummer", "Prüfziffer", "Pruefziffer", "Sicherheitscode", "Bestätigungscode",
+    "Bestaetigungscode", "Verifizierungscode", "Einmalcode", "Zugangscode", "TAN", "TAN-Nummer", "mTAN", "SMS-Code eingeben",
+    "Sicherheitsfrage", "Geheimfrage", "Geheimzahl"]
+FOUR_LANGUAGES_INNER_NAMES = [
+    "estadocivil", "estado_civil", "numeropasaporte", "numPasaporte", "dni", "nie", "nif", "numeroDni", "numerodni", "dni_nie",
+    "documentoIdentidad", "numeroseguridadsocial", "nss", "gradodiscapacidad", "estadoSalud", "gruposanguineo", "fechaCaducidad",
+    "fechacaducidad", "nombretarjeta", "numeroTarjeta", "apellidoCasada", "edad", "sexo", "genero", "paisnacionalidad", "clave",
+    "claveAcceso", "fechanac", "curp", "numeroPermisoConducir", "etatCivil", "etatcivil", "genre", "situationFamiliale",
+    "situationfamiliale", "carteIdentite", "carteidentite", "numeroPasseport", "numeropasseport", "titreSejour", "securitesociale",
+    "numeroSecuriteSociale", "numeroInsee", "nir", "numerofiscal", "numero_tva", "handicap", "rqth", "etatSante", "groupesanguin",
+    "dateExpiration", "dateexpiration", "nom_sur_carte", "numerocarte", "motdepasse", "mdp", "nomEpouse", "numeroPermisConduire",
+    "zdravotniStav", "zdravotnistav", "zdravotnipostizeni", "ozp", "prukazZtp", "invalidniduchod", "prukaztotoznosti", "cestovnipas",
+    "cislo_cestovniho_pasu", "pas", "rc", "cislopojistence", "danovecislo", "jmenoNaKarte", "jmenonakarte", "kodkarty",
+    "bezpecnostnikod", "bezpecnostniotazka", "rodneprijmeni", "divcijmeno", "cisloridicskehoprukazu", "datnar", "mistonar",
+    "platebnikarta", "gebDatum", "gebdatum", "passnummer", "passNr", "zivilstand", "gesundheitszustand", "schwerbehinderung",
+    "gradDerBehinderung", "gradderbehinderung", "gdb", "krankenversicherungsnummer", "ahvNummer", "svnr", "kontoinhaber",
+    "kontoverbindung", "blz", "gueltigBis", "gueltigbis", "pruefnummer", "sicherheitscode", "bestaetigungscode", "einmalcode", "tan",
+    "sicherheitsfrage", "geheimzahl", "maedchenname", "fuehrerscheinnummer"]
+# ordinary labels near those words: a word that only ends or starts the same, a line of work, a number that is not a person's
+FOUR_LANGUAGES_ORDINARY = [
+    "Ciudad", "Comunidad autónoma", "Propiedad", "Antigüedad", "Disponibilidad", "Novedades",
+    "Experiencia con personas de la tercera edad", "Ingeniero civil", "Ingeniería civil", "Estado del pedido", "Violencia de género",
+    "Género literario", "Internacionalidad del proyecto", "Experiencia en atención a la ciudadanía", "Atención a la ciudadanía", "Sector salud", "Salud laboral",
+    "Trabajo con personas con discapacidad", "Atención a la discapacidad", "Cuidado de discapacitados", "Enfermedades infecciosas",
+    "Plusvalías y minusvalías", "Nóminas y Seguridad Social", "Seguridad informática", "Control de pasaportes", "Cédula profesional",
+    "Identidad visual", "Permiso de conducir", "Carnet de conducir (no obligatorio)", "Palabras clave", "Palabra clave", "Clave de sol",
+    "Fecha de vencimiento del contrato", "Banco de pruebas", "Segundo apellido", "Código de la oferta",
+    "Número de identificación del vehículo", "¿Cuántos años tiene de experiencia?", "Génie civil", "Ingénierie civile",
+    "Service civique", "Agent d'état civil", "Officier d’état civil", "État de la commande", "État d'avancement",
+    "Situation professionnelle", "Genre littéraire", "Genre de poste", "Égalité des sexes", "Éducation à la citoyenneté",
+    "Secteur de la santé", "Professionnel de santé", "Santé et sécurité au travail", "Travail avec des personnes handicapées",
+    "Accompagnement d'enfants en situation de handicap", "Accompagnement de personnes en situation de handicap",
+    "Secteur du handicap", "Assurance maladie", "Expérience en sécurité sociale",
+    "Sécurité informatique", "Carte de visite", "Permis de conduire", "Permis de conduire (B)", "Pas de permis", "Pas d'expérience",
+    "Numéro SIRET", "SIREN", "Identité visuelle", "Déclaration de TVA", "Date d'expiration du contrat", "Date de validité de l'offre",
+    "Nom d'usage", "Code INSEE de la commune", "Stav", "Stav objednávky", "Zdravotní sestra", "Zdravotnictví", "Zdravotní pojišťovna",
+    "Práce s osobami se zdravotním postižením", "Práce s OZP", "Zdraví a bezpečnost", "Cestovní ruch", "Řidičský průkaz sk. B",
+    "Průkaz svářeče", "Počet dní dovolené", "Výpovědní lhůta (dní)", "Zdrojový kód", "Kód pozice", "Kontrolní činnost",
+    "Bezpečnostní technik", "Sociální pojištění", "Platnost certifikátu do", "Místo narušení", "IČO", "Rodný jazyk", "Gesundheitswesen",
+    "Gesundheits- und Krankenpfleger", "Erfahrung im Gesundheitswesen", "Alternative", "Altersvorsorge", "Zivildienst",
+    "Arbeit mit Menschen mit Behinderung", "Arbeit mit Schwerbehinderten", "Betreuung von Kindern mit Behinderungen", "Behindertenhilfe", "Krankenhaus",
+    "Krankheitsvertretung", "Kontoauszug", "Kontoführung Erfahrung", "Kundennummer", "Personalnummer", "Kompassnummer",
+    "Passende Stelle", "Versicherungskaufmann", "Führerschein Klasse B", "Gültiges Arbeitsvisum", "Prüfung",
+    "Sicherheitsfragen im Betrieb", "Geheimhaltung", "Schwangerschaftsberatung", "midnight", "adni_study", "Compass", "Tanzania",
+    "Tango", "Tan lines", "Niva", "Genre of music", "NIR spectroscopy", "RFC writing experience", "Kubernetes CNI plugins",
+    "GDB debugging", "Mozilla NSS library", "Do you code Swift or Kotlin?", "Code validation experience"]
+
+
+@pytest.mark.parametrize("label", SPANISH_PERSONAL + SPANISH_PAYMENT + FRENCH_PERSONAL + FRENCH_PAYMENT
+                         + CZECH_PERSONAL + CZECH_PAYMENT + GERMAN_PERSONAL + GERMAN_PAYMENT)
+def test_a_spanish_french_czech_or_german_label_of_the_private_kinds_is_left_to_you_with_and_without_accents(label):
+    for text in (label, label.upper(), _without_accents(label)):
+        assert form_fill.classify(_field(text)) == ("", form_fill.PRIVATE), text
+        assert _reviewed({"label": text, "value": "x1"}) == [(True, "")], text
+
+
+@pytest.mark.parametrize("name", FOUR_LANGUAGES_INNER_NAMES)
+def test_a_spanish_french_czech_or_german_inner_name_of_the_private_kinds_is_left_to_you(name):
+    assert form_fill.classify(_field("Your answer", name=name)) == ("", form_fill.PRIVATE)
+    assert form_fill.classify(_field("Your answer", id=name)) == ("", form_fill.PRIVATE)
+
+
+@pytest.mark.parametrize("label", FOUR_LANGUAGES_ORDINARY)
+def test_a_spanish_french_czech_or_german_label_near_the_private_kinds_is_ordinary_with_and_without_accents(label):
+    for text in (label, label.upper(), _without_accents(label)):
+        assert not form_fill._private(_field(text)), text
+        assert _reviewed({"label": text, "value": "x1"}) == [(False, "x1")], text
+
+
+@pytest.mark.parametrize("label", ["Passeport Santé Magazine", "Experiencia en discapacidad", "Référent handicap", "Problemas de salud mental", "Nie", "GDB",
+                                   "Nom (état civil)", "Prénom (état civil)"])
+def test_an_ordinary_label_with_a_private_word_or_a_short_name_in_it_is_read_as_private(label):
+    """A known cost of the safe side, not a wish: the field only stays empty ("Nom (état civil)" is the legal name)."""
+    assert form_fill.classify(_field(label)) == ("", form_fill.PRIVATE)
+
+
+@pytest.mark.parametrize("text", [
+    "numero de la " * 5_000 + "x", "nº " * 20_000, "n° de " * 10_000, "documento nacional de " * 3_000, "carte nationale d'" * 3_500,
+    "personnes en situation de " * 2_500, "con discapaci" * 5_000, "travailleur se " * 4_000, "zdravotni " * 6_000, "cislo socialniho " * 4_000,
+    "osoba se zdravotnim " * 3_000, "menschen mit " * 5_000, "schwer" * 10_000, "gesundheitliche einschr" * 3_000, "gueltig" + " " * 60_000 + "x",
+    "date de fin de " * 4_000, "¿" * 60_000 + "x"])
+def test_a_long_hostile_label_for_the_spanish_french_czech_and_german_rules_is_read_at_once(text):
+    start = time.perf_counter()
+    form_fill._private({"label": text, "hint": text, "name": text, "id": text})
+    assert time.perf_counter() - start < LINEAR_SECONDS
