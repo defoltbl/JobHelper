@@ -1107,6 +1107,10 @@ NO_JOB = "An open question: choose the job this form is for, and I will draft th
 NO_LETTER = "No letter written by the app for this job. Paste your own."
 TOO_MANY = f"More than {form_answers.MAX_QUESTIONS} open questions: ask me again after these are done."
 
+# "Número de", "Nº", "N° de votre", "num" before what is numbered, in Spanish and French without accents. "Nº" reads as
+# "No", so it needs a space after it ("no iva", not "Niva"). The account rule in `_PRIVATE` ("N° de compte") spells its own
+# prefix: it also counts inside a joined word ("minumerodecuenta") and must not read "No cuenta con …" as a number
+_NUMERO = r"(?:(?:numeros?|num|nro|n ?°) ?|n ?o? )(?:(?:del?|du|d.) ?)?(?:(?:la|su|tu|votre) ?)?"
 _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|account number|social security|\bssn\b"
                       r"|signature|sign electronically|\bsign (?:here|below)\b|\bsigned\b|(?:name|initials) to confirm|signatory|initials"
                       r"|to certify|to agree|i declare|\bconfirm (?:that|you)\b"
@@ -1173,13 +1177,14 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       # Left out: public company numbers (REGON, KRS, IČO), a driving licence without its number, and what is
                       # private only as a whole part ("NIP", "Data ważności": see _PRIVATE_WHOLE)
                       # first what also counts inside a joined word; then whole words, one "\b" for all of them (faster)
-                      r"|urodzeni|narodeni[ae]\b|obywatelstw|obcianstv|niepe[lł]nosprawnosci?\b|paszport(?:u|owe)?\b"
+                      r"|urodzeni|narodeni[ae]\b|obywatelstw|obcianstv|niepe[lł]nosprawn(?:osci?|[ya])\b|paszport(?:u|owe)?\b"
                       # birth, age, sex, nationality, marital status ("Urodzony w", not "Urodziny firmy")
-                      r"|\b(?:data ?(?:urodzin|ur)|datum ?(?:narodenin|nar)|(?:urodzon|naroden)[ya](?: ?/ ?-?a)? (?:dnia|dna|w|v)"
+                      r"|\b(?:(?:data|miejsce) ?(?:urodzin|ur)|(?:datum|miesto) ?(?:narodenin|nar)"
+                      r"|(?:urodzon|naroden)[ya](?: ?/ ?-?a)? (?:dnia|dna|w|v)"
                       r"|wiek|p[lł](?:ec|ci)|narodowosci?|stan ?cywilny|rodinnystav"
                       # health ("Zdravotný stav", not "Zdravotná sestra"); "ZTP" without its accent is also a network term
-                      r"|osoba (?:niepe[lł]nosprawna|z niepe[lł]nosprawnoscia)|inwalidztw[oa]|stan(?:ie)? ?zdrowia"
-                      r"|(?:informacje|dane) o zdrowiu|grupa ?krwi|krvna ?skupina|postihnuti[ea]"
+                      r"|osoba z niepe[lł]nosprawnoscia|inwalidztw[oa]|stan(?:ie)? ?zdrowia"
+                      r"|(?:informacje|dane) o zdrowiu|grupa ?krwi|krvna ?skupina|postihnuti[ea]|zdravotne ?postihnut[ya]"
                       r"|zdravotn(?:y|e|eho) ?(?:stavu?|znevyhodneni[ea]|obmedzeni[ea])"
                       r"|osoba so zdravotnym (?:postihnutim|znevyhodnenim)|invalidit[aeu]|stupen invalidity"
                       r"|invalidn(?:y|eho) dochod(?:ok|ku)|zťp|(?:preukazu?|so) ztp"
@@ -1191,8 +1196,8 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       r"|obciansk(?:y|eho) ?preukazu?|(?:doklad|preukaz)u? ?totoznosti|cestovn(?:y|eho) ?pasu?"
                       r"|č\.? ?op|cislo ?(?:vodicskeho ?preukazu|poistenca|(?:socialneho|zdravotneho) ?poistenia)"
                       # the birth number, name, town and certificate in Slovak, and the maiden name
-                      r"|rodn(?:e|y|eho) ?(?:cisl[oa]|priezvisk[oa]|men[oa]|mest[oa]|listu?)|za ?slobodna"
-                      r"|nazwisko ?(?:panienskie|rodowe)"
+                      r"|rodn(?:e|y|eho) ?(?:cisl[oa]|c|priezvisk[oa]|men[oa]|mest[oa]|listu?)|za ?slobodna"
+                      r"|dievcenske(?:ho)? ?(?:priezvisk[oa]|men[oa])|nazwisko ?(?:panienskie|rodowe)|(?:panienskie|rodowe) ?nazwisko"
                       # tax, the bank account, the card and its codes ("Imię i nazwisko na karcie", "Kod bezpieczeństwa"),
                       # and the question that opens an account
                       r"|(?:numer|nr) ?(?:nip|vat|podatkowy|konta|rachunku|karty)|identyfikacji ?podatkowej|ic ?dph"
@@ -1202,7 +1207,88 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       r"|(?:numer|imie|nazwisko) na karcie|(?:cislo|meno|priezvisko) na karte|dane ?karty|udaje (?:karty|o karte)"
                       r"|(?:waznosc|platnost)i? ?karty|kod ?(?:bezpieczenstwa|zabezpieczajacy|weryfikacyjny|autoryzacyjny)"
                       r"|kod (?:z )?sms|sms ?kod|(?:bezpecnostny|overovaci|autorizacny) ?kod"
-                      r"|pytanie bezpieczenstwa|bezpecnostn(?:a|u) otazk[au])\b")
+                      r"|pytanie bezpieczenstwa|bezpecnostn(?:a|u) otazk[au])\b"
+                      # the same kinds in Spanish, French, Czech and German: what the rules above leave open. Without accents, as
+                      # above; a German "ü" or "ä" is also written "ue" or "ae". The words before it, the plural or the case tell yours
+                      # from a line of work: "Grado de la discapacidad", not "Personas con discapacidad" or "Atención a la discapacidad";
+                      # "Behinderung", not "Menschen mit Behinderung"; "Zdravotní postižení", not "Osoby se zdravotním postižením".
+                      # Left out: a driving licence without its number, public company numbers (SIRET, IČO), a health insurer, and
+                      # what is private only as a whole part ("Genre", "DNI", "Gültig bis": see _PRIVATE_WHOLE)
+                      # first what also counts inside a joined word; then whole words, one "\b" for each language
+                      r"|(?<!inter)nacionalidad\b|(?:pasaporte|passeport)\b|minusvalia\b"
+                      r"|(?<!\ba la )(?:ciudadania|citoyennete|(?<!s con )discapacidad)\b"
+                      # Spanish and French: a number of yours, then the thing it is the number of
+                      r"|\b" + _NUMERO + r"(?:dni|nie|nif|(?:nu?)?ss|s s|rfc|cni|nir|insee|[it]va|fiscal|carte|tarjeta|cedula|identi(?:dad|te)"
+                      r"|seg(?:uridad)? ?social|afiliacion|secu(?:rite ?sociale)?|assure|assurance ?maladie"
+                      r"|identificacion ?(?:personal|nacional)|(?:permiso|carnet?|licencia) ?(?:de ?)?(?:conducir|conduccion|manejo|residencia)"
+                      r"|permis ?(?:de ?)?conduire)\b|\bcondu(?:cir|ire) ?numero\b"
+                      # Spanish: birth, age, sex, marital status
+                      r"|\b(?:fec(?:ha)? ?(?:de ?)?nac(?:im)?|(?:cuando|donde) naci(?:o|ste)|(?<!tercera )edad|sexo"
+                      r"|identidad ?(?:de ?)?genero|genero del? (?:la )?candidat[oa]|estado ?civil|situacion ?(?:familiar|conyugal)"
+                      r"|(?:(?:apellidos?|nombre) ?(?:de ?)?|estas? )casad[oa]"
+                      # an identity card ("dni" alone is also "days" in Polish, Czech and Slovak) and tax
+                      r"|(?:documento|carnet?|cedula|tarjeta) ?(?:nacional ?)?(?:de ?)?identi(?:dad|ficacion)|(?:del?|el|su|tu) dni|dni del?"
+                      r"|(?:dni|nie|nif|cif)(?: ?/ ?| [oy] )?(?:dni|nie|nif)|nif ?/ ?cif|tarjeta ?(?:de ?residencia|sanitaria)"
+                      r"|identificacion ?(?:fiscal|tributaria|oficial)|curp|homoclave|cui[lt]"
+                      # health
+                      r"|(?:discapacitad|minusvalid)[oa]|estado ?(?:de ?)?salud|problemas? de salud|condicion de salud"
+                      r"|condicion(?:es)? medicas?|(?:historial|certificado) medico|(?:alguna enfermedad|enfermedad cronica)|padeces?"
+                      r"|grupo ?sanguineo|tipo de sangre|embaraz(?:o|ada)|invalidez|incapacidad permanente"
+                      # the account, the card and the codes
+                      r"|titular ?(?:tarjeta|cuenta)|datos de (?:la |su |tu )?tarjeta"
+                      r"|(?:caducidad|vencimiento|validez) ?(?:de )?(?:(?:la|su|tu) )?tarjeta"
+                      r"|(?:nombre|aparece|figura) ?(?:en )?(?:(?:la|su|tu) )?tarjeta"
+                      r"|codigo ?(?:de ?)?(?:acceso|confirmacion|activacion|autenticacion|autorizacion|un solo uso)"
+                      r"|codigo ?(?:recibido )?(?:por )?sms|clave ?(?:de ?)?(?:acceso|usuario|personal)"
+                      r"|(?:nueva|repit[ae]|repetir|confirm(?:e|a|ar)) (?:(?:la|su|tu) )?clave)\b"
+                      # French: birth, sex, marital status ("État civil", not "Agent d'état civil")
+                      r"|\b(?:etes vous nee?|sexe|identite ?(?:de ?)?genre|genre (?:du|de la) candidate?|(?<!d['’])etat ?civil"
+                      r"|(?:situation|statut) ?(?:de ?)?(?:famille|familiale?|matrimoniale?|conjugale?)|vous mariee?|nom ?(?:d.? ?)?epouse"
+                      # an identity card, a residence card and tax
+                      r"|(?:carte|pieces?|papiers|document|justificatif|titre) ?(?:nationale ?)?(?:d.? ?)?identite"
+                      r"|(?:titre|carte) ?(?:de ?)?sejour|carte de resident|carte ?vitale|identi(?:fication|fiant) ?fiscale?"
+                      # health ("Êtes-vous en situation de handicap ?", not "Enfants en situation de handicap" or "Le secteur du handicap")
+                      r"|(?<!du )(?<!n[te]s en situation de )handicap|(?:nature|type|taux) du handicap|rqth"
+                      r"|(?:travailleur(?: ?/? ?se)?|travailleuse|personne|vous) ?handicapee?|etat ?(?:de ?)?sante|problemes? de sante"
+                      r"|groupe ?sanguin|souffrez vous|grossesse|vous enceinte|certificat medical|antecedents medicaux"
+                      # the account, the card and the codes
+                      r"|titulaire ?(?:carte|compte)|donnees de (?:la |votre )?carte"
+                      r"|(?:validite|expiration) ?(?:de )?(?:(?:la|votre) )?carte"
+                      r"|(?:nom|figurant|inscrit|indique) ?(?:sur )?(?:(?:la|votre) )?carte"
+                      r"|code de ?(?:confirmation|validation)|code ?d.? ?(?:acces|activation|authentification)"
+                      r"|code a usage unique|code (?:recu )?par sms|motdepasse)\b"
+                      # Czech: birth, marital status
+                      r"|\b(?:(?:dat|datum|misto|rok) ?nar|rodinneho stavu|zenaty|vdana"
+                      # health
+                      r"|zdravotni(?:ho|m)? ?stavu?|zdravotni ?(?:postizeni|omezeni|znevyhodneni|problemy|potize|zpusobilost)"
+                      r"|osob(?:a|ou) se zdravotnim (?:postizenim|omezenim|znevyhodnenim)|zdravotne ?(?:postizen|znevyhodnen)[ya]"
+                      r"|(?:druh|typ|stupen) ?postizeni|invalidni(?:ho)? ?duchod(?:u|ce)?|zmenen(?:a|ou) ?pracovni ?schopnost"
+                      r"|(?:jste|status) ozp|prukazu? ?(?:ozp|ztp)|krevniskupina|chronick[ae] (?:onemocneni|nemoc)|trpite|tehotenstvi|tehotna"
+                      # an identity card, a passport, a national, insurance, tax or licence number, and the birth name
+                      r"|prukazu? ?totoznosti|obcank[ayu]|cestovni(?:ho)? ?(?:pasu?|dokladu?)|rč|danove ?(?:identifikacni ?)?cislo"
+                      r"|cisl[oa] ?(?:(?:socialniho|zdravotniho) ?)?(?:pojisteni|pojistenc[eu]|pojistky)|cislo ?povoleni ?k ?pobytu"
+                      r"|(?:cisl[oa]|c\.?) ?(?:ridicskeho ?prukazu|rp)|rodne(?:ho)? ?(?:prijmeni|jmeno)|za ?svobodna|divci ?(?:jmeno|prijmeni)"
+                      # the card, the codes, and the question that opens an account
+                      r"|(?:jmeno|prijmeni|uvedene) ?na ?karte|kod ?(?:z )?karty|(?:platebni|kreditni|debetni|bankovni)kart[ay]"
+                      r"|(?:bezpecnostni|kontrolni|potvrzovaci|autorizacni|aktivacni|pristupovy|jednorazovy) ?kod"
+                      r"|(?:bezpecnostni|kontrolni) ?otazk[au])\b"
+                      # German: birth, age, nationality, marital status
+                      r"|\b(?:geb ?(?:am|dat|datum|ort|jahr|name)|lebensalter|wie alt (?:sind|bist)|staatszugehorigkeit"
+                      r"|(?:personen|zivil|ehe)stand|verheiratet|m(?:a|ae)dchenname|name vor der (?:heirat|ehe)"
+                      # health
+                      r"|(?<![er]n mit )(?:schwer|geh|seh)?behinderung(?:en)?|behinderungsgrad|gradderbehinderung"
+                      r"|(?:schwer|geh|seh)?behindert|schwerbehinderter?"
+                      r"|gesundheitszustand|gesundheitlicher? ?(?:einschr(?:a|ae)nkung(?:en)?|beeintr(?:a|ae)chtigung(?:en)?|probleme?|zustand)"
+                      r"|vorerkrankung(?:en)?|leiden sie|schwanger(?:schaft)?|ae?rztliches (?:attest|zeugnis)"
+                      # an identity card, a passport, an insurance, tax or licence number
+                      r"|pass ?(?:nummer|nr)|identit(?:a|ae)tskarte|id ?karte|(?:kranken)?versich(?:erungs|erten) ?(?:nummer|nr)"
+                      r"|(?:ahv|rv|sv|st|mwst) ?nr|(?:ahv|rv|mwst) ?nummer|f(?:u|ue)hrerschein ?(?:nummer|nr)|aufenthaltstitel ?(?:nummer|nr)"
+                      # the account, the card, the codes, and the question that opens an account
+                      r"|konto(?:inhaber(?:in|s)?|verbindung|daten)|blz|(?:name|nummer) auf (?:der|ihrer) karte|inhaber der karte"
+                      r"|karte g(?:u|ue)ltig bis|g(?:u|ue)ltigkeit(?:sdatum)? der karte|kartencode|sicherheits ?(?:code|nummer|frage)"
+                      r"|(?:best(?:a|ae)tigungs|verifi(?:zierungs|kations)|einmal|zugangs|aktivierungs|authentifizierungs|freischalt) ?code"
+                      r"|code (?:aus|per) (?:der )?sms|tan ?nummer|(?:sms code|tan) eingeben"
+                      r"|geheim(?:zahl|nummer|code|frage|antwort)|geheime (?:frage|antwort))\b")
 # the same in Ukrainian, and as Russian spells it, because pages copy those labels ("Пароль", "Номер картки",
 # "Код безпеки", "Дата народження", "Серія паспорта", "ІПН", "ПІН-код", "Номер счёта"), not an invoice ("Номер
 # рахунку-фактури") or "Народжених дітей"; gender, citizenship, nationality, age and marital status as `_PRIVATE` has
@@ -1226,7 +1312,7 @@ _CARD_BRANDS = _CARD_BRANDS_ONLY + r"|visa|discover|maestro|american express"
 # short words that are private only as the whole label ("SWIFT", "TIN", "Username"), not inside a question ("Swift experience");
 # a card brand that names nothing else, or a list of brands ("Visa / Mastercard", "Visa or Amex"), not "Visa" alone. Linear:
 # a sign that joins two brands is no space, so the spaces on each side of it are read one way
-_PRIVATE_ALONE = re.compile(r"^[\s*]*(?:swift|bic|tin|sin|d ?o ?b|user ?name|card|karta|karte|" + _CARD_BRANDS_ONLY
+_PRIVATE_ALONE = re.compile(r"^[\s*]*(?:swift|bic|tin|sin|d ?o ?b|user ?name|card|karta|karte|carte|tarjeta|" + _CARD_BRANDS_ONLY
                             + r"|(?:" + _CARD_BRANDS + r")(?:\s*(?:/|,|&|\bor\b|\band\b)\s*(?:" + _CARD_BRANDS + r"))+)"
                             r"(?: code| no| number)?[\s*:.]*$")
 # what is private only as the end of a part of the field's name (its label, hint, inner name or id, one at a time, its
@@ -1235,9 +1321,25 @@ _PRIVATE_ALONE = re.compile(r"^[\s*]*(?:swift|bic|tin|sin|d ?o ?b|user ?name|car
 # "Urodzony lider"; "Dowód", not "Dowód zakupu"); a token or a secret; a key, a code or a token beside a
 # word of security ("API key", "SMS code (6 digits)", not "Key skills" or "API key management"); a card by a payment word
 # ("Debit card", "Company card", not "Payment card industry experience") (#89) or by a brand ("Visa card", "Amex number",
-# not "Visa sponsorship") (#145)
+# not "Visa sponsorship") (#145). In Spanish, French, Czech and German a word that means more inside a longer text or in
+# another language ("Género", not "Violencia de género"; "Santé", not "Secteur de la santé"; "DNI" and "NIE", in Polish "days"
+# and "no"; "GdB", also the debugger; "TAN", "Pas", "RČ"), a card's date with no card in it, and the question that asks your age
 _PRIVATE_WHOLE = re.compile(r"(?:^[\s*]*(?:pass|pan|nino?|nip|ztp(?:/p)?|dowod|(?:urodzon|naroden)[ya](?: ?/ ?a)?"
                             r"|(?:data|termin) ?waznosci|(?:datum|koniec) ?platnosti)|\b(?:tokens?|secrets?)"
+                            # Spanish, then French, Czech and German
+                            r"|^[\s*¿]*(?:(?:su|tu|votre|ihre?|vase) )?(?:genero|nacionalidades|dni(?: nie)?|nie|nif|nu?ss|rfc|rut|cedula"
+                            r"|seguridad ?social|salud|enfermedad(?:es)?(?: cronicas)?|clave|codigo (?:swift|bic)|banco|entidad bancaria"
+                            r"|cuantos anos tienes?"
+                            r"|(?:(?:fecha|mes|ano) ?(?:de ?)?)?(?:caducidad|vencimiento|expiracion)|nombre del titular"
+                            r"|" + _NUMERO + r"(?:documento|identificacion|permis)"
+                            r"|genre|cni|nir|(?:cle (?:de )?)?securite ?sociale|sante|handicapee?|maladies?(?: chroniques?)?|mdp|banque"
+                            r"|code (?:personnel|sms|swift|bic)"
+                            r"|(?:date ?)?(?:d.? ?)?expiration|(?:date ?)?(?:de ?)?(?:fin de )?validite|expire (?:le|fin)|nom du titulaire"
+                            r"|pas|ozp|r ?c|zdravi|nemoci|onemocneni|postizeni|kolik (?:je vam|vam je) let|vekova (?:skupina|kategorie)"
+                            r"|kod (?:swift|bic)|(?:datum )?expirace|konec ?platnosti|plat(?:nost|i) do"
+                            r"|geb|jahrgang|altersgruppe|gesundheit|gd ?b|(?:chronische )?(?:er)?krank(?:heit|ung)(?:en)?|ahv|kreditinstitut"
+                            r"|(?:(?:sms|push|m) ?)?tan|g(?:u|ue)ltig(?:keit)?(?: ?bis|sdatum)?|verfalls?datum)"
+                            r"|\b(?:karten)?pr(?:u|ue)f(?:nummer|ziffer|code)"
                             r"|\b(?:api|secret|private|access|security|auth(?:entication|orization)?|sms|recovery|backup|activation"
                             r"|verification|confirmation|log ?in|sign ?in|licen[cs]e) ?(?:keys?|codes?|tokens?|pins?)|\bproduct ?keys?"
                             r"|\b(?:debit|credit|payment|prepaid|company|business) ?cards?|\bon (?:the |your )?card|\bcard (?:details|code|pin)"
