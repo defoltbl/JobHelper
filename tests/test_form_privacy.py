@@ -1063,15 +1063,17 @@ def test_a_long_hostile_label_for_the_sign_and_the_french_rules_is_read_at_once(
 
 
 # P. a held-out set of labels and inner names, written without reading the rule (tests/fixtures/private_labels.json)
+# The groups "polish" and "slovak" were seen when the Polish and Slovak rule was written, so they are a regression set now.
+# "polish_2" and "slovak_2" were written blind and used once on the finished rule. Of the private cases added here, Polish
+# read right 5 of 13 before and 11 of 13 after, Slovak 9 of 13 before and 12 of 13 after; no ordinary one of either read as private.
 def _held_out() -> list[dict]:
     return json.loads((FIXTURES / "private_labels.json").read_text(encoding="utf-8"))["cases"]
 
 
 # Known gaps of the rule, not wanted behaviour: take a text off its list when the rule learns it
 HELD_OUT_PRIVATE_READ_AS_ORDINARY = {
-    "Nazwisko panieńskie", "Seria i numer dowodu osobistego", "nr_konta", "dataurodzenia", "Číslo platobnej karty",
-    "Rodné priezvisko", "Číslo občianskeho preukazu", "cislouctu",
-    "Стаж роботи / Дата народження", "Опыт работы, дата рождения", "Пол / стаж (полных лет)"}
+    "Стаж роботи / Дата народження", "Опыт работы, дата рождения", "Пол / стаж (полных лет)",
+    "Gdzie sie Pan/Pani urodzil(a)?", "Ile masz lat?", "prihlasovacieheslo"}
 HELD_OUT_ORDINARY_READ_AS_PRIVATE = {
     "Скільки років ви працюєте з платіжними картками?", "Навыки безопасного хранения паролей",
     "Years of experience with password managers", "Have you built date-of-birth validation before? Describe your experience",
@@ -1102,7 +1104,9 @@ POLISH_SLOVAK_PRIVATE = [
     "Kraj urodzenia", "Deň, mesiac a rok narodenia", "Narodenie (deň)",
     # Slovak read by a rule written for Czech, some only without their accent marks ("Národnosť", "Platnosť karty")
     "Potvrďte heslo", "Číslo karty", "Číslo účtu", "Číslo OP", "Číslo pasu", "Platnosť karty", "Rodné číslo", "Pohlavie",
-    "Štátna príslušnosť", "Národnosť", "Vek", "DIČ", "Daňové identifikačné číslo", "Rodinný stav", "Banková karta"]
+    "Štátna príslušnosť", "Národnosť", "Vek", "DIČ", "Daňové identifikačné číslo", "Rodinný stav", "Banková karta",
+    # private only with the accent: "c. OP" and "ZTP" are other things too ("Cisco ZTP experience")
+    "Č. OP", "Držiteľ ZŤP (áno / nie)"]
 # ordinary labels that share the letters of those branches
 POLISH_SLOVAK_NOT_PRIVATE = [
     "Hasłowy opis projektu", "Haslinger Straße", "Numer kartoteki", "Numer kontaktowy", "Numer kontraktu", "Numer rachunkowości",
@@ -1120,6 +1124,97 @@ def test_a_private_polish_or_slovak_label_is_left_to_you(label):
 def test_a_polish_or_slovak_label_that_only_shares_letters_with_a_private_one_is_ordinary(label):
     assert not form_fill._private(_field(label))
     assert _reviewed({"label": label, "value": "x1"}) == [(False, "x1")]
+
+
+# the same kinds as in Czech, German, French and Spanish; each label is read with its accents and without
+POLISH_PERSONAL = [
+    "Data urodzin", "Data ur.", "Urodzony/a", "Urodzona:", "Urodzony/a dnia", "Wiek", "Wiek kandydata", "Płeć", "Określenie płci",
+    "Obywatelstwo", "Kraj obywatelstwa", "Narodowość", "Stan cywilny", "Niepełnosprawność", "Stopień niepełnosprawności",
+    "Czy jest Pan/Pani osobą niepełnosprawną?", "Osoba z niepełnosprawnością", "Inwalidztwo", "Stan zdrowia", "Informacje o zdrowiu",
+    "Grupa krwi", "Dowód osobisty", "Dowód (seria i numer)", "Numer dowodu", "nr dowodu", "Seria i numer dowodu osobistego",
+    "Seria i numer dokumentu", "Dokument tożsamości", "Numer dowodu tożsamości", "Paszport", "Numer paszportu", "Dane paszportowe",
+    "Numer prawa jazdy", "Numer ubezpieczenia", "Nazwisko panieńskie", "Nazwisko rodowe matki"]
+POLISH_PAYMENT = [
+    "NIP", "NIP:", "NIP (bez kresek)", "Numer NIP", "nr NIP", "Numer VAT", "Numer podatkowy", "Numer identyfikacji podatkowej",
+    "Nr konta", "nr rachunku", "Właściciel konta", "Właściciel rachunku", "Posiadacz rachunku", "Karta płatnicza", "Karta kredytowa",
+    "Numer debetowej karty / Karta debetowa", "Rodzaj karty płatniczej", "nr karty", "Dane karty", "Posiadacz karty",
+    "Imię i nazwisko na karcie", "Data ważności karty", "Data ważności", "Termin ważności (MM/RR)", "Kod bezpieczeństwa",
+    "Kod zabezpieczający", "Kod weryfikacyjny", "Kod z SMS", "Kod PIN", "Hasło", "Pytanie bezpieczeństwa"]
+SLOVAK_PERSONAL = [
+    "Dátum narodenín", "Dátum nar.", "Narodený/á", "Narodená dňa", "Narodený v", "Štátne občianstvo", "Občianstvo", "Zdravotný stav",
+    "Zdravotné postihnutie", "Stupeň postihnutia", "Zdravotné znevýhodnenie", "Zdravotné obmedzenia", "Osoba so zdravotným postihnutím",
+    "Invalidita", "Stupeň invalidity", "Poberateľ invalidného dôchodku", "Krvná skupina", "ZŤP", "ZŤP/P", "Preukaz ZŤP",
+    "Občiansky preukaz", "Číslo občianskeho preukazu", "Cestovný pas", "Číslo cestovného pasu", "Číslo dokladu totožnosti",
+    "Preukaz totožnosti", "Číslo vodičského preukazu", "Číslo poistenca", "Overenie rodného čísla", "Rodné priezvisko", "Rodné meno",
+    "Priezvisko za slobodna", "Rodné mesto", "Rodný list"]
+SLOVAK_PAYMENT = [
+    "IČ DPH", "Č. účtu", "Zmena čísla účtu", "Majiteľ účtu", "Vlastník účtu", "Číslo platobnej karty", "Platobná karta",
+    "Kreditná karta", "Debetná karta", "Držiteľ karty", "Meno na karte", "Údaje o karte", "Koniec platnosti karty", "Dátum platnosti",
+    "Dátum platnosti:", "Bezpečnostný kód", "Overovací kód", "SMS kód", "Heslo", "Bezpečnostná otázka"]
+POLISH_SLOVAK_INNER_NAMES = [
+    "dataUrodzenia", "dataurodzenia", "data_ur", "wiek", "plec", "obywatelstwo", "narodowosc", "stan_cywilny", "stancywilny",
+    "niepelnosprawnosc", "stanZdrowia", "grupakrwi", "numerDowodu", "numerdowodu", "nr_dowodu", "dowod_osobisty", "dowodosobisty",
+    "numerPaszportu", "numerpaszportu", "numerpesel", "nip", "nrNip", "nr_konta", "numerkonta", "nrrachunku", "wlascicielKonta",
+    "numerkarty", "kartaPlatnicza", "data_waznosci", "datawaznosci", "kodbezpieczenstwa", "nazwisko_panienskie", "nazwiskoRodowe",
+    "datumNarodenia", "datumnarodenia", "statneObcianstvo", "statneobcianstvo", "rodinnystav", "zdravotnyStav", "rodnecislo",
+    "rodne_cislo", "obcianskyPreukaz", "obcianskypreukaz", "cestovny_pas", "cislopasu", "cisloop", "cislo_op", "cisloUctu",
+    "cislo_uctu", "cislouctu", "cislokarty", "platobna_karta", "platnostkarty", "icdph", "rodnepriezvisko"]
+POLISH_SLOVAK_ORDINARY = [
+    # Polish: a word that only starts the same, another proof or document, a line of work, a public company number
+    "Przyrodzony", "Urodzony lider", "W wieku szkolnym", "Większość", "Wiekszość", "Człowiek", "Plecak", "Plecy", "Obywatelska inicjatywa",
+    "Projekty międzynarodowe", "Urząd stanu cywilnego", "Stan", "Stan magazynu", "Ochrona zdrowia", "Grupa docelowa",
+    "Praca z osobami niepełnosprawnymi", "Praca z osobami z niepełnosprawnościami", "Dowód zakupu", "Numer dowodu zakupu",
+    "Numer dowodu rejestracyjnego", "Weryfikacja tożsamości", "Kontrola paszportowa", "Prawo jazdy kat. B", "REGON", "KRS",
+    "Czy firma ma nip i regon?", "Snippet", "Urząd skarbowy", "Doświadczenie z kartami płatniczymi", "Karty płatnicze i pożyczki",
+    "Karta Dużej Rodziny", "Data ważności uprawnień", "Kod pocztowy", "Kod rekrutacji", "Kodeks pracy", "Nazwisko", "Wykształcenie",
+    "Lata doświadczenia", "Numer telefonu", "Numer domu", "Stanowisko", "Miejsce pracy", "Data rozpoczęcia", "Data urlopu",
+    # Slovak
+    "Narodené deti", "Človek", "Občianske združenie", "Zdravotná sestra", "Zdravotníctvo", "Zdravotné stredisko",
+    "Práca s ľuďmi so zdravotným postihnutím", "Vodičský preukaz sk. B", "Číslo dokladu", "Cestovný ruch", "Cestovné náhrady",
+    "IČO", "Skúsenosti s platobnými kartami", "Dátum platnosti ponuky", "Bezpečnostný technik", "Zdrojový kód", "PSČ", "Priezvisko",
+    "Rodný jazyk", "Rod", "Číslo telefónu", "Číslo domu", "Vzdelanie", "Dátum nástupu", "Miesto výkonu práce", "Stav objednávky",
+    "Cisco ZTP experience"]
+
+
+def _without_accents(label):
+    return form_fill._unmarked(label).replace("ł", "l").replace("Ł", "L")
+
+
+@pytest.mark.parametrize("label", POLISH_PERSONAL + POLISH_PAYMENT + SLOVAK_PERSONAL + SLOVAK_PAYMENT)
+def test_a_polish_or_slovak_label_of_the_private_kinds_is_left_to_you_with_and_without_accents(label):
+    for text in (label, label.upper(), _without_accents(label)):
+        assert form_fill.classify(_field(text)) == ("", form_fill.PRIVATE), text
+        assert _reviewed({"label": text, "value": "x1"}) == [(True, "")], text
+
+
+@pytest.mark.parametrize("name", POLISH_SLOVAK_INNER_NAMES)
+def test_a_polish_or_slovak_inner_name_of_the_private_kinds_is_left_to_you(name):
+    assert form_fill.classify(_field("Your answer", name=name)) == ("", form_fill.PRIVATE)
+    assert form_fill.classify(_field("Your answer", id=name)) == ("", form_fill.PRIVATE)
+
+
+@pytest.mark.parametrize("label", POLISH_SLOVAK_ORDINARY)
+def test_a_polish_or_slovak_label_near_the_private_kinds_is_ordinary_with_and_without_accents(label):
+    for text in (label, label.upper(), _without_accents(label)):
+        assert not form_fill._private(_field(text)), text
+        assert _reviewed({"label": text, "value": "x1"}) == [(False, "x1")], text
+
+
+@pytest.mark.parametrize("label", ["Wiek projektu w latach", "Polityka równości płci"])
+def test_an_ordinary_question_with_wiek_or_plci_in_it_is_read_as_private(label):
+    """A known cost of the safe side, not a wish: "wiek" and "płci" count anywhere in a label (HANDBOOK)."""
+    assert form_fill.classify(_field(label)) == ("", form_fill.PRIVATE)
+    assert _reviewed({"label": label, "value": "x1"}) == [(True, "")]
+
+
+@pytest.mark.parametrize("text", [
+    "numer " * 12_000 + "x", "seria i numer " * 5_000, "numer dowodu zakupu " * 4_000, "urodzony / " * 7_000, "narodený" + " " * 60_000 + "/",
+    "osoba so zdravotnym " * 4_000, "zdravotneho " * 6_000, "niepełnosprawnosci" * 4_000 + "x", "cislo zdravotneho " * 4_000,
+    "karta płatnicz " * 5_000, "platobnej " * 7_000, "č. " * 10_000, "data waznosci " * 5_000 + "x", "kod z " * 12_000])
+def test_a_long_hostile_label_for_the_polish_and_slovak_rules_is_read_at_once(text):
+    start = time.perf_counter()
+    form_fill._private({"label": text, "hint": text, "name": text, "id": text})
+    assert time.perf_counter() - start < LINEAR_SECONDS
 
 
 # R. the early returns of the reading: each gives what the rest of its method would, and no more than that
