@@ -1372,6 +1372,29 @@ def test_a_spanish_french_czech_or_german_label_of_the_private_kinds_is_left_to_
         assert _reviewed({"label": text, "value": "x1"}) == [(True, "")], text
 
 
+@pytest.mark.parametrize("label", ["Výpovědní lhůta", "Výpovědní doba *", "Výpovedná lehota", "Okres wypowiedzenia",
+                                   "Notice period"])
+@pytest.mark.parametrize("hint", ["dní", "dni", "Dní *", "DNÍ", "dni\u0301"])
+def test_the_days_beside_a_notice_period_are_no_identity_card(label, hint):
+    for text in (label, label.upper(), _without_accents(label)):
+        assert form_fill.classify(_field(text, hint=hint))[1] != form_fill.PRIVATE, text
+        assert not form_fill._private({"label": text, "hint": hint}), text
+
+
+def test_a_czech_notice_period_counted_in_days_is_filled_from_your_details():
+    assert form_fill.classify(_field("Výpovědní lhůta", hint="dní")) == form_fill.classify(_field("Výpovědní lhůta"))
+    assert form_fill.classify(_field("Výpovědní lhůta", hint="dní"))[0] == "notice_period"
+
+
+@pytest.mark.parametrize("field", [{"label": "DNI"}, {"label": "dní"}, {"hint": "DNI"}, {"label": "Documento", "hint": "DNI"},
+                                   {"label": "Número", "hint": "dni"}, {"label": "Výpovědní lhůta", "name": "dni"},
+                                   {"label": "Výpovědní lhůta", "id": "dni"}, {"label": "Výpovědní lhůta", "hint": "Número de DNI"},
+                                   {"label": "DNI", "hint": "výpovědní lhůta"}, {"label": "Výpovědní lhůta", "hint": "Heslo"},
+                                   {"label": "Výpovědní lhůta", "hint": "DNI number"}, {"label": "Výpovědní lhůta", "hint": "DNI (NIF)"}])
+def test_an_identity_card_stays_private_beside_the_days_rule(field):
+    assert form_fill._private(field)
+
+
 @pytest.mark.parametrize("name", FOUR_LANGUAGES_INNER_NAMES)
 def test_a_spanish_french_czech_or_german_inner_name_of_the_private_kinds_is_left_to_you(name):
     assert form_fill.classify(_field("Your answer", name=name)) == ("", form_fill.PRIVATE)
