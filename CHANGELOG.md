@@ -8,6 +8,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 ## Unreleased
 
 - **Form assistant:** more French and Spanish fields are now private, with and without accents. They are for the card security code, the bank account, the birth date and place, and the maiden name. Before, some of these fields could be filled or sent to Claude.
+- **Form assistant:** many more Polish and Slovak fields are now private, with and without accents, for example the birth date, age, sex, citizenship, marital status, health, identity card, passport, tax number, bank account and payment card ("Płeć", "Stan cywilny", "Číslo platobnej karty"). Before, such a field could be filled or sent to Claude.
 - **Form assistant:** a label that hides a word with one Chinese, Japanese or Korean sign ("Acc口unt") is now private. "LINEアカウント" and "LinkedInのURL" stay ordinary fields. Before, such a field could be filled or sent to Claude.
 - **Form assistant:** a short answer that only repeats the app's own words "not stated" is no longer typed into a form. Before, such an answer could be filled in when you had not given the fact.
 - **Form assistant:** when the assistant scrolls a page to see whether a box is covered, the page now ends where it was. Before, a page that changes how it scrolls could stay scrolled.

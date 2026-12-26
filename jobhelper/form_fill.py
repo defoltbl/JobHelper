@@ -1138,8 +1138,8 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       r"|passphrase|kennw[oö]rt|\bhesl(?:o|a|em)\b|\bacct\b"
                       r"|\b(?:platebn|kreditn|debetn|bankovn)[íi] kart|karten ?(?:nummer|nr\b|pr(?:ü|ue)f|inhaber|daten)"
                       r"|(?:bank|debit|giro|\bec|zahlungs) ?karte|blood (?:type|group)|krevn[íi] skupin|blutgruppe"
-                      # the same in Polish and Slovak ("Hasło", "Numer karty", "Data urodzenia", "Dátum narodenia")
-                      r"|\bhas[łl](?:o|a|em)\b|\bnumer (?:karty|konta|rachunku)\b|\burodzeni|\bnarodeni[ae]\b"
+                      # the same in Polish ("Hasło"); the other Polish and Slovak names are the last block
+                      r"|\bhas[łl](?:o|a|em)\b"
                       # #145: the question and answer that open an account, by any of their names ("Security question",
                       # "Secret answer", "Memorable word"), not "Security questionnaire"; the same in Spanish and French
                       r"|\b(?:secret|security|memorable) (?:questions?|answers?|words?|phrases?)\b|memorable information"
@@ -1165,7 +1165,44 @@ _PRIVATE = re.compile(r"passw|captcha|card ?number|credit card|\biban\b|\bbank|a
                       r"|\b(?:code|nom de (?:la|votre)) banque\b|\bcode guichet\b|\bnombre del banco\b"
                       r"|(?<!con)(?<!re)naissance|(?<!re)nacimiento|\bdate ?(?:de )?naiss\b|\b(?:fecha|fec|f) (?:de )?nac\b|cumpleanos"
                       r"|\bné(?:[ ·/]?e)? (?:le|à|en)\b|\bne ?e le\b|\bnacid[oa](?:[ /]?a)? (?:el|en)\b"
-                      r"|\bnom ?(?:de ?)?jeune ?fille\b|\b(?:apellidos?|nombre) ?(?:de ?)?solter[ao]\b")
+                      r"|\bnom ?(?:de ?)?jeune ?fille\b|\b(?:apellidos?|nombre) ?(?:de ?)?solter[ao]\b"
+                      # the same kinds in Polish and Slovak, by the noun of the thing, also as a joined inner name
+                      # ("dataurodzenia", "cislouctu"). Without accents, as above; only the Polish "ł" has no accent to take
+                      # out, so "[lł]". The case of the word tells yours from a line of work: "Karta płatnicza", not
+                      # "Doświadczenie z kartami płatniczymi"; "Niepełnosprawność", not "Praca z osobami niepełnosprawnymi".
+                      # Left out: public company numbers (REGON, KRS, IČO), a driving licence without its number, and what is
+                      # private only as a whole part ("NIP", "Data ważności": see _PRIVATE_WHOLE)
+                      # first what also counts inside a joined word; then whole words, one "\b" for all of them (faster)
+                      r"|urodzeni|narodeni[ae]\b|obywatelstw|obcianstv|niepe[lł]nosprawnosci?\b|paszport(?:u|owe)?\b"
+                      # birth, age, sex, nationality, marital status ("Urodzony w", not "Urodziny firmy")
+                      r"|\b(?:data ?(?:urodzin|ur)|datum ?(?:narodenin|nar)|(?:urodzon|naroden)[ya](?: ?/ ?-?a)? (?:dnia|dna|w|v)"
+                      r"|wiek|p[lł](?:ec|ci)|narodowosci?|stan ?cywilny|rodinnystav"
+                      # health ("Zdravotný stav", not "Zdravotná sestra"); "ZTP" without its accent is also a network term
+                      r"|osoba (?:niepe[lł]nosprawna|z niepe[lł]nosprawnoscia)|inwalidztw[oa]|stan(?:ie)? ?zdrowia"
+                      r"|(?:informacje|dane) o zdrowiu|grupa ?krwi|krvna ?skupina|postihnuti[ea]"
+                      r"|zdravotn(?:y|e|eho) ?(?:stavu?|znevyhodneni[ea]|obmedzeni[ea])"
+                      r"|osoba so zdravotnym (?:postihnutim|znevyhodnenim)|invalidit[aeu]|stupen invalidity"
+                      r"|invalidn(?:y|eho) dochod(?:ok|ku)|zťp|(?:preukazu?|so) ztp"
+                      # an identity card, a passport, a national, insurance or licence number; not another proof or
+                      # document ("Numer dowodu zakupu", "Občianske združenie")
+                      r"|dowodu? ?osobist(?:y|ego)|(?:dokument|dowod)u? ?tozsamosci|seria i (?:numer|nr) dokumentu"
+                      r"|(?:numer|nr|seria) ?dowodu(?! (?:zakupu|wp[lł]aty|dostawy|nadania|ksiegow|rejestrac))"
+                      r"|(?:numer|nr) ?(?:pesel|ubezpieczenia|prawa ?jazdy)"
+                      r"|obciansk(?:y|eho) ?preukazu?|(?:doklad|preukaz)u? ?totoznosti|cestovn(?:y|eho) ?pasu?"
+                      r"|č\.? ?op|cislo ?(?:vodicskeho ?preukazu|poistenca|(?:socialneho|zdravotneho) ?poistenia)"
+                      # the birth number, name, town and certificate in Slovak, and the maiden name
+                      r"|rodn(?:e|y|eho) ?(?:cisl[oa]|priezvisk[oa]|men[oa]|mest[oa]|listu?)|za ?slobodna"
+                      r"|nazwisko ?(?:panienskie|rodowe)"
+                      # tax, the bank account, the card and its codes ("Imię i nazwisko na karcie", "Kod bezpieczeństwa"),
+                      # and the question that opens an account
+                      r"|(?:numer|nr) ?(?:nip|vat|podatkowy|konta|rachunku|karty)|identyfikacji ?podatkowej|ic ?dph"
+                      r"|(?:w[lł]asciciel|posiadacz) ?(?:konta|rachunku|karty)|(?:majitel|vlastnik|drzitel) ?(?:uctu|karty)"
+                      r"|(?:cisl[oa]|c\.?) ?(?:uctu|karty|pasu)|cisloop"
+                      r"|kart[aye] ?(?:p[lł]atnicz|kredytow|debetow)(?:a|ej)|(?:platobn|kreditn|debetn)(?:a|ej|u) ?kart[ayu]"
+                      r"|(?:numer|imie|nazwisko) na karcie|(?:cislo|meno|priezvisko) na karte|dane ?karty|udaje (?:karty|o karte)"
+                      r"|(?:waznosc|platnost)i? ?karty|kod ?(?:bezpieczenstwa|zabezpieczajacy|weryfikacyjny|autoryzacyjny)"
+                      r"|kod (?:z )?sms|sms ?kod|(?:bezpecnostny|overovaci|autorizacny) ?kod"
+                      r"|pytanie bezpieczenstwa|bezpecnostn(?:a|u) otazk[au])\b")
 # the same in Ukrainian, and as Russian spells it, because pages copy those labels ("Пароль", "Номер картки",
 # "Код безпеки", "Дата народження", "Серія паспорта", "ІПН", "ПІН-код", "Номер счёта"), not an invoice ("Номер
 # рахунку-фактури") or "Народжених дітей"; gender, citizenship, nationality, age and marital status as `_PRIVATE` has
@@ -1193,11 +1230,14 @@ _PRIVATE_ALONE = re.compile(r"^[\s*]*(?:swift|bic|tin|sin|d ?o ?b|user ?name|car
                             + r"|(?:" + _CARD_BRANDS + r")(?:\s*(?:/|,|&|\bor\b|\band\b)\s*(?:" + _CARD_BRANDS + r"))+)"
                             r"(?: code| no| number)?[\s*:.]*$")
 # what is private only as the end of a part of the field's name (its label, hint, inner name or id, one at a time, its
-# "(...)" hints left out): a short code word ("pass", "pan", "nin"); a token or a secret; a key, a code or a token beside a
+# "(...)" hints left out): a short code word ("pass", "pan", "nin", the Polish tax number "NIP"); the same in Polish and
+# Slovak for a word that means more inside a longer text ("Data ważności", not "Data ważności uprawnień"; "Urodzony/a", not
+# "Urodzony lider"; "Dowód", not "Dowód zakupu"); a token or a secret; a key, a code or a token beside a
 # word of security ("API key", "SMS code (6 digits)", not "Key skills" or "API key management"); a card by a payment word
 # ("Debit card", "Company card", not "Payment card industry experience") (#89) or by a brand ("Visa card", "Amex number",
 # not "Visa sponsorship") (#145)
-_PRIVATE_WHOLE = re.compile(r"(?:^[\s*]*(?:pass|pan|nino?)|\b(?:tokens?|secrets?)"
+_PRIVATE_WHOLE = re.compile(r"(?:^[\s*]*(?:pass|pan|nino?|nip|ztp(?:/p)?|dowod|(?:urodzon|naroden)[ya](?: ?/ ?a)?"
+                            r"|(?:data|termin) ?waznosci|(?:datum|koniec) ?platnosti)|\b(?:tokens?|secrets?)"
                             r"|\b(?:api|secret|private|access|security|auth(?:entication|orization)?|sms|recovery|backup|activation"
                             r"|verification|confirmation|log ?in|sign ?in|licen[cs]e) ?(?:keys?|codes?|tokens?|pins?)|\bproduct ?keys?"
                             r"|\b(?:debit|credit|payment|prepaid|company|business) ?cards?|\bon (?:the |your )?card|\bcard (?:details|code|pin)"
