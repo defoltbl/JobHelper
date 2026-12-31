@@ -692,7 +692,7 @@ def _link_up(path: Path, report: dict, left: float, top: float) -> int:
     parent = None
     for heading in chapters:
         to_page, to_top = on_page(heading["top"])
-        item = writer.add_outline_item(heading["text"], to_page, parent=None if heading["level"] == 2 else parent, fit=Fit.xyz(left=left - 6, top=min(tall, to_top + 14)))
+        item = writer.add_outline_item(title=heading["text"], page_number=to_page, parent=None if heading["level"] == 2 else parent, fit=Fit.xyz(left=left - 6, top=min(tall, to_top + 14)))
         if heading["level"] == 2:
             parent = item
     if reader.metadata:

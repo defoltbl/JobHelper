@@ -64,10 +64,10 @@ A few decisions worth highlighting, each with the problem that led to it.
   reset; a running search pauses and goes on by itself.
 - The size of text and controls (100% to 150%) is read when the app starts, so a change needs
   a restart.
-- The window uses PySide6 (Qt), under the LGPL-3.0. The repository does not contain it: pip
-  installs it on your Mac. If you give a built JobHelper.app to another person, add the LGPL
-  text and a notice that the app uses Qt and PySide6, and let that person replace those
-  libraries. The built app also contains the Claude Code program, which has its own terms.
+- The window uses PySide6 (Qt) and its part shiboken6, both under the LGPL-3.0. The repository
+  does not contain them: pip installs them on your Mac. If you give a built JobHelper.app to
+  another person, add the LGPL text and a notice that the app uses Qt, PySide6 and shiboken6,
+  and let that person replace those libraries. The built app also contains the Claude Code program, which has its own terms.
 - The built app also contains the start program (bootloader) of PyInstaller. PyInstaller is
   under the GPL-2.0-or-later. An exception lets apps contain its start program and the files
   that load the app. So these files do not put the GPL on JobHelper.app. The run-time hooks

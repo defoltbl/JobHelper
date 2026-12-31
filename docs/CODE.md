@@ -276,6 +276,24 @@ that Qt finds. It also loads the commands of the weekly run, and saves a picture
 in-memory keychain (`JOBHELPER_VAULT_BACKEND=memory`). Without both, the app refuses it. Its
 bridge is quiet: it asks Claude nothing and gives no reminder.
 
+To install the app that you built:
+
+1. Close JobHelper.
+2. Copy `dist/JobHelper.app` into `/Applications`.
+3. Make macOS use the widget of the installed copy, and stop the old widget process:
+
+   ```bash
+   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u dist/JobHelper.app
+   pluginkit -r dist/JobHelper.app/Contents/PlugIns/JobHelperWidget.appex
+   pluginkit -a /Applications/JobHelper.app/Contents/PlugIns/JobHelperWidget.appex
+   pkill -x JobHelperWidget
+   ```
+
+4. To see which copy macOS uses, enter `pluginkit -m -v -i local.jobhelper.app.widget`.
+
+Step 3 is necessary because the two copies of the app have the same bundle id. If macOS takes the widget
+from the copy in `dist/`, the widget is old or black. The new widget starts when the app next asks for it.
+
 Some important points:
 
 - The name, version and bundle id are in `jobhelper/app_info.py`.
@@ -608,8 +626,8 @@ Table 6.4 lists the programs from outside that the app uses, and what it does wi
 `scripts/push_check.py` examines what a `git push` would publish. It examines only the commits that
 no remote branch has yet. Before the first push, this is the whole history. A commit on GitHub is
 public already, also the commit that GitHub makes when it squashes a pull request. As git's pre-push
-hook, it examines the commits of the branches that the push sends. To install the hook, use
-`python scripts/push_check.py --install-hook`.
+hook, it examines the commits of the branches that the push sends. From these commits, it reads only
+the files that the `main` branch on GitHub does not have. To install the hook, use `python scripts/push_check.py --install-hook`.
 
 The check also examines annotated tags, also a tag on a commit that is public already. As the hook,
 it reads the tags that the push sends. When you start the check yourself, it reads the annotated
@@ -648,8 +666,8 @@ what it could not read. It stops the push, and the message says what to do, when
 
 The check reads the file names with `git rev-list -z`. Thus it needs Git 2.50 or newer. Without a
 master CV (a contributor, CI), the push works, and a line says what was not checked. The check does
-not read pictures, sounds, lock files, or what a Word file holds besides its text. It says how many
-there were. Look at them yourself. It does not read the file of a tag that points straight at a
+not read pictures, sounds, or what a Word file holds besides its text. It says how many there were.
+Look at them yourself. A text file with the ending of a picture is read. It does not read the file of a tag that points straight at a
 file. The hook quotes its paths with `shlex`.
 
 The check matches file endings in any case (`.DOCX` too). A hook line that it does not understand
@@ -724,7 +742,10 @@ changed, the report still lists what was filled, and it adds why the fill stoppe
    Every script gets its values through `with_values`, as JSON data, so a value never becomes code.
    Every answer of a page goes through `page_reply`, because a page may answer anything.
 4. Lists, radio buttons and menus that the page draws itself are choices. `form_choices` decides
-   them. A third script opens a menu, reads its entries, and presses the chosen entry.
+   them. A third script opens a menu, reads its entries, and presses the chosen entry. A page can
+   draw its entries late. When the app knows the entry that it wants, it reads until that entry is
+   there. If not, it reads until two readings agree. It stops after about 2.3 seconds. If it read no
+   entry, it presses the arrow-down key and reads for about 1.4 seconds more.
 5. A file field can ask for the CV, the letter or other attachments (`file_kind`). It gets the
    document of the job. A request to the browser has a size limit. So the file goes to the page
    as text, in pieces of 150,000 characters (`PUT`). `ATTACH` makes the pieces into a file. It
