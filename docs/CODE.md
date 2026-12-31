@@ -147,7 +147,7 @@ Table 2.6 lists what keeps the code correct.
 
 | Technology | Used for | Why it was chosen |
 |---|---|---|
-| `pytest` | About 7,800 tests | Every change comes with tests. The suite needs no network and never touches real data, so it can be run at any time |
+| `pytest` | About 8,000 tests | Every change comes with tests. The suite needs no network and never touches real data, so it can be run at any time |
 | `pytest-xdist` | Running the tests on every core | The suite takes about one minute instead of six. The tests of one window file share one window and follow on from each other. So each window file stays on one worker in its order (`xdist_group`). The four files run side by side |
 | The window loaded without a screen | Tests of the window | The real QML is loaded and driven, so a broken binding or a missing name fails a test instead of reaching the person |
 | `pyflakes` | Unused and undefined names | It finds a whole kind of mistake in a second, before a test has to |
@@ -442,6 +442,9 @@ Some claim rules in short:
 - A number word that counts people is a figure ("a team of five"). "One", "Q4" and "H2" are not (`claims._counts`).
 - `ClaimCheck.claimed_terms` gives every unbacked term of a sentence. `claimed_in` gives the first.
 - `EmployerCheck.misplaced` drops an aside opener ("Beyond …,"). `EmployerCheck._QUALITIES` is the list of qualities.
+- `EmployerCheck.misplaced` keeps the employer that a sentence names for the next sentence of the paragraph. That sentence counts only when it points back (`_goes_on`: "there", "in that role") and has "I" or "my". The form "These changes used …" needs no "I".
+- The first sentence that does not point back ends the link to the employer. Own-time work, another job, another named place and the company you write to end it too (`_leaves`). A sentence with a word such as "not", "can" or "will" gives no note (`_NOT_DONE_THERE`).
+- The check misses a sentence that points back in other words ("For that work I rely on Excel"). It also misses one that comes after a plain sentence.
 - A CV figure with a measure (%, a time span, a multiple) backs only the same figure with the same measure. A bare "lower" in the CV is no lowering verb.
 - Plain code cannot find two true CV facts that the letter joins into one result. The model check of the letter reads them (next section).
 
@@ -451,7 +454,7 @@ Some claim rules in short:
 
 `LetterFacts` keeps the result on the job under the key `letter_facts` and gives the lines that the windows show (`FOUND`, `FAILED`). It is separate from `letter_notes`. The lines show only under a letter that the app wrote, not under a letter you imported. The letter editor removes them when you type. **Save** then shows the list that is still true.
 
-The golden set `tests/fixtures/letter_evals.json` has a newest held-out batch of claim cases, h182.
+The golden set `tests/fixtures/letter_evals.json` has the claim cases. The newest batches, h190, h191 and h192, test a later sentence that points back to an employer. All batches are spent, so the next claim-rule change needs a new blind batch.
 
 `scripts/letter_fact_evals.py --real-calls [--repeats N] [--out file]` runs the model check on `tests/fixtures/letter_fact_evals.json`. The set has 153 cases: 43 in batch h170, 27 in batch h171, 24 in batch h172, 59 in batch h173. The script makes cases × repeats real calls, so one live run makes 153 calls for each repeat. Run it only with the owner's yes. `tests/test_letter_fact_evals.py` runs the set offline with a faked answer.
 

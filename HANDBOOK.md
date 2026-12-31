@@ -641,7 +641,7 @@ data/                your data; only the *.example.* files are in git
   no bullet, no degree (BSc, "Master of …") and no place of study unless its title names a job ("Teacher – … School"), and is not under a study section (EDUCATION,
   CERTIFICATES …, also letter-spaced); its employer's names are words after the separator that the CV uses only in
   position headings (case counts, title words such as "Freelance" never), two roles at one employer are one, a word two
-  employers share names neither, and the company written to names no former employer. A sentence that names exactly one employer must not name work the CV gives only to another position. What
+  employers share names neither, and the company written to names no former employer. A sentence that names exactly one employer must not name work the CV gives only to another position. A later sentence that points back to it counts too (see "A later sentence"). What
   is left goes to `letter_misplaced` (its own amber line, refreshed when you save the letter); a rewrite is sent back
   once, then given. A skill the CV names only in its skills part (under no position) that the letter places at one named
   former employer is misplaced work too (#149); learning ("at X I learned about Docker", "picked up ... basics") is not. A language (a "Languages:" line) and a soft skill or way of working in the skills part (a quality-shaped word, the labels soft skills, personal, interests, and agile, scrum, kanban, lean, waterfall) are no tools and never give this note. A product named like a quality ("Clarity", "Insight") stays a tool; "Empathy" is a quality (`_QUALITIES`). A skills-part term is named wherever it stands in the sentence, also as its first word.
@@ -778,6 +778,16 @@ data/                your data; only the *.example.* files are in git
   cases, 513 exact (507 on main), 110 known gaps; seven cases differ from main, none worse. h180, h181 and h182 are
   spent: the next claim-rule change needs a fresh blind batch. Real letters, read-only (25 Dec 2026, 53 letters): no note
   or warning changed against main.
+  **A later sentence (31 Dec 2026, #149):** "At X I built an API. I used Docker there." named the wrong employer with no
+  note, as each sentence was read alone. `EmployerCheck.misplaced` now carries the one employer named before to the next
+  sentence of the paragraph when that one points back (`_goes_on`), and so on; the first sentence that does not ends it.
+  Earlier versions let plain sentences stand between and ended the carry by word lists, then by "I" sentences. Each noted
+  true sentences ("I also run a home server. I use Linux there.", "My latest project is a budget app. It used Docker.",
+  "during those two years"). No list names every other activity, so do not loosen this without blind hard negatives.
+  Three blind batches (h190, h191: 44 cases each, h192: 50) shaped the rule. On the last version before the final one,
+  h192 gave 11 of 20 found and 1 false alarm in 30, blind. Now they give 3, 6 and 6 of 20 and no false alarm in 78 (main
+  0 of 60). The misses are pinned gaps: a false note on a true sentence is worse than a miss. Real letters, read-only
+  (53): no note changed. All three batches are spent.
   **Known limits:** a result with no strong word and a duty at the wrong employer are not noted; "I took over X" after a
   wish with no "I", "I have taken over X" and "taking on a Kafka class" read as on main; wording of study after "took on"
   ("Kafka self-study", "the Kafka learning curve", "a Kafka module") claims. "Running Kafka takes discipline.", "I know

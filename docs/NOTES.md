@@ -105,6 +105,8 @@ A few decisions worth highlighting, each with the problem that led to it.
 - A letter or CV is checked against the master CV and your notes, so a posting far from your
   experience gives a short, plain letter. The checks are plain code and do not catch everything. A
   duration ("over the past year") and a claim that names no job ("used Docker daily") are not caught.
+  Work at the wrong employer in a later sentence is caught only when it follows directly and
+  points back to the employer ("I used Docker there").
   An employer the model invented is caught only when a sentence about you names it. Only Czech,
   German and French are checked as spoken languages; English never counts as missing. "My time at
   PyCon Prague was fun" is named as an employer. A role said of
