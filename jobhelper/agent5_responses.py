@@ -18,6 +18,7 @@ from openpyxl.styles import Font
 
 from . import config, db, email_client, llm, store
 from .agent4_tracker import header_row, put
+from .reply_filing import Filing
 
 SYSTEM = (
     "You analyze emails a job applicant received in reply to their applications. "
@@ -75,14 +76,6 @@ def tidy(result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def set_by_hand_since(job: dict[str, Any], email_date: str) -> bool:
-    """Whether you set this job's status yourself after this email arrived. Then the email does not change it:
-    a rejection from last week must not undo the interview you entered yesterday, on every scan again.
-    An email newer than your change still counts, like any news."""
-    mine = store.marked_by_hand_at(job)
-    return mine is not None and db.received_at(email_date) <= mine
-
-
 def _plural(k: int, one: str, many: str) -> str:
     return f"{k} {one if k == 1 else many}"
 
@@ -97,7 +90,7 @@ class ScanStats:
     status_updates: int = 0
     rejections: int = 0
     invites: list[str] = field(default_factory=list)
-    dates: list[str] = field(default_factory=list)
+    dates: dict[str, str] = field(default_factory=dict)
     skipped_unrelated: int = 0
     already_read: int = 0
     asked: int | None = None
@@ -112,9 +105,9 @@ class ScanStats:
         if stage == "rejection":
             self.rejections += 1
 
-    def dated(self, saved: str) -> None:
-        """Note a date a reply put on its job ("13 Oct 11:30 · Company")."""
-        self.dates.append(saved)
+    def dated(self, job_id: str, saved: str) -> None:
+        """Note the date a reply put on its job ("13 Oct 11:30 · Company"): a newer one replaces it."""
+        self.dates[job_id] = saved
 
     def status_changed(self) -> None:
         self.status_updates += 1
@@ -132,7 +125,7 @@ class ScanStats:
             parts.append(f"{other} other")
         text = ((": " + ", ".join(parts)) if parts else "") + "."
         if self.dates:
-            text += " Date saved: " + "; ".join(self.dates) + "."
+            text += " Date saved: " + "; ".join(self.dates.values()) + "."
         return text
 
     def summary(self) -> str:
@@ -193,19 +186,20 @@ def _file_reply(msg: dict[str, Any], result: dict[str, Any], guess: dict[str, An
         "sentiment": result.get("sentiment", "neutral"),
         "next_step": result.get("next_step", ""),
         "summary": result.get("summary", ""),
+        "by_hand": "1" if msg.get("by_hand") else "",
     })
     stats.filed(stage, str(result.get("company") or (guess["company"] if guess else "") or "a company"))
     if guess and stage in ("interview", "assessment"):
         saved = _save_date(guess, result, "interview" if stage == "interview" else "test task", msg["date"])
         if saved:
-            stats.dated(saved)
+            stats.dated(guess["id"], saved)
 
     # Update the matched job's status.
     if guess:
         cur = guess.get("status", "found")
         new_status = email_client.status_from(guess, {**result, "stage": stage, "received_date": msg["date"]}, jobs)
         # a second rejection for a rejected job is no change: no second note, no new date, no count
-        if new_status and new_status != cur and not set_by_hand_since(guess, msg["date"]):
+        if new_status and new_status != cur and not store.set_by_hand_since(guess, msg["date"]):
             if cur in store.LEAD_STATUSES and not guess.get("date_applied"):
                 # the company wrote back, so you applied: the reply's day is the best date known
                 arrived = db.received_at(msg["date"])
@@ -320,7 +314,7 @@ def add_pasted_reply(jobs: list[dict[str, Any]], job_id: str, text: str, use_mod
         return {"ok": False, "msg": "This exact message was already added to this application."}
     first_line = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")[:120]
     msg = {"msg_id": msg_id, "date": format_datetime(datetime.now(timezone.utc).astimezone()),
-           "sender": "added by hand", "subject": first_line, "body": text}
+           "sender": db.PASTED, "by_hand": True, "subject": first_line, "body": text}
     by_rules = not use_model
     result: dict[str, Any] = {}
     if use_model:
@@ -389,6 +383,7 @@ def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
     emails = sorted(fetched.messages, key=lambda m: _arrival(m["date"]))      # as it happened: the offer, then the contract
     stats = ScanStats(scanned=len(emails), asked=0, warnings=fetched.warnings)
     stored = {r["msg_id"]: r for r in db.all_responses()}
+    Filing(jobs).settle()
     follow_replies(jobs, only="offer")  # a new mail that names no role goes to the application with the offer
     wait = llm.LimitWait(on_limit)
     for n, msg in enumerate(emails):
@@ -433,10 +428,7 @@ def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
             # and a clear rejection the model missed ("false", {}) is still filed on its job
             _file_by_rules(msg, guess, jobs, stats, any_stage=False, needs_job=True)
             continue
-        if guess and str(result.get("role") or "").strip():
-            # the model read the role from the body: pick that posting among the company's, not just any of them
-            guess = email_client.best_job_for_company_role(guess["company"], str(result["role"]), jobs) or guess
-
+        guess = _application_of(result, guess, msg, jobs)
         _file_reply(msg, result, guess, stats, jobs)
         # the reply is on its job before the mail counts as read: an app closed during the scan never leaves a mail read
         # whose reply was not filed (a filing that fails leaves it unread, so the next scan asks again)
@@ -447,16 +439,29 @@ def process_inbox(jobs: list[dict[str, Any]], lookback_days: int | None = None,
     return stats
 
 
+def _application_of(result: dict[str, Any], guess: dict[str, Any] | None, msg: dict[str, Any],
+                    jobs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The application a mail is about, now that the model has read it. `guess` was made from its words: when neither the
+    sender nor the subject names that company ("make" is also a word), a tracked company the model names wins."""
+    company, role = (str(result.get(k) or "").strip() for k in ("company", "role"))
+    if not guess or not (email_client.surely_same_company(company, guess["company"])
+                         or email_client.names_tracked_company(msg["sender"], msg["subject"], [guess])):
+        return email_client.job_of_company(company, jobs, role) or guess
+    return (email_client.best_job_for_company_role(guess["company"], role, jobs) if role else None) or guess
+
+
 def repair_unread_bodies(jobs: list[dict[str, Any]], emails: list[dict[str, Any]]) -> dict[str, int]:
     """Fix what an older version got wrong: it read HTML-only emails as empty.
 
     `emails` are the messages re-read now (with their text). Without any model
     call: a stored reply filed as 'other' / 'acknowledged' whose text is a clear
-    rejection becomes a rejection (and its job is marked rejected); messages
+    rejection becomes a rejection (and its job is marked rejected, unless a
+    newer reply or you decided otherwise since); messages
     that were skipped or filed as 'other' only because their text was missing
     are queued for the next scan. Mutates `jobs`."""
     stored = {r["msg_id"]: r for r in db.all_responses()}
-    by_id = {j["id"]: j for j in jobs}
+    was = {j["id"]: j.get("status") for j in jobs}
+    found = set()
     stats = {"rejections_found": 0, "jobs_rejected": 0, "requeued": 0}
     requeue = []
     for msg in emails:
@@ -471,17 +476,19 @@ def repair_unread_bodies(jobs: list[dict[str, Any]], emails: list[dict[str, Any]
                                 + re.sub(r"\s+", " ", msg["body"])[:220]).strip())
             db.upsert_response(rec)
             stats["rejections_found"] += 1
-            job = by_id.get(rec.get("job_id") or "")
-            if job and job.get("status") != "rejected" and not set_by_hand_since(job, msg["date"]):   # your later status stays
-                job["status"] = "rejected"
-                job["last_update"] = date.today().isoformat()
-                store.add_note(job, "Rejection found on re-reading an earlier email.")
-                stats["jobs_rejected"] += 1
-        elif rec and rec["stage"] == "other":
+            found.add(rec.get("job_id") or "")
+        elif rec and rec["stage"] == "other" and not rec["by_hand"]:
             requeue.append(msg["msg_id"])                 # the model saw no text: let it read it properly
         elif not rec and db.is_seen(msg["msg_id"]) and \
                 email_client.looks_like_application(msg["sender"], msg["subject"], msg["body"], jobs):
             requeue.append(msg["msg_id"])                 # skipped only because the text was missing
+    Filing(jobs).settle()
+    follow_replies(jobs, among=found)
+    for job in jobs:
+        if job["id"] in found and job["status"] == "rejected" != was[job["id"]]:
+            job["last_update"] = date.today().isoformat()
+            store.add_note(job, "Rejection found on re-reading an earlier email.")
+            stats["jobs_rejected"] += 1
     stats["requeued"] = db.unmark_seen(requeue)
     return stats
 
@@ -624,9 +631,11 @@ def progress_rows(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         role = (r.get("role") or "").strip()
         # Group all emails linked to the same application together; otherwise fall
         # back to company + role (keeps different positions at one company apart).
-        key = f"job:{r['job_id']}" if r.get("job_id") else f"{company.lower()}|{role.lower()}"
+        # A reply you filed under none of your applications stays apart from both.
+        yours = bool(r["by_hand"])
+        key = f"job:{r['job_id']}" if r.get("job_id") else f"{yours}|{company.lower()}|{role.lower()}"
         g = groups.setdefault(key, {
-            "company": company, "role": role, "job_id": r.get("job_id", ""),
+            "company": company, "role": role, "job_id": r.get("job_id", ""), "by_hand": yours,
             "stages": [], "next_step": "", "first": r.get("received_date", ""),
             "last": r.get("received_date", ""), "newest": {}, "decision": {},
         })
@@ -647,7 +656,9 @@ def progress_rows(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     jobs_by_id = {j["id"]: j for j in jobs}
     rows = []
     for g in groups.values():
-        job = jobs_by_id.get(g["job_id"]) or email_client.job_of_company(g["company"], jobs)
+        job = jobs_by_id.get(g["job_id"])
+        if not job and not g["by_hand"]:
+            job = email_client.job_of_company(g["company"], jobs, g["role"])
         result = g["stages"][-1] if g["stages"] else ""  # most recent stage = current outcome
         rows.append({
             "job_id": job["id"] if job else "",
@@ -724,6 +735,7 @@ def annotate_progress(jobs: list[dict[str, Any]]) -> None:
     main tracker (applications.xlsx) can show all steps, not just the status."""
     from . import merge
     merge.auto_merge(jobs)             # one application that arrived by two routes becomes one row
+    Filing(jobs).settle()
     backfill_apply_dates(jobs)
     for target, row in _replied(jobs, "newest"):
         target["stages_path"] = row["path"]
@@ -744,10 +756,11 @@ def _replied(jobs: list[dict[str, Any]], by: str) -> list[tuple[dict[str, Any], 
     return [(jobs_by_id[row["job_id"]], row) for row in rows if row["job_id"]]
 
 
-def follow_replies(jobs: list[dict[str, Any]], only: str = "") -> None:
+def follow_replies(jobs: list[dict[str, Any]], only: str = "", among: set[str] | None = None) -> None:
     """Keep each application's status in sync with its newest decision, or its newest reply when nothing is decided
     (email_client.status_from), unless you set it yourself since. This is the safety net that moves an applied lead into
-    applications. `only`: change nothing but to this status, and only where it is the last word. Mutates `jobs`."""
+    applications. `only`: change nothing but to this status, and only where it is the last word. `among`:
+    change only the applications with these ids. Mutates `jobs`."""
     replied = _replied(jobs, "decided_by")
     last = {job["id"]: row for job, row in replied if _decides(row["decided_by"])}
     for job, row in replied:
@@ -755,7 +768,7 @@ def follow_replies(jobs: list[dict[str, Any]], only: str = "") -> None:
         new_status = email_client.status_from(job, reply, jobs)
         if only and (new_status != only or last.get(job["id"]) is not row):
             continue
-        if new_status and not set_by_hand_since(job, reply.get("received_date", "")):
+        if new_status and (among is None or job["id"] in among) and not store.set_by_hand_since(job, reply.get("received_date", "")):
             job["status"] = new_status
 
 

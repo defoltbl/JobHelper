@@ -16,7 +16,7 @@ import re
 from datetime import date
 from typing import Any
 
-from . import cover_letter, db, llm, planner, store
+from . import cover_letter, db, llm, planner, store, textfmt
 from .cv_tailor import en_dashes
 
 MAX_TURNS, MAX_TURN, MAX_JOBS, MAX_SHOWN, MAX_ACTIONS = 6, 400, 70, 30, 3
@@ -124,7 +124,7 @@ def relevant(jobs: list[dict[str, Any]], words: str, context_id: str = "", most:
     named in the talk, what is open, then the best leads. Closed applications come only when the request
     is about them or about everything. Sending every job with every request would spend the limit for nothing."""
     from . import email_client
-    text = " " + " ".join(re.findall(r"[a-z0-9]+", str(words).lower())) + " "
+    text = " " + " ".join(textfmt.words(words)) + " "
     order = {"interview": 0, "offer": 0, "waiting": 1, "on_hold": 1, "letter_ready": 2, "found": 3, "rejected": 4}
     known = [j for j in jobs if j.get("status") in order]
 

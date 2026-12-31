@@ -123,3 +123,9 @@ def fold(text) -> str:
     """Lower case without accents ("Projektový Manažer" → "projektovy manazer"): how words are compared when the
     accents may or may not be typed. The one accent fold of the app (#98)."""
     return plain_letters(text).lower()
+
+
+def words(text) -> list[str]:
+    """The words of a text, folded, in order. Every sign between two words parts them: `fold` alone drops a curly
+    apostrophe or a dash, and "Contoso–Junior" became one word."""
+    return re.findall(r"[a-z0-9]+", fold(re.sub(r"[^\w\u0300-\u036f]+", " ", str(text or ""))))

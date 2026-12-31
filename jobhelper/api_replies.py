@@ -86,7 +86,7 @@ class RepliesService:
         jobs = store.load_jobs()
         old = store.find(jobs, was) if was else None
         if not job_id:
-            db.set_response_job(msg_id, "")
+            db.set_response_job(msg_id, "", by_hand=True)
             if old:
                 self._editor.change(old["id"], lambda all_jobs, j: agent5_responses.annotate_progress(all_jobs))
             return {"ok": True, "msg": "The reply is not filed under any application now."
@@ -99,7 +99,7 @@ class RepliesService:
         # you said where it belongs: the reply is listed under that company from now on, if the reader had named another
         named = reply.get("company", "")
         fix = None if named and email_client.same_company(named, target.get("company", "")) else target.get("company", "")
-        db.set_response_job(msg_id, job_id, fix)
+        db.set_response_job(msg_id, job_id, fix, by_hand=True)
         moved = {}
 
         def go(all_jobs, j):

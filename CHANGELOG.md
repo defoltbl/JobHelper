@@ -5,6 +5,15 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
+## Unreleased
+
+- **Replies:** more emails about one offer now stay together. A contract or a welcome email that names no role goes to the application with the offer. The app also moves such emails that it filed under another application of the same company before. From this version on, it never moves a reply that you filed yourself.
+- **Replies:** a rejection that was filed under no application closed one more waiting application at that company with every scan. It now closes one, and the role in the email decides which.
+- **Replies:** the app now keeps your choice "It belongs to none of my applications". Before, such a reply could change an application again.
+- **Replies:** a company name with accents and the same name without them ("Dvořák" and "Dvorak") are now one company.
+- **Replies:** an email no longer goes to a company only because a common word in its text is also the name of that company, or because two company names share one word.
+- **Email scan:** when a scan reads an interview and its new date, the line at the end shows only the new date.
+
 ## 1.5.3 – 31 December 2026
 
 - **Offers:** an offer now counts even if the same company rejected you before. Such an application stayed "Rejected". A later invitation to a meeting does not change the offer, but a later rejection does.
