@@ -379,7 +379,7 @@ def test_help_has_a_what_changed_tab(ui):
     ui.js('helpDialog.tab = "new"')
     _until_true(ui, lambda: bool(ui.js("helpDialog.changes[0].date")))
     first = ui.js("helpDialog.changes[0].date")
-    assert (first == "Unreleased" or "2026" in first) and "<b>" in ui.js("helpDialog.changes.map(c => c.items.join(' ')).join(' ')")
+    assert (first == "Unreleased" or first[-4:].isdigit()) and "<b>" in ui.js("helpDialog.changes.map(c => c.items.join(' ')).join(' ')")
     ui.js('helpDialog.tab = "how"; helpDialog.close()')
     _until_closed(ui, "helpDialog")
     assert ui.warnings == []
