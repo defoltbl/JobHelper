@@ -27,8 +27,8 @@ personal detail it looks for. It never passes what it could not read. It stops t
 - a Word file or PDF cannot be opened, or git does not give an object (Git 2.50 or newer is needed).
 
 Without a master CV (a contributor, CI) the check still runs, and says that the details of a CV are not checked.
-Pictures, sounds and lock files (SKIP), and what a Word file holds besides its text, are not read: the check
-says how many there were.
+Pictures and sounds (SKIP, with a zero byte in the file), and what a Word file holds besides its text, are not
+read: the check says how many there were.
 """
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ SECRETS = {
 }
 UNREADABLE = "a Word file or PDF that could not be read (it may hide a personal detail)"
 CREDIT = re.compile(r"(?im)^\s*(co-authored-by:|.*generated with \[?claude code)")
-SKIP = (".png", ".jpg", ".icns", ".wav", ".lock", ".ico")        # endings are compared in small letters ("Letter.DOCX")
+SKIP = (".png", ".jpg", ".icns", ".wav", ".ico")        # pictures and sounds; endings are compared in small letters
 DOCUMENTS = (".docx", ".pdf")
 GIT_TOO_OLD = ("Git 2.50 or newer is needed to read the file names of a push. See yours with `git --version`; update it with "
                "macOS Software Update (Command Line Tools) or `brew install git`")
@@ -328,7 +328,7 @@ class PushCheck:
         if path == ".env" or path.endswith("/.env") or path.startswith("data/"):
             return [Finding("a private file (the data folder or .env)", path)]
         low = path.lower()
-        if low.endswith(SKIP):
+        if low.endswith(SKIP) and b"\0" in data:             # text with such an ending ("notes.PNG") is read
             self._skipped[next(kind for kind in SKIP if low.endswith(kind))] += 1
             return []
         text = self._text_of(path, data)
@@ -400,8 +400,9 @@ class PushCheck:
         for sha in commits:
             findings += self.check_commit(sha)
         if commits:
-            public = self._remote_tips(ranges) if ranges else ["--remotes"]
-            paths = self._paths(commits, public)
+            # a new branch has no remote tip, and git gave every file of the history again (1.7 GB, minutes). Only a
+            # remote's main counts as public here: another branch may be gone there, and its files only look public
+            paths = self._paths(commits, self._remote_tips(ranges) + self._remote_mains() if ranges else ["--remotes"])
             for sha, data in self._blobs(list(paths)):
                 findings += self.check_file(paths[sha], data)
         return list(dict.fromkeys(findings))
@@ -460,6 +461,10 @@ class PushCheck:
     @staticmethod
     def _remote_tips(ranges: list[tuple[str, str]] | None) -> list[str]:
         return [remote for _local, remote in (ranges or []) if remote != ZERO]
+
+    def _remote_mains(self) -> list[str]:
+        """The main branch of each remote, as known here (for-each-ref: "*" is one name, never "origin/feature")."""
+        return self._git("for-each-ref", "--format=%(objectname)", "refs/remotes/*/main").split()
 
 
 def install_hook(repo: Path) -> Path:

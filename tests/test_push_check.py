@@ -19,6 +19,9 @@ OWNER = Words(["Jordan", "Weber", "jordan.weber@private-mail.example", "77788899
                "github.com/jordan-w"])
 
 
+PICTURE = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"          # how a picture starts: a zero byte is in no text file
+
+
 def _git(repo, *args, email=NOREPLY):
     env = {"GIT_AUTHOR_NAME": "Jordan Weber", "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": "Jordan Weber",
            "GIT_COMMITTER_EMAIL": email, "HOME": str(repo), "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"}
@@ -196,6 +199,28 @@ def test_what_a_remote_already_has_is_not_checked_again(repo):
     assert _check(repo, [(new, push_check.ZERO)]) == []                           # a new branch: only what no remote has
     bad = _commit(repo, {"f.py": "u = 6\n"}, email="jordan.weber@private-mail.example")
     assert any(f.startswith("the author email") for f in _check(repo, [(bad, push_check.ZERO)]))   # a new commit is still checked
+
+
+def test_a_new_branch_reads_only_the_files_no_remote_has(repo, monkeypatch):
+    """Its remote tip is empty, so git gave every file of the history again, and the check took minutes."""
+    public = _commit(repo, {"old.txt": "phone 777888999\n", "kept.txt": "same\n"})
+    _git(repo, "update-ref", "refs/remotes/origin/main", public)
+    new = _commit(repo, {"new.txt": "call 777888999\n"})
+    read, real = [], push_check.PushCheck.check_file
+    monkeypatch.setattr(push_check.PushCheck, "check_file", lambda self, path, data: read.append(path) or real(self, path, data))
+    assert _check(repo, [(new, push_check.ZERO)]) == ["a personal detail: new.txt:1"]
+    assert read == ["new.txt"]
+    read.clear()
+    assert _check(repo, [(new, public)]) == ["a personal detail: new.txt:1"] and read == ["new.txt"]      # a known branch too
+
+
+def test_a_file_only_an_old_copy_of_a_remote_branch_holds_is_read(repo):
+    """The branch was deleted on GitHub and is still in refs/remotes here: its file is not public."""
+    known = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "update-ref", "refs/remotes/origin/main", known)
+    _git(repo, "update-ref", "refs/remotes/origin/feature/main", _commit(repo, {"notes.txt": "phone 777888999\n"}))
+    new = _commit(repo, {"b.py": "x = 1\n"})
+    assert _check(repo, [(new, push_check.ZERO)]) == _check(repo, [(new, known)]) == ["a personal detail: notes.txt:1"]
 
 
 def test_a_check_without_a_push_skips_what_a_remote_has_too(repo):
@@ -475,8 +500,15 @@ def test_a_document_with_a_capital_ending_is_read(repo, name):
     assert _check(repo) == [f"a personal detail: {name}" if name.endswith("DOCX") else f"{push_check.UNREADABLE}: {name}"]
 
 
+@pytest.mark.parametrize("name", ["notes.LOCK", "requirements.lock", "dump.PNG", "a.png", "list.ico"])
+def test_text_with_the_ending_of_a_picture_or_a_lock_is_read(repo, name):
+    """The ending alone let a text file pass unread."""
+    _commit(repo, {name: "Jordan Weber\n"})
+    assert _check(repo) == [f"a personal detail: {name}:1"]
+
+
 def test_a_picture_with_a_capital_ending_is_counted_as_not_read(owner_home, repo, capsys):
-    _commit(repo, {"Photo.PNG": "1", "b.png": "2"})
+    _commit(repo, {"Photo.PNG": PICTURE + b"1", "b.png": PICTURE + b"2"})
     assert "Push check: not read: 2 .png. Look at them yourself.\n" in _main(repo, capsys)[1]
 
 
@@ -524,10 +556,10 @@ def test_the_output_counts_the_files_that_were_not_read(owner_home, repo, capsys
     with zipfile.ZipFile(word, "w") as z:
         for name in ("word/", "word/document.xml", "word/_rels/document.xml.rels", "word/media/image1.png", "word/media/image2.jpeg"):
             z.writestr(name, "")
-    _commit(repo, {"a.png": "1", "b.png": "2", "x.lock": "3", "cv.docx": word.getvalue()})
+    _commit(repo, {"a.png": PICTURE + b"1", "b.png": PICTURE + b"2", "x.ico": PICTURE + b"3", "cv.docx": word.getvalue()})
     code, out = _main(repo, capsys)
     assert code == 0 and out.count("not read") == 1
-    assert "Push check: not read: 2 .png, 1 .lock, 2 files inside Word files. Look at them yourself.\n" in out
+    assert "Push check: not read: 2 .png, 1 .ico, 2 files inside Word files. Look at them yourself.\n" in out
 
 
 def test_a_real_push_runs_the_hook_and_is_stopped_by_it(repo, tmp_path):
