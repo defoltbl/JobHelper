@@ -76,7 +76,7 @@ def test_mails_about_the_offer_join_it_from_the_rejected_application(isolate_dat
 def test_an_offer_read_before_its_role_is_named_is_one_offer(isolate_data, monkeypatch, before, stage, after):
     """The first mail names no role and goes to one application; the next one names the other. The first had shown an offer."""
     jobs = _jobs("waiting", before)
-    jobs[1]["last_update"] = "2027-01-01"                               # the one touched last: the first mail goes there
+    jobs[1]["last_update"] = "9999-12-31"                               # the one touched last: the first mail goes there
     if stage:
         _reply("<old>", "Tue, 06 Oct 2026", stage, "analyst", role="Data Analyst")
         jobs[0]["status"] = before
