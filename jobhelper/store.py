@@ -13,7 +13,7 @@ import re
 import threading
 import time
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Callable
 
 from . import config, vault
@@ -199,6 +199,14 @@ def add_note(job: dict[str, Any], text: str, day: str = "") -> None:
     """Put a dated line at the top of a job's notes ("[2026-10-18] Followed up by email."): the newest first."""
     stamp = day or date.today().isoformat()
     job["notes"] = (f"[{stamp}] {text}\n" + (job.get("notes") or "")).strip()
+
+
+def marked_by_hand_at(job: dict[str, Any]) -> datetime | None:
+    """When you last set this job's status yourself, or None."""
+    try:
+        return datetime.fromisoformat(str(job.get("status_by_hand") or "")).astimezone()
+    except ValueError:
+        return None
 
 
 # Titles the app gives a job it knows only by its company: an application imported from your letters, or one a

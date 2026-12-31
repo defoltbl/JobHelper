@@ -368,8 +368,17 @@ data/                your data; only the *.example.* files are in git
   by "any shared word": "Accenture Czech Republic" and "PwC Czech Republic" share one. A legal form
   ("spol. s r.o.", "Corp", "LLC", "Limited") is never a word of the name: `email_client.LEGAL_WORDS`
   is the one list, for the company key and for the name words.
-- **A reply moves an application only through `email_client.status_after`**: forward only, a rejection
-  from any status. The scan, the progress check and filing a reply by hand all ask it.
+- **A reply moves an application only through `email_client.status_after`**: forward only, a decision (a rejection or
+  an offer) from any status. The scan, the progress check and filing a reply by hand all ask it. Until 1.5.3 "rejected"
+  was final, so a company that rejected one role and later made an offer never counted as an offer. An interview does
+  not reopen a rejection. **The newest decision counts, by the date of its own mail** (`decided_by` in `progress_rows`),
+  never the newest mail: a meeting after an offer changes nothing, and a confirmation does not bring back an offer you
+  turned down. For a reply the app files by itself, `status_from` adds two limits: an offer reopens an
+  application that is rejected or on hold only when it is surely that company's, and an offer with no role belongs to
+  the application that got an offer before it, also when that offer is closed by now. `follow_replies(only="offer")` runs before a scan reads new mail: a mail that names no role goes to the
+  application furthest along, so an offer must be in place first. For the same reason a scan reads its mails oldest
+  first: a contract without a role follows the offer that names it. Merging two records keeps the newer of an offer and
+  a rejection. The Excel report counts offers by status, as the window.
 - **Every call to Claude goes through `llm.ask`,** which refuses while `ANTHROPIC_API_KEY` is set, or another setting
   that bills a paid account (`config.PAID_SETTINGS`: a key or token, another address, a cloud provider, a profile). A base URL that is
   only Anthropic's own address (`config.OWN_ADDRESS`) moves nothing, so it does not count (#93). The list follows

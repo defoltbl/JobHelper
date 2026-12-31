@@ -794,6 +794,23 @@ def _replies_case():
     return db
 
 
+def test_an_old_offer_filed_by_hand_says_what_is_saved(isolate_data):
+    """A newer rejection wins over the offer you file now: the message must not promise a status that is not kept."""
+    db = _replies_case()
+    for msg, day, stage, job in (("<offer>", "Mon, 02 Nov 2026", "offer", "wrong"), ("<no>", "Wed, 25 Nov 2026", "rejection", "right")):
+        db.upsert_response({"msg_id": msg, "received_date": f"{day} 10:00:00 +0200", "from_addr": "hr@actum.example", "subject": "News",
+                            "job_id": job, "company": "Actum", "role": "", "stage": stage, "summary": "x"})
+    store.save_jobs([{**j, "status": "rejected"} if j["id"] == "right" else j for j in store.load_jobs()])
+    api = ui_api.Api()
+    said = api.refile_response("<offer>", "right")
+    assert said["ok"] and "status changed" not in said["msg"] and store.find(store.load_jobs(), "right")["status"] == "rejected"
+    db.upsert_response({"msg_id": "<no>", "received_date": "Tue, 21 Jul 2026 10:00:00 +0200", "from_addr": "hr@actum.example",
+                        "subject": "News", "job_id": "right", "company": "Actum", "role": "", "stage": "rejection"})      # now the older one
+    db.set_response_job("<offer>", "wrong")
+    assert "from rejected to offer" in api.refile_response("<offer>", "right")["msg"]
+    assert store.find(store.load_jobs(), "right")["status"] == "offer"
+
+
 def test_a_reply_can_be_filed_under_the_application_it_belongs_to(isolate_data):
     db = _replies_case()
     api = ui_api.Api()
