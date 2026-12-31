@@ -5,7 +5,7 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
-## Unreleased
+## 1.5.4 – 1 January 2027
 
 - **Replies:** more emails about one offer now stay together. A contract or a welcome email that names no role goes to the application with the offer. The app also moves such emails that it filed under another application of the same company before. From this version on, it never moves a reply that you filed yourself.
 - **Replies:** a rejection that was filed under no application closed one more waiting application at that company with every scan. It now closes one, and the role in the email decides which.
