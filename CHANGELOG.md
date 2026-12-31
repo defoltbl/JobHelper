@@ -8,6 +8,8 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 ## Unreleased
 
 - **Cover letters, form answers and interview preparation:** the app now also finds work at the wrong employer in the next sentence. That sentence must point back to the employer, for example "At Fabrikam I built an API. I used Docker there."
+- **Form assistant:** in a menu that a page draws late, the assistant now waits for the entry it wants. Before, it could read old entries and leave the choice to you.
+- **Security:** the package pypdf, which reads a CV in PDF, is updated to a version without a known hole. A specially made PDF could use too much memory.
 
 ## 1.5.1 – 26 December 2026
 

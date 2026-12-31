@@ -461,7 +461,7 @@ class FormChoices:
                 (chosen if done["ok"] else left).append({"label": c["label"], "value": pick, "kind": "choice", "check": form_choices.CHECK}
                                                         if done["ok"] else {"label": c["label"], "why": "The page did not take the choice. Choose it yourself."})
             else:
-                options = self._menu(c["n"], c.get("search", ""))
+                options = self._menu(c["n"], c.get("search", ""), pick)
                 same = [k for k, o in enumerate(options) if o == pick]
                 try:
                     done = form_fill.choose_answer(chrome.run(form_fill.choose_script("pick", c["n"], same[0], url))) if same else {"ok": False}
@@ -482,24 +482,28 @@ class FormChoices:
         except chrome.ChromeError:
             pass                                     # Chrome is gone: there is nothing left to close
 
-    def _menu(self, n: int, typed: str = "") -> list[str]:
-        """Open a menu the page draws itself and read its entries (they are numbered on the page for the pick that follows)."""
-        url = self._url
-        chrome.run(form_fill.choose_script("open", n, typed, url))
-        options: list[str] = []
-        for wait in (0.35, 0.7, 1.2):
-            chrome.pause(wait)
-            options = form_fill.choose_answer(chrome.run(form_fill.choose_script("options", n, "", url)))["options"]
-            if options:
-                break
+    def _menu(self, n: int, typed: str = "", wanted: str = "") -> list[str]:
+        """Open a menu the page draws itself and read its entries (they are numbered on the page for the pick that follows).
+        `wanted` is the entry to pick, when it is known."""
+        chrome.run(form_fill.choose_script("open", n, typed, self._url))
+        options = self._entries(n, (0.35, 0.7, 1.2), wanted)
         if not options:                     # some lists open on the arrow-down key, not on a press
-            chrome.run(form_fill.choose_script("key", n, "", url))
-            for wait in (0.4, 1.0):
-                chrome.pause(wait)
-                options = form_fill.choose_answer(chrome.run(form_fill.choose_script("options", n, "", url)))["options"]
-                if options:
-                    break
+            chrome.run(form_fill.choose_script("key", n, "", self._url))
+            options = self._entries(n, (0.4, 1.0), wanted)
         return options
+
+    def _entries(self, n: int, waits: tuple[float, ...], wanted: str) -> list[str]:
+        """The entries of an open menu, read after each wait until the page has drawn them: until `wanted` is there, else
+        until two readings agree. A page that draws its list again late showed the old entries at the first reading, and
+        the pick failed. After the last wait: the entries read last, [] when there were none."""
+        last: list[str] = []
+        for wait in waits:
+            chrome.pause(wait)
+            options = form_fill.choose_answer(chrome.run(form_fill.choose_script("options", n, "", self._url)))["options"]
+            if options and (wanted in options if wanted else options == last):
+                return options
+            last = options or last
+        return last
 
 
 class FormFiles:

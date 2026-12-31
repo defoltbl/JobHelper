@@ -927,9 +927,60 @@ def test_choosing_goes_through_the_page_step_by_step(isolate, monkeypatch):
         ("Country", "Czech Republic", form_choices.CHECK), ("Do you need sponsorship?", "No", form_choices.CHECK)]
     left = {i["label"]: i["why"] for i in out["left"]}
     assert left == {"Team": form_choices.NO_MENU, "Colour": "The page did not take the choice. Choose it yourself."}
-    assert steps[:3] == [("open", 1, ""), ("options", 1, ""), ("close", 1, False)], "every menu is opened, read and closed before anything is chosen"
+    assert steps[:4] == [("open", 1, ""), ("options", 1, ""), ("options", 1, ""), ("close", 1, False)], "every menu is opened, read and closed before anything is chosen"
     assert ("pick", 1, 1) in steps and ("radio", 2, 1) in steps and steps[-1] == ("close", 4, False), "a menu the page did not let go of is closed again"
     assert "2 choices made for you" in out["say"] and "2 of them need" in out["say"]
+
+
+@pytest.mark.parametrize("first, second, picked", [
+    ([["Loading"], ["Germany", "Czech Republic"], ["Germany", "Czech Republic"]], [["Germany", "Czech Republic"]], 1),
+    ([["Germany", "Czech Republic"]], [["Loading"], ["Loading"], ["Czech Republic", "Germany"]], 0),
+    ([["Germany", "Czech Republic"]], [["Germany"], [], ["Czech Republic", "Germany"]], 0),
+    ([["Germany", "Czech Republic"]], [["Loading"]], None),
+], ids=["read late", "picked late", "empty in between", "never there"])
+def test_a_menu_the_page_draws_again_late_is_read_until_it_is_there(isolate, monkeypatch, first, second, picked):
+    """The first entries read were final: a page that drew its list again late gave the old ones, and the pick failed."""
+    store.save_jobs([_job()])
+    details.save(MINE)
+    waited, picks, readings = [], [], [list(first), list(second)]
+    monkeypatch.setattr(chrome, "pause", waited.append)
+    monkeypatch.setattr(chrome, "active_tab", lambda: {"url": "https://careers.northwind.example/jobs/42", "title": "Junior Analyst - Northwind"})
+
+    def run(script):
+        if _reads(script, "https://careers.northwind.example/jobs/42"):
+            return json.dumps({"url": "https://careers.northwind.example/jobs/42", "title": "t", "fields": [_field("Country", kind="menu", n=1)],
+                               "frames": [], "boxes": 0})
+        action, _n, arg, _url = json.loads("[" + script.rsplit("})(", 1)[1][:-1] + "]")
+        if action == "options":                                     # the last reading stays on the page
+            return json.dumps({"options": readings[0].pop(0) if len(readings[0]) > 1 else readings[0][0]})
+        if action == "close":
+            readings[:] = readings[1:] or readings
+        if action == "pick":
+            picks.append(arg)
+        return json.dumps({"ok": True})
+    monkeypatch.setattr(chrome, "run", run)
+    out = ui_api.Api().assistant_fill("nw1")
+    assert picks == ([] if picked is None else [picked])
+    assert [f["value"] for f in out["filled"]] == ([] if picked is None else ["Czech Republic"])
+    if picked is None:
+        assert [i["why"] for i in out["left"]] == ["The page did not take the choice. Choose it yourself."]
+    assert sum(waited) < 6, "a menu never holds the form up for long"
+
+
+@pytest.mark.parametrize("readings, wanted, entries, read", [
+    ([["A"], ["A", "B"], []], "", ["A", "B"], 3),
+    ([["A"], [], ["A"]], "", ["A"], 3),
+    ([["A"], ["A"], ["A", "B"]], "", ["A"], 2),
+    ([["A"], ["A"], ["A", "B"]], "B", ["A", "B"], 3),
+    ([["A", "B"]], "B", ["A", "B"], 1),
+    ([[], [], []], "", [], 3),
+])
+def test_the_entries_of_a_menu_are_those_read_last(monkeypatch, readings, wanted, entries, read):
+    seen = []
+    monkeypatch.setattr(chrome, "pause", lambda seconds: None)
+    monkeypatch.setattr(chrome, "run", lambda script: json.dumps({"options": seen.append(1) or readings[len(seen) - 1]}))
+    choices = form_run.FormChoices("https://careers.northwind.example/jobs/42", {}, None, None)
+    assert (choices._entries(1, (0.1, 0.1, 0.1), wanted), len(seen)) == (entries, read)
 
 
 def test_choices_made_before_chrome_stops_answering_are_still_reported(isolate, monkeypatch):
