@@ -445,8 +445,8 @@ When a reply is matched to a job, its status is updated and the job automaticall
 moves from new_jobs.xlsx to applications.xlsx. Matching uses the company (from the
 sender/subject) plus the role in the subject line, so replies link to the right
 posting even when you've applied to several roles at one company. A later email can correct
-this: emails about an offer that name no role move to the application with that offer. A reply
-that you filed yourself never moves.
+this: emails about an offer that name no role move to the application with that offer. The app
+remembers which replies you filed yourself, and never moves them.
 
 By default only the Inbox is read. With **Also archived mail and spam** on in Options,
 the archive and spam folders are read too (found by their IMAP flags, so the folder
