@@ -62,7 +62,8 @@ class Filing:
         writes then is about something else."""
         offer = max((r for r in self._of(job) if self._names_the_offer(r)), key=_when)
         return any(r["stage"] == "rejection" and _when(offer) < _when(r) < _when(reply) for r in self._of(job)) \
-            or job.get("status") != "offer" and store.set_by_hand_since(job, offer["received_date"])
+            or job.get("status") != "offer" and store.set_by_hand_since(job, offer["received_date"]) \
+            and not store.set_by_hand_since(job, reply["received_date"])
 
     def _was_rejected(self, job: dict[str, Any], reply: dict[str, Any]) -> bool:
         """Had this application been rejected when the reply came?"""

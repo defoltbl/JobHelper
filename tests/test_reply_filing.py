@@ -131,6 +131,15 @@ def test_an_offer_that_is_over_takes_no_later_mail(isolate_data, closed):
         assert _filed()["<second>"] == "analyst" and [j["status"] for j in jobs] == ["rejected", "offer"]
 
 
+def test_a_mail_from_before_you_closed_the_application_still_belongs_to_the_offer(isolate_data):
+    jobs = _jobs("rejected", "offer")
+    jobs[0]["status_by_hand"] = "2026-12-20T10:00:00"
+    _reply("<offer>", "Wed, 25 Nov 2026", "offer", "tester", role="Junior Tester")
+    _reply("<contract>", "Fri, 04 Dec 2026", "offer", "analyst")
+    a5.annotate_progress(jobs)
+    assert _filed()["<contract>"] == "tester" and [j["status"] for j in jobs] == ["rejected", "waiting"]
+
+
 def test_the_status_goes_back_also_when_a_pass_was_not_saved(isolate_data):
     """A search and `status.py rebuild` put the replies on a copy of the list that is never saved. The mail had moved in
     the database by then, and the saved application kept an offer without a mail for good."""
