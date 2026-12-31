@@ -5,7 +5,7 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
-## Unreleased
+## 1.5.3 – 31 December 2026
 
 - **Offers:** an offer now counts even if the same company rejected you before. Such an application stayed "Rejected". A later invitation to a meeting does not change the offer, but a later rejection does.
 
