@@ -601,8 +601,11 @@ def unwished(sentence: str, wish: re.Pattern = WISH) -> str:
     return re.sub(f"(?:{wish.pattern}){_WISH_END}", " ", kept, flags=flags)
 
 
+_SENTENCE_GAP = r"(?<=[.!?])(\s+)"
+
+
 def sentences(text: str) -> list[str]:
-    return [s for s in re.split(r"(?<=[.!?])\s+", text or "") if s.strip()]
+    return [s for s in re.split(_SENTENCE_GAP, text or "")[::2] if s.strip()]
 
 
 def mentions(text: str, term: str) -> bool:
@@ -1139,6 +1142,52 @@ class EmployerCheck:
     # a clause that points back to the employer named before it ("…, and I built REST APIs there"); "there were" is none
     _POINTS_BACK = re.compile(r"\bthere\b(?!\s+(?:is|are|was|were|has|have|had|will|would)\b)", re.IGNORECASE)
 
+    # A later sentence that goes on about the job named before it: "I used Docker there" (_POINTS_BACK), or what was done
+    # there is its subject ("These changes used Docker", "All of this ran on Docker"). A short list on purpose: "This
+    # experience taught me …" and "It is a tool I like" say nothing about where.
+    _GOES_ON = re.compile(r"\s*(?:(?:all|both|most)\s+(?:of\s+)?)?(?:this|that|these|those|it)\s+(?:[a-z-]+\s+){0,3}?"
+                          r"(?:used|ran|relied|combined|involved|included|needed|required)\b", re.IGNORECASE)
+    # the same job without its name: "in that role", "at that school", "it was also where I …". A time ("during
+    # those two years") says when, not where: the evenings at home were in those years too.
+    # Never "this role": in a letter that is the job applied for. A closed list of nouns, so "in that case" is none
+    _SAME_JOB = re.compile(r"\b(?:in|at|during|on|with|throughout)\s+(?:that|those|the\s+same)\s+(?:[a-z-]+\s+){0,2}?"
+                           r"(?:role|job|position|post|placement|internship|company|employer|firm|team|department|office|school"
+                           r"|clinic|hospital|shop|warehouse|restaurant|place)\b"
+                           r"|\bit\s+was\s+(?:also\s+)?where\b", re.IGNORECASE)
+    # not done there: said with a "not", or of what may come ("I can use Docker in that role", of the job applied for)
+    _NOT_DONE_THERE = re.compile(r"\b(?:not|never|no|without|nor|neither|can|could|will|would|may|might|ready\s+to)\b|['’](?:ll|d)\b"
+                                 r"|n['’]t\b", re.IGNORECASE)
+    # work of the person's own time or studies: what follows it ("It used Docker") was done at no employer
+    _OWN_TIME = re.compile(r"\b(?:stud(?:y|ies|ied)|thesis|bootcamp|hackathon|hobby|(?:personal|side|own|private)\s+projects?"
+                           r"|(?:own|free|spare)\s+time|at\s+(?:home|university|college|school))\b|(?<!\bof )\bcourses?\b",
+                           re.IGNORECASE)
+    # another job, or the reader's company: the employer named before is no longer the one spoken of
+    _MOVES_ON = re.compile(r"\b(?:joined|moved\s+to|left|(?:next|previous|other|another)\s+(?:job|role|position|employer|company)"
+                           r"|before\s+that|since\s+then|you|your|yours)\b", re.IGNORECASE)
+
+    # the sentence that names the employer already goes on to another: "After leaving Contoso I joined a software house"
+    _LEFT_IT = re.compile(r"\b(?:left|leaving|joined\s+(?:an?|another))\b", re.IGNORECASE)
+
+    def _leaves(self, sentence: str, target: set[str]) -> bool:
+        """Whether a sentence that names no employer of the CV turns to something else than the job named before it: the
+        person's own time, another job, a place with a name of its own, or the company written to (`target`)."""
+        return bool(self._OWN_TIME.search(sentence) or self._MOVES_ON.search(sentence)
+                    or any(m.group("capital") and not m.group(0).lower().startswith("with")      # "with Docker": a tool
+                           for m in self._AT_NAME.finditer(sentence))
+                    or any(w[0].isupper() and singular(w) in target for w in _WORD.findall(sentence)))
+
+    def _goes_on(self, said: str) -> str:
+        """The part of a sentence with no employer in it that still speaks of the job named before it: the whole of it when
+        it opens so, else its clauses that point back; "" when none does ("I know Docker" ties nothing to a job) and when
+        no "I" or "my" says whose work it is ("Some callers in that job use Docker")."""
+        if self._GOES_ON.match(said):
+            return said
+        if not FIRST_PERSON.search(said):
+            return ""
+        if self._SAME_JOB.match(said.lstrip()):
+            return said
+        return self._tied(said, lambda part: self._POINTS_BACK.search(part) or self._SAME_JOB.search(part))
+
     def _tied(self, said: str, names_it) -> str:
         """The part of a sentence (`said`, its wishes cut) that its one employer frames: the clauses that name it
         (`names_it`) or point back to it with "there" after one that names it, or the whole sentence when an opening
@@ -1162,10 +1211,18 @@ class EmployerCheck:
         is written to) name no former employer: "join Contoso Labs" is no "Fabrikam Labs". "In my current role" names the
         position whose dates end now (none when the CV has no such position, or several). What a wish names, what
         the sentence says was learned there ("I learned about Docker at …": learns), what an opening phrase sets aside
-        ("Beyond API development, …") and a clause that does not name the employer (_tied) are no work there."""
+        ("Beyond API development, …") and a clause that does not name the employer (_tied) are no work there.
+        The next sentence of the paragraph belongs to the employer named before it only when it points back ("I used
+        Docker there", "in that role", "These changes used Docker": _goes_on) and says it was done (_NOT_DONE_THERE), and
+        so on from sentence to sentence. The first one that does not point back ends that, whatever it turns to ("My
+        latest project is a game. It used Docker."), as do own-time work, another job and the company written to
+        (_leaves)."""
         target = {singular(w) for w in _WORD.findall(company or "")}
         out = []
-        for sentence in sentences(text):
+        before = None                           # the one employer the sentences before this one speak of
+        parts = re.split(_SENTENCE_GAP, text or "")            # sentences() with the gap before each one
+        for gap, sentence in zip(["", *parts[1::2]], parts[::2]):
+            before = None if "\n" in gap else before          # a new paragraph is a new subject
             aside = self._ASIDE.match(sentence)
             sentence = sentence[aside.end():] if aside else sentence
             now = self._current if self._current and self._MY_CURRENT.search(sentence) else None
@@ -1174,13 +1231,21 @@ class EmployerCheck:
                 return (p is now and bool(self._MY_CURRENT.search(part))) or \
                     any(_names(part, n) for n in p.names if singular(n) not in target)
             named = [p for p in self._positions if names_it(sentence, p)]
-            if len(named) != 1:
-                continue                        # no employer, or several: the sentence ties nothing to one of them
-            here = named[0]
-            others = self._skills.union(*(p.named_work for p in self._positions if p is not here))
             said = unwished(sentence)
+            if len(named) == 1:
+                here = named[0]
+                tied = self._tied(said, lambda part: names_it(part, here))
+                before = None if self._OWN_TIME.search(sentence) or self._LEFT_IT.search(sentence) else here
+            elif named or before is None or self._leaves(sentence, target):
+                before = None                   # several employers, or none: the sentence ties nothing to one of them
+                continue
+            else:
+                here, tied = before, self._goes_on(said)
+                before = here if tied else None
+                if self._NOT_DONE_THERE.search(sentence):
+                    continue
+            others = self._skills.union(*(p.named_work for p in self._positions if p is not here))
             things = _named_work(said)
-            tied = self._tied(said, lambda part: names_it(part, here))
             # a skills-part term written with its capital names a thing wherever it stands, also first ("Docker images …")
             words = [w for w in dict.fromkeys(_WORD.findall(tied)) if singular(w) in others and singular(w) not in here.words
                      and (singular(w) in things or (w[0].isupper() and singular(w) in self._skills))
@@ -1188,7 +1253,6 @@ class EmployerCheck:
             if words:
                 out.append(", ".join(f"'{w}'" for w in words) + " at " + (" ".join(here.names) or "the current position"))
         return out
-
 
 
 class ImpactCheck:

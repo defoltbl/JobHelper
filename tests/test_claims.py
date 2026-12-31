@@ -1139,6 +1139,82 @@ def test_a_skills_term_first_in_the_sentence_is_named_but_an_ordinary_first_word
     assert check.misplaced("Every Friday at Wide World Importers I tested the Android app by hand.") == [], "'Every' is no skill"
 
 
+@pytest.mark.parametrize("text, note", [
+    ("At Tailspin Toys I kept our Bash tooling tidy. I set up Grafana there.", "'Grafana' at Tailspin Toys"),
+    ("At Tailspin Toys I kept our Bash tooling tidy. These changes used Ansible and Bash.", "'Ansible' at Tailspin Toys"),
+    ("At Tailspin Toys I kept our Bash tooling tidy. I wrote the Bash scripts there. In that role I also used Ansible.",
+     "'Ansible' at Tailspin Toys"),
+    ("At Tailspin Toys I kept our Bash tooling tidy. All of this work relied on Jenkins.", "'Jenkins' at Tailspin Toys"),
+    ("At Tailspin Toys I kept our Bash tooling tidy. In that role I also looked after Kubernetes.", "'Kubernetes' at Tailspin Toys"),
+    ("At Tailspin Toys I kept our Bash tooling tidy. I moved the servers with Terraform at that company.",
+     "'Terraform' at Tailspin Toys"),
+    ("During my time at Tailspin Toys I kept our Bash tooling tidy. I set up Grafana there.", "'Grafana' at Tailspin Toys"),
+])
+def test_a_later_sentence_that_points_back_is_work_at_the_employer_before_it(text, note):
+    """#149: "At Northwind I built an API. I used PostgreSQL there." named the wrong employer with no note, as each
+    sentence was read alone."""
+    assert claims.EmployerCheck(SKILLS_CV).misplaced(text) == [note]
+
+
+@pytest.mark.parametrize("later, why", [
+    ("I kept the Bash scripts short there.", "the CV names it under that employer"),
+    ("I know Terraform and Kubernetes.", "a skill with no tie to the job"),
+    ("I did not use Terraform there.", "not used"),
+    ("I would like to use Terraform there.", "a wish"),
+    ("I learned about Terraform there.", "learning is no work"),
+    ("For this role I bring Terraform.", "the job applied for"),
+    ("In that case Terraform helps me.", "'that case' is no job"),
+    ("Some visitors in that job asked about Terraform.", "not the person's own work"),
+    ("In my free time I built a game. It used Terraform.", "own time comes between"),
+    ("Then I joined a small studio. I used Terraform there.", "another job comes between"),
+    ("At Globex Partners I trained staff. I used Terraform there.", "another employer, one the CV does not name"),
+    ("At Wide World Importers I tested the Android app. I tested it by hand there. Terraform is new to me.", "another employer of the CV"),
+    ("Your team builds in the cloud. It used Terraform early.", "the company written to"),
+    ("Contoso Labs builds in the cloud. It used Terraform early.", "the company written to, by name"),
+    ("I also run a home server. I use Terraform there.", "another activity"),
+    ("My latest project is a budget app. It used Terraform.", "another project, opened with 'My'"),
+    ("My first job was in IT support. I used Terraform there.", "another job, opened with 'My'"),
+    ("Another project is a weather app. It used Terraform.", "another project, with no 'I'"),
+    ("Volunteering at a school came next. I set up Terraform there.", "volunteering, with no 'I'"),
+    ("I also volunteer for the Red Cross. I set up Terraform there.", "a volunteer job"),
+    ("I also spent a summer in a research group. I used Terraform there.", "another place, in words no list knows"),
+    ("Previously I worked in IT support. I wrote Terraform files there.", "an earlier job without its name"),
+    ("Today I am a developer. I write Terraform files there.", "a later job without its name"),
+    ("In the evenings during those two years I kept a game running with Terraform.", "a time says when, not where"),
+    ("I am ready to use Terraform there.", "the future"),
+    ("The platform role interests me. I am confident I can use Terraform in that role.", "the job applied for"),
+    ("I know Terraform and I can get started there quickly.", "a skill, and the future"),
+])
+def test_a_later_sentence_about_something_else_is_no_work_at_the_employer_before_it(later, why):
+    text = "At Tailspin Toys I kept our Bash tooling tidy. " + later
+    assert claims.EmployerCheck(SKILLS_CV).misplaced(text, company="Contoso Labs") == [], why
+
+
+def test_a_new_paragraph_or_two_employers_end_what_there_points_to():
+    check = claims.EmployerCheck(SKILLS_CV)
+    assert check.misplaced("At Tailspin Toys I kept our Bash tooling tidy.\nThese changes used Terraform.") == [], "a new paragraph"
+    assert check.misplaced("After leaving Tailspin Toys I joined a software house. I used Terraform there.") == [], "the next job"
+    assert check.misplaced("From Tailspin Toys I moved to Wide World Importers. I used Terraform there.") == [], "two employers"
+
+
+def test_an_interview_answer_that_points_back_to_an_employer_is_marked():
+    """#149, through the preparation itself: the second sentence of an answer placed a skill at the wrong employer."""
+    prep = interview_prep.Preparation.from_reply({"questions": [{
+        "question": "What did you automate?", "answer": "At Tailspin Toys I kept our Bash tooling tidy. I set up Grafana there.",
+        "kind": "technical", "audience": "technical"}]})
+    prep.mark([], claims.EmployerCheck(SKILLS_CV))
+    assert ["'Grafana' at Tailspin Toys" in note for note in prep.as_dict()["checks"]] == [True]
+
+
+def test_a_long_text_after_an_employer_is_read_at_once():
+    import time
+    check, first = claims.EmployerCheck(SKILLS_CV), "At Tailspin Toys I kept our Bash tooling tidy. "
+    for hostile in ("this " * 40_000, "these a " * 20_000 + "there " * 20_000, "in that a " * 20_000):
+        started = time.perf_counter()
+        check.misplaced(first + hostile)
+        assert time.perf_counter() - started < LINEAR_SECONDS
+
+
 def test_a_skill_named_under_that_employer_learned_there_or_wished_for_is_no_misplaced_work():
     check = claims.EmployerCheck(SKILLS_CV)
     assert check.misplaced("At Tailspin Toys I kept our Bash tooling tidy.") == [], "the CV names it under that employer"
