@@ -124,11 +124,11 @@ def test_a_reply_is_on_its_job_before_its_mail_counts_as_read(isolate_data, monk
     filed = []
     real = agent5_responses._file_reply
 
-    def file_then_fail(msg, result, guess, stats):
+    def file_then_fail(msg, result, guess, stats, jobs):
         if filed:
             raise RuntimeError("the app closed")                  # the second mail: the scan ends here
         filed.append(msg["msg_id"])
-        return real(msg, result, guess, stats)
+        return real(msg, result, guess, stats, jobs)
     monkeypatch.setattr(agent5_responses, "_file_reply", file_then_fail)
     with pytest.raises(RuntimeError):
         agent5_responses.process_inbox(jobs)
@@ -181,6 +181,216 @@ def test_numbered_path_collapses_consecutive_and_numbers_separate():
     ) == "interview #1 → acknowledged → interview #2 → rejection"
     assert agent5_responses._numbered_path(["rejection"]) == "rejection"
     assert agent5_responses._numbered_path([]) == "(no response yet)"
+
+
+def _reply(msg_id, day, stage, job_id="", company="Contoso", role=""):
+    db.upsert_response({"msg_id": msg_id, "received_date": f"{day} 09:00:00 +0000", "from_addr": "hr@contoso.example",
+                        "subject": "News", "job_id": job_id, "company": company, "role": role, "stage": stage})
+
+
+def _two_at_contoso():
+    return [store.new_job(id="tester", company="Contoso", title="Junior Tester", status="rejected", last_update="2026-09-13"),
+            store.new_job(id="analyst", company="Contoso", title="Data Analyst", status="rejected", last_update="2026-10-05")]
+
+
+def test_an_offer_after_a_rejection_counts_once_everywhere(isolate_data):
+    """A company turned you down for one role, then made an offer: the application was "rejected" for ever and no number
+    counted the offer. A meeting after the offer does not undo it."""
+    jobs = _two_at_contoso()
+    _reply("<1>", "Tue, 21 Jul 2026", "rejection", "tester")
+    _reply("<2>", "Mon, 05 Oct 2026", "rejection", "analyst")
+    _reply("<3>", "Wed, 25 Nov 2026", "offer", "tester")
+    agent5_responses.annotate_progress(jobs)
+    assert [j["status"] for j in jobs] == ["offer", "rejected"]
+    _reply("<4>", "Tue, 29 Dec 2026", "interview", "tester")
+    agent5_responses.annotate_progress(jobs)
+    assert [j["status"] for j in jobs] == ["offer", "rejected"]
+    found = agent5_responses.analytics(jobs)
+    assert found["applications_with_offer"] == found["applications_by_status"]["offer"] == 1
+
+
+def test_the_newest_decision_wins_in_any_order_of_reading(isolate_data):
+    jobs = _two_at_contoso()[:1]
+    _reply("<new>", "Wed, 25 Nov 2026", "rejection", "tester")
+    _reply("<old>", "Mon, 02 Nov 2026", "offer", "tester")             # read later, sent earlier: the offer was taken back
+    agent5_responses.annotate_progress(jobs)
+    assert jobs[0]["status"] == "rejected"
+    _reply("<unlinked>", "Mon, 30 Nov 2026", "offer", "", role="Tester II")      # a second row about the same application
+    agent5_responses.annotate_progress(jobs)
+    assert (jobs[0]["status"], jobs[0]["result"]) == ("offer", "offer")
+
+
+def test_an_offer_counts_when_all_replies_are_read_in_one_go(isolate_data):
+    """A first scan stores the rejection, the offer and the meeting after it before any status is looked at."""
+    jobs = _two_at_contoso()[:1]
+    _reply("<1>", "Tue, 21 Jul 2026", "rejection", "tester")
+    _reply("<2>", "Wed, 25 Nov 2026", "offer", "tester")
+    _reply("<3>", "Tue, 29 Dec 2026", "interview", "tester")
+    agent5_responses.annotate_progress(jobs)
+    assert (jobs[0]["status"], jobs[0]["result"]) == ("offer", "interview")
+
+
+def test_a_later_mail_without_a_decision_does_not_bring_an_offer_back(isolate_data):
+    """The date that counts is the decision's own, not the day of the newest mail."""
+    jobs = _two_at_contoso()
+    _reply("<1>", "Wed, 25 Nov 2026", "offer", "tester")
+    jobs[0]["status_by_hand"] = "2026-11-26T10:00:00"                  # you turned it down
+    _reply("<2>", "Sat, 28 Nov 2026", "other", "tester")
+    _reply("<3>", "Mon, 02 Nov 2026", "offer", "analyst")
+    _reply("<4>", "Wed, 25 Nov 2026", "rejection", "analyst")          # they took it back
+    _reply("<5>", "Sat, 28 Nov 2026", "acknowledged", "analyst")
+    jobs[1]["status"] = "offer"                                        # a mailbox is read newest first: the old offer came last
+    agent5_responses.annotate_progress(jobs)
+    assert [j["status"] for j in jobs] == ["rejected", "rejected"]
+
+
+def test_a_mail_without_a_stage_does_not_empty_the_stages(isolate_data):
+    jobs = [store.new_job(id="tester", company="Contoso", title="Junior Tester", status="interview")]
+    _reply("<1>", "Mon, 02 Nov 2026", "interview", "tester")
+    _reply("<2>", "Wed, 25 Nov 2026", "other")                         # a second row about the same application
+    agent5_responses.annotate_progress(jobs)
+    assert (jobs[0]["stages_path"], jobs[0]["result"]) == ("interview", "interview")
+
+
+def test_a_scan_starts_with_the_offers_only(isolate_data, monkeypatch):
+    """One rejection that fits two waiting applications closes one of them in a scan, not both."""
+    jobs = _two_at_contoso()
+    for job in jobs:
+        job["status"] = "waiting"
+    _reply("<1>", "Wed, 25 Nov 2026", "rejection")
+    monkeypatch.setattr(email_client, "fetch_recent", lambda *a, **k: email_client.Fetched([]))
+    agent5_responses.process_inbox(jobs)
+    agent5_responses.annotate_progress(jobs)
+    assert sorted(j["status"] for j in jobs) == ["rejected", "waiting"]
+
+
+def test_an_offer_reopens_only_the_application_it_is_about(isolate_data):
+    """Not one at a company that shares a word of its name, and not a second one at the company when it names no role."""
+    other = [store.new_job(id="racing", company="Redfox Racing", title="Tester", status="rejected")]
+    _reply("<1>", "Wed, 25 Nov 2026", "offer", company="Redfox Hat")
+    agent5_responses.annotate_progress(other)
+    assert other[0]["status"] == "rejected"
+    jobs = _two_at_contoso()
+    _reply("<2>", "Wed, 25 Nov 2026", "offer", "tester", role="Junior Tester")
+    _reply("<3>", "Fri, 04 Dec 2026", "offer", "analyst")              # "your contract", filed there before the fix
+    agent5_responses.annotate_progress(jobs)
+    assert [j["status"] for j in jobs] == ["offer", "rejected"]
+    _reply("<4>", "Mon, 07 Dec 2026", "offer", "analyst", role="Data Analyst")       # a real second offer
+    agent5_responses.annotate_progress(jobs)
+    assert [j["status"] for j in jobs] == ["offer", "offer"]
+
+
+@pytest.mark.parametrize("closed", ["by hand", "by mail"])
+def test_a_closed_offer_does_not_move_to_the_other_application(isolate_data, monkeypatch, closed):
+    """The contract without a role is filed under the other application; it stays about the offer you turned down."""
+    jobs = _two_at_contoso()
+    _reply("<1>", "Wed, 25 Nov 2026", "offer", "tester", role="Junior Tester")
+    _reply("<2>", "Fri, 04 Dec 2026", "offer", "analyst")
+    if closed == "by mail":
+        _reply("<3>", "Thu, 10 Dec 2026", "rejection", "tester")
+    else:
+        agent5_responses.annotate_progress(jobs)
+        assert [j["status"] for j in jobs] == ["offer", "rejected"]
+        jobs[0].update(status="rejected", status_by_hand="2026-12-10T10:00:00")
+    for _time in range(2):
+        agent5_responses.annotate_progress(jobs)
+        _scan(monkeypatch, jobs)
+        assert [j["status"] for j in jobs] == ["rejected", "rejected"]
+
+
+def test_two_offers_without_a_role_are_one_offer(isolate_data):
+    jobs = _two_at_contoso()
+    _reply("<1>", "Fri, 04 Dec 2026", "offer", "analyst")
+    _reply("<2>", "Wed, 25 Nov 2026", "offer", "tester")
+    for _time in range(2):
+        agent5_responses.annotate_progress(jobs)
+        assert [j["status"] for j in jobs] == ["offer", "rejected"]        # the first one
+
+
+def _scan(monkeypatch, jobs, *mails):
+    """One scan of mails given as (day, company, role, stage), newest first as a mailbox gives them."""
+    answers = {f"Mail {n}": {"is_response": True, "stage": stage, "company": company, "role": role, "summary": "x"}
+               for n, (_day, company, role, stage) in enumerate(mails)}
+    monkeypatch.setattr(email_client, "fetch_recent", lambda *a, **k: email_client.Fetched([
+        {"msg_id": f"<{n}>", "date": f"{day} 10:00:00 +0000", "sender": f"hr@{company.split()[0].lower()}.example",
+         "subject": f"Mail {n}", "body": f"Your application at {company} {role}"} for n, (day, company, role, _s) in enumerate(mails)]))
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, *a, **k: answers[re.search(r"Mail \d+", prompt)[0]])
+    agent5_responses.process_inbox(jobs)
+
+
+def test_an_offer_and_its_contract_in_one_scan_are_one_offer(isolate_data, monkeypatch):
+    """The mailbox gives the contract without a role before the offer that names it."""
+    jobs = _two_at_contoso()
+    _scan(monkeypatch, jobs, ("Fri, 04 Dec 2026", "Contoso", "", "offer"), ("Wed, 25 Nov 2026", "Contoso", "Junior Tester", "offer"))
+    agent5_responses.annotate_progress(jobs)
+    assert [j["status"] for j in jobs] == ["offer", "rejected"]
+
+
+def test_a_second_offer_counts_although_its_contract_names_no_role(isolate_data):
+    jobs = _two_at_contoso()
+    jobs[1]["status"] = "offer"
+    _reply("<1>", "Wed, 25 Nov 2026", "offer", "tester", role="Junior Tester")
+    _reply("<2>", "Fri, 04 Dec 2026", "offer", "tester")
+    agent5_responses.annotate_progress(jobs)
+    assert [j["status"] for j in jobs] == ["offer", "offer"]
+
+
+@pytest.mark.parametrize("status", ["rejected", "on_hold"])
+def test_a_scanned_offer_leaves_another_companys_application(isolate_data, monkeypatch, status):
+    jobs = [store.new_job(id="racing", company="Redfox Racing", title="Tester", status=status)]
+    _scan(monkeypatch, jobs, ("Wed, 25 Nov 2026", "Redfox Hat", "Tester", "offer"))
+    assert jobs[0]["status"] == status and db.all_responses()[0]["job_id"] == "racing"        # filed there by the shared word
+
+
+def test_a_scan_does_not_bring_back_an_offer_taken_back(isolate_data, monkeypatch):
+    jobs = _two_at_contoso()[:1]
+    _reply("<old>", "Mon, 02 Nov 2026", "offer", "tester")
+    _reply("<new>", "Wed, 25 Nov 2026", "rejection", role="Junior Tester")       # a second row about the same application
+    _scan(monkeypatch, jobs)
+    assert jobs[0]["status"] == "rejected"
+
+
+def test_a_pasted_reply_without_a_role_takes_the_applications_title(isolate_data, monkeypatch):
+    """So a pasted offer counts beside another one of that company; "(existing application)" is no role to store."""
+    jobs = _two_at_contoso()
+    jobs[1]["status"] = "offer"
+    jobs.append(store.new_job(id="old", company="Fabrikam", title=store.EXISTING_APPLICATION, status="waiting"))
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"is_response": True, "stage": "offer", "company": "", "role": "", "summary": "x"})
+    text = "We are happy to offer you the position. Your contract follows."
+    assert agent5_responses.add_pasted_reply(jobs, "tester", text)["status"] == "offer"
+    agent5_responses.add_pasted_reply(jobs, "old", text + " Welcome.")
+    assert {r["job_id"]: r["role"] for r in db.all_responses()} == {"tester": "Junior Tester", "old": ""}
+
+
+def test_a_pasted_offer_reopens_the_application_you_pasted_it_under(isolate_data, monkeypatch):
+    """You said whose reply it is, also when the text names only a recruiter."""
+    jobs = _two_at_contoso()[:1]
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"is_response": True, "stage": "offer", "company": "Northwind Staffing", "role": "", "summary": "x"})
+    said = agent5_responses.add_pasted_reply(jobs, "tester", "We are happy to offer you the position. Your contract follows.")
+    assert (said["stage"], said["status"], jobs[0]["status"]) == ("offer", "offer", "offer")
+
+
+def test_an_offer_does_not_undo_a_status_you_set_after_it(isolate_data):
+    jobs = _two_at_contoso()[:1]
+    _reply("<1>", "Wed, 25 Nov 2026", "offer", "tester")
+    jobs[0]["status_by_hand"] = "2026-11-26T10:00:00"                  # you turned the offer down
+    agent5_responses.annotate_progress(jobs)
+    assert jobs[0]["status"] == "rejected"
+
+
+def test_a_mail_after_the_offer_that_names_no_role_goes_to_the_offer(isolate_data, monkeypatch):
+    """Saved data from before the fix: the offer is stored, its application still says "rejected". The next mail without a
+    role went to the other, newer rejected application – and would have made a second offer of it."""
+    jobs = _two_at_contoso()
+    _reply("<1>", "Wed, 25 Nov 2026", "offer", "tester")
+    monkeypatch.setattr(email_client, "fetch_recent", lambda *a, **k: email_client.Fetched([
+        {"msg_id": "<2>", "date": "Tue, 29 Dec 2026 10:00:00 +0000", "sender": "hr@contoso.example",
+         "subject": "Welcome to Contoso", "body": "We look forward to your first day."}]))
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"is_response": True, "stage": "offer", "company": "Contoso", "summary": "x"})
+    agent5_responses.process_inbox(jobs)
+    agent5_responses.annotate_progress(jobs)
+    assert {r["msg_id"]: r["job_id"] for r in db.all_responses()} == {"<1>": "tester", "<2>": "tester"}
+    assert [j["status"] for j in jobs] == ["offer", "rejected"]
 
 
 def test_annotate_progress_sets_columns(isolate_data):
@@ -648,13 +858,13 @@ def test_a_status_you_set_yourself_is_not_undone_by_an_older_email(isolate_data)
     # news that is newer than your change counts, like any news
     stats = agent5_responses.ScanStats()
     late = {"msg_id": "<r2@acme>", "date": "Fri, 09 Oct 2026 08:00:00 +0200", "sender": "hr@acme.com", "subject": "Your application", "body": "We chose another candidate."}
-    agent5_responses._file_reply(late, {"is_response": True, "stage": "rejection", "company": "Acme"}, job, stats)
+    agent5_responses._file_reply(late, {"is_response": True, "stage": "rejection", "company": "Acme"}, job, stats, [job])
     assert job["status"] == "rejected" and stats.status_updates == 1
     # an old email read only now (a first scan that looks months back) does not change what you set since
     held = store.new_job(id="b", company="Borg", title="QA", status="offer")
     held["status_by_hand"] = datetime.now().isoformat(timespec="seconds")
     old = {"msg_id": "<old@borg>", "date": "Mon, 01 Jun 2026 10:00:00 +0200", "sender": "hr@borg.com", "subject": "Your application", "body": "Regret to inform you."}
-    agent5_responses._file_reply(old, {"is_response": True, "stage": "rejection", "company": "Borg"}, held, stats)
+    agent5_responses._file_reply(old, {"is_response": True, "stage": "rejection", "company": "Borg"}, held, stats, [held])
     assert held["status"] == "offer" and db.has_response("<old@borg>"), "filed in the history, your status kept"
 
 

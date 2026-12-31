@@ -255,11 +255,13 @@ def test_a_legal_form_never_makes_two_companies_one():
     assert match_job("news@acme.example", "Offer for a limited time", "Only a limited number left.", jobs) is None
 
 
-def test_a_reply_moves_an_application_forward_only_and_a_rejection_from_anywhere():
+def test_a_reply_moves_an_application_forward_only_and_a_decision_from_anywhere():
     from jobhelper.email_client import status_after
     assert status_after("waiting", "interview") == "interview" and status_after("found", "acknowledged") == "waiting"
     assert status_after("interview", "acknowledged") == "" and status_after("interview", "interview") == ""
     assert status_after("offer", "rejection") == "rejected" and status_after("waiting", "other") == ""
+    assert status_after("rejected", "offer") == "offer" and status_after("on_hold", "offer") == "offer"
+    assert status_after("rejected", "interview") == "" and status_after("rejected", "acknowledged") == ""
 
 
 def test_the_import_day_is_not_an_apply_date_for_any_rule():

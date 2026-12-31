@@ -1796,7 +1796,9 @@ the address of an agency.
 *Figure 12.3 – Choosing the application a reply belongs to*
 
 The application the reply moves to follows it in the usual way: an invitation makes it an
-interview, a rejection closes it. The application the reply leaves keeps its status, because
+interview, a rejection closes it. An offer counts even if the company rejected you before. An
+invitation does not open a rejected application again. If the application already has a newer
+offer or rejection, that one counts. The application the reply leaves keeps its status, because
 only you know whether this reply had set it; the green line reminds you to look. To unlink a
 reply that is about none of your applications, select **It belongs to none of my
 applications**.
@@ -1816,7 +1818,7 @@ Figure 12.4 shows outcomes and rejection reasons.
 | Part | What it shows |
 |---|---|
 | The last seven days | What came in this week |
-| Where applications stand | How many are waiting, in interviews, or closed |
+| Where applications stand | How many are waiting, in interviews, with an offer, or closed |
 | Rejection reasons | What reasons the rejections gave, most common first |
 
 > **Tip**

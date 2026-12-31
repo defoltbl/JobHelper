@@ -16,10 +16,10 @@ from datetime import datetime, timedelta
 from email.header import decode_header
 from typing import Any, Callable
 
-from . import config, store, textfmt, trouble
+from . import config, db, store, textfmt, trouble
 
 # Map an extracted stage → an application status. Never move a job backwards
-# (except "rejected", which can apply from any stage).
+# (except a decision: "rejected" and "offer" can apply from any status).
 STAGE_TO_STATUS = {
     "acknowledged": "waiting",   # they confirmed receipt – still awaiting a decision
     "assessment": "interview",
@@ -27,14 +27,37 @@ STAGE_TO_STATUS = {
     "offer": "offer",
     "rejection": "rejected",
 }
+DECISIONS = ("rejected", "offer")
 RANK = {s: i for i, s in enumerate(store.STATUSES)}
 
 
 def status_after(current: str, stage: str) -> str:
     """The status a reply of this stage moves an application to, or '' when it leaves it as it is.
-    Forward only ("interview" never goes back to "waiting"); a rejection applies from any status."""
+    Forward only ("interview" never goes back to "waiting"); a decision applies from any status: a rejection, and an
+    offer too – a company that turned you down for one role can offer you another."""
     new = STAGE_TO_STATUS.get(stage, "")
-    return new if new and (new == "rejected" or RANK.get(new, 0) > RANK.get(current, 0)) else ""
+    return new if new and (new in DECISIONS or RANK.get(new, 0) > RANK.get(current, 0)) else ""
+
+
+def status_from(job: dict[str, Any], reply: dict[str, Any], jobs: list[dict[str, Any]]) -> str:
+    """`status_after` for a reply the app filed by itself ({"stage", "company", "role", "received_date"}). An offer
+    reopens an application that is rejected or on hold only when it is surely that company's. When it names no role and
+    the company made you an offer for another application before it, it is about that one, also when that offer is closed
+    by now. (A reply you file yourself needs neither.)"""
+    new = status_after(job.get("status", "found"), reply.get("stage", ""))
+    if new != "offer" or job.get("status") not in ("rejected", "on_hold"):
+        return new
+    at = job.get("company", "")
+    if reply.get("company") and not surely_same_company(reply["company"], at):
+        return ""
+    if reply.get("role"):
+        return new
+    arrived = db.received_at(reply.get("received_date", ""))
+    offered = {r.get("job_id") for r in db.all_responses()
+               if r.get("stage") == "offer" and db.received_at(r.get("received_date", "")) < arrived}
+    made = any(j is not job and (j.get("status") == "offer" or j["id"] in offered)
+               and surely_same_company(j.get("company", ""), at) for j in jobs)
+    return "" if made else new
 
 
 def _decode(value: str | None) -> str:

@@ -5,6 +5,10 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
+## Unreleased
+
+- **Offers:** an offer now counts even if the same company rejected you before. Such an application stayed "Rejected". A later invitation to a meeting does not change the offer, but a later rejection does.
+
 ## 1.5.2 – 31 December 2026
 
 - **Cover letters, form answers and interview preparation:** the app now also finds work at the wrong employer in the next sentence. That sentence must point back to the employer, for example "At Fabrikam I built an API. I used Docker there."

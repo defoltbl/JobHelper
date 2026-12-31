@@ -12,6 +12,7 @@ role. Two different roles at one company are never merged.
 from __future__ import annotations
 
 import difflib
+from datetime import datetime
 from typing import Any
 
 from . import db, email_client, store
@@ -79,13 +80,25 @@ def _order(a: dict[str, Any], b: dict[str, Any]) -> tuple[dict[str, Any], dict[s
 _RANK = {"waiting": 1, "on_hold": 1, "interview": 2, "offer": 3}
 
 
+def _decided_at(job: dict[str, Any]) -> datetime:
+    """When this record got its rejection or offer: from its newest reply that says so, or by your own hand. The day of
+    its last change when neither is known."""
+    times = [db.received_at(r.get("received_date", "")) for r in db.all_responses()
+             if r.get("job_id") == job["id"] and email_client.STAGE_TO_STATUS.get(r.get("stage", "")) == job["status"]]
+    mine = store.marked_by_hand_at(job)
+    return max(times + ([mine] if mine else []), default=db.received_at(job.get("last_update", "")))
+
+
 def merge(jobs: list[dict[str, Any]], keep_id: str, drop_id: str) -> bool:
     """Fold record `drop_id` into `keep_id`: nothing the dropped record knew is lost."""
     keep, drop = store.find(jobs, keep_id), store.find(jobs, drop_id)
     if not keep or not drop or keep is drop:
         return False
-    # status: a rejection is final; otherwise the furthest stage reached
-    if "rejected" in (keep.get("status"), drop.get("status")):
+    # status: a rejection closes the application, unless the other record has an offer that is as new or newer;
+    # otherwise the furthest stage reached
+    if {keep.get("status"), drop.get("status")} == {"rejected", "offer"}:
+        keep["status"] = max((keep, drop), key=lambda j: (_decided_at(j), j["status"] == "offer"))["status"]
+    elif "rejected" in (keep.get("status"), drop.get("status")):
         keep["status"] = "rejected"
     elif _RANK.get(drop.get("status"), 0) > _RANK.get(keep.get("status"), 0):
         keep["status"] = drop["status"]

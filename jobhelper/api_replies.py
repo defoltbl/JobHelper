@@ -75,7 +75,8 @@ class RepliesService:
     def refile_response(self, msg_id, job_id):
         """File a reply under another application, or under none (job_id ''). The reply itself is not
         changed. The application it moves to follows the reply the usual way (an invitation makes it an
-        interview, a rejection closes it); the one it leaves keeps its status, which only you can judge."""
+        interview, a rejection closes it, an offer reopens it) unless a newer reply decided otherwise; the one it
+        leaves keeps its status, which only you can judge."""
         reply = next((x for x in db.all_responses() if x.get("msg_id") == msg_id), None)
         if not reply:
             return {"ok": False, "msg": "That reply is not on file any more."}
@@ -103,11 +104,11 @@ class RepliesService:
 
         def go(all_jobs, j):
             current = j.get("status", "")
-            new_status = email_client.status_after(current, reply.get("stage", ""))
-            if new_status and new_status != current:
-                moved["from"], moved["to"] = current, new_status
-                j["status"], j["last_update"] = new_status, date.today().isoformat()
-            agent5_responses.annotate_progress(all_jobs)
+            j["status"] = email_client.status_after(current, reply.get("stage", "")) or current
+            agent5_responses.annotate_progress(all_jobs)       # a newer decision still wins over this reply
+            if j["status"] != current:
+                moved["from"], moved["to"] = current, j["status"]
+                j["last_update"] = date.today().isoformat()
         self._editor.change(job_id, go)
         text = f"Filed under {target.get('company', '')} · {target.get('title', '')}."
         if moved:

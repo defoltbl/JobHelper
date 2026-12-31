@@ -139,6 +139,27 @@ def test_a_rejection_wins_and_otherwise_the_furthest_stage(isolate_data):
     assert jobs[0]["status"] == "rejected"
 
 
+@pytest.mark.parametrize("offer, rejection, kept", [
+    ({"status_by_hand": "2026-11-25T10:00:00"}, {"last_update": "2026-07-21"}, "offer"),
+    ({"status_by_hand": "2026-07-01T10:00:00"}, {"status_by_hand": "2026-07-21T10:00:00"}, "rejected"),
+    ({"last_update": "2026-11-25"}, {"last_update": "2026-11-25"}, "offer"),
+])
+def test_two_records_with_an_offer_and_a_rejection_keep_the_newer_one(isolate_data, offer, rejection, kept):
+    """"A rejection is final" lost an offer you had entered yourself, when a second record of the company was merged in."""
+    for keep, drop in ((0, 1), (1, 0)):
+        jobs = [_app("1", "Acme", "Dev", status="offer") | offer, _app("2", "Acme", status="rejected") | rejection]
+        assert merge.merge(jobs, jobs[keep]["id"], jobs[drop]["id"]) and [j["status"] for j in jobs] == [kept]
+
+
+def test_the_mails_date_the_offer_and_the_rejection_of_two_records(isolate_data):
+    for n, (day, kept) in enumerate((("Tue, 21 Jul 2026", "offer"), ("Mon, 30 Nov 2026", "rejected"))):
+        jobs = [_app(f"o{n}", "Acme", "Dev", status="offer"), _app(f"r{n}", "Acme", status="rejected")]
+        for msg, at, stage, job in ((f"<o{n}>", "Wed, 25 Nov 2026", "offer", f"o{n}"), (f"<r{n}>", day, "rejection", f"r{n}")):
+            db.upsert_response({"msg_id": msg, "received_date": f"{at} 09:00:00 +0000", "company": "Acme", "stage": stage, "job_id": job})
+        merge.merge(jobs, f"o{n}", f"r{n}")
+        assert jobs[0]["status"] == kept
+
+
 def test_only_certain_pairs_merge_by_themselves(isolate_data):
     jobs = [_app("1", "CSOB"), _app("2", "ČSOB (KBC)", "Python Engineer"),
             _app("3", "Good Data"), _app("4", "GoodData.AI", "Backend Developer"),
