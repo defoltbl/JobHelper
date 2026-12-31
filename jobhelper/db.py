@@ -36,12 +36,15 @@ CREATE TABLE IF NOT EXISTS responses (
     rejection_category TEXT,       -- normalised bucket
     sentiment          TEXT,       -- positive | neutral | negative
     next_step          TEXT,
-    summary            TEXT
+    summary            TEXT,
+    by_hand            TEXT,       -- '1' when you filed it yourself: the app never files it elsewhere
+    moved_from         TEXT        -- the application the app had filed it under before
 );
 """
 
+PASTED = "added by hand"       # the sender of a reply you pasted in
 _COLUMNS = ("received_date", "from_addr", "subject", "job_id", "company", "role", "stage", "rejection_reason",
-            "rejection_category", "sentiment", "next_step", "summary")      # of `responses`, besides msg_id
+            "rejection_category", "sentiment", "next_step", "summary", "by_hand", "moved_from")      # of `responses`, besides msg_id
 
 REJECTION_CATEGORIES = [
     "experience_insufficient", "skills_mismatch", "position_filled",
@@ -70,6 +73,10 @@ def _connect(write: bool = False):
             conn.deserialize(vault.read_bytes(path))
         conn.row_factory = sqlite3.Row
         conn.executescript(_SCHEMA)  # multiple statements
+        if "by_hand" not in {c["name"] for c in conn.execute("PRAGMA table_info(responses)")}:      # a file of an older version
+            conn.execute("ALTER TABLE responses ADD COLUMN by_hand TEXT DEFAULT ''")
+            conn.execute("ALTER TABLE responses ADD COLUMN moved_from TEXT DEFAULT ''")
+            conn.execute("UPDATE responses SET by_hand = '1' WHERE from_addr = ?", (PASTED,))
         yield conn
         if write:
             conn.commit()
@@ -115,15 +122,16 @@ def has_response(msg_id: str) -> bool:
         return cur.fetchone() is not None
 
 
-def set_response_job(msg_id: str, job_id: str, company: str | None = None) -> bool:
-    """File a stored reply under another application ('' = under none). True if the reply exists.
+def set_response_job(msg_id: str, job_id: str, company: str | None = None, by_hand: bool = False,
+                     moved_from: str | None = None) -> bool:
+    """File a stored reply under another application ('' = under none). True if the reply exists. `by_hand`: you chose it;
+    `moved_from`: the application the app takes it from.
     `company` also corrects the company the reply is listed under (the reader took it from the email,
     which can name the sender's tool instead: a video-call service, a recruiting system)."""
     with _connect(write=True) as conn:
-        if company is None:
-            cur = conn.execute("UPDATE responses SET job_id = ? WHERE msg_id = ?", (job_id or "", msg_id))
-        else:
-            cur = conn.execute("UPDATE responses SET job_id = ?, company = ? WHERE msg_id = ?", (job_id or "", company, msg_id))
+        cur = conn.execute("UPDATE responses SET job_id = ?, by_hand = ?, company = COALESCE(?, company), "
+                           "moved_from = COALESCE(?, moved_from) WHERE msg_id = ?",
+                           (job_id or "", "1" if by_hand else "", company, moved_from, msg_id))
         return cur.rowcount > 0
 
 
@@ -177,6 +185,7 @@ def relink_responses(old_job_id: str, new_job_id: str) -> int:
         return 0
     with _connect(write=True) as conn:
         cur = conn.execute("UPDATE responses SET job_id = ? WHERE job_id = ?", (new_job_id, old_job_id))
+        conn.execute("UPDATE responses SET moved_from = ? WHERE moved_from = ?", (new_job_id, old_job_id))
         return cur.rowcount
 
 

@@ -145,6 +145,7 @@ data/                your data; only the *.example.* files are in git
 | `agent3_letters` | scores (five postings per call), caps, writes the CV and letter |
 | `agent4_tracker` | builds the Excel files |
 | `agent5_responses` | reads replies, files them to applications, analytics |
+| `reply_filing` | which application a stored reply is about, when later mails show more |
 
 ### Around them
 
@@ -364,21 +365,37 @@ data/                your data; only the *.example.* files are in git
   this name at that company. `surely_same_company(a, b)` is the strict rule that groups jobs for a reply: equal
   `norm_company`, or all `company_tokens` of one name are in the other ("Acme" and "Acme Robotics s.r.o." yes, "Red Hat"
   and "Red Bull Racing" no). `match_job` groups jobs with it, so a reply goes to the application and not to a lead with
-  a longer name of the same company; `job_of_company` prefers a surely-same name before `_likelier`. Never compare
+  a longer name of the same company; `job_of_company` takes only a surely-same name, then the role, then `_likelier`. All words are compared
+  through `email_client.words_of`, without accents. Never compare
   by "any shared word": "Accenture Czech Republic" and "PwC Czech Republic" share one. A legal form
   ("spol. s r.o.", "Corp", "LLC", "Limited") is never a word of the name: `email_client.LEGAL_WORDS`
   is the one list, for the company key and for the name words.
 - **A reply moves an application only through `email_client.status_after`**: forward only, a decision (a rejection or
-  an offer) from any status. The scan, the progress check and filing a reply by hand all ask it. Until 1.5.3 "rejected"
-  was final, so a company that rejected one role and later made an offer never counted as an offer. An interview does
-  not reopen a rejection. **The newest decision counts, by the date of its own mail** (`decided_by` in `progress_rows`),
-  never the newest mail: a meeting after an offer changes nothing, and a confirmation does not bring back an offer you
-  turned down. For a reply the app files by itself, `status_from` adds two limits: an offer reopens an
-  application that is rejected or on hold only when it is surely that company's, and an offer with no role belongs to
-  the application that got an offer before it, also when that offer is closed by now. `follow_replies(only="offer")` runs before a scan reads new mail: a mail that names no role goes to the
-  application furthest along, so an offer must be in place first. For the same reason a scan reads its mails oldest
-  first: a contract without a role follows the offer that names it. Merging two records keeps the newer of an offer and
-  a rejection. The Excel report counts offers by status, as the window.
+  an offer) from any status. The scan, the progress check and filing a reply by hand all ask it. Until 1.5.3
+  "rejected" was final, so a company that rejected one role and later made an offer never counted as an offer. An
+  interview does not reopen a rejection. **The newest decision counts, by the date of its own mail** (`decided_by` in
+  `progress_rows`), never the newest mail: a meeting after an offer changes nothing, and a confirmation does not bring
+  back an offer you turned down. For a reply the app files by itself, `status_from` adds two limits: an offer reopens
+  an application that is rejected or on hold only when it is surely that company's, and an offer with no role belongs
+  to the application that got an offer before this one's first offer, also when that offer is closed by now.
+  `follow_replies(only="offer")` runs before a scan reads new mail: a mail that names no role goes to the application
+  furthest along, so an offer must be in place first. For the same reason a scan reads its mails oldest first: a
+  contract without a role follows the offer that names it. Merging two records keeps the newer of an offer and a
+  rejection. The Excel report counts offers by status, as the window.
+- **Which application a stored reply is about: `reply_filing.Filing`, before every pass over the replies.** A mail is
+  filed when it arrives, with what is known then; a later mail can show that it was about another application.
+  `settle` files a reply that has no application (once: the old way asked again at every pass, and one rejection
+  closed one more waiting application each time), then brings the mails about one offer together. A mail moves only
+  when it names no role (`email_client.names_role`), exactly one application of the company has an offer that names
+  its role, and the mail is an offer, or came after its own application was rejected and after the company had written
+  about the one with the offer. A rejection never moves (it could close the offer), and nothing moves to an offer that
+  was withdrawn, or an application you closed, before the mail. **The move is in the database at once, the status in a
+  list that a pass may never save** (a search, `status.py rebuild`): `moved_from` in `responses` says where a mail
+  was, and every pass takes the offer back from an application it left. **What the person filed is theirs:** `by_hand`
+  in `responses`, set by File under… and by a pasted reply, also for "none" (replies filed by hand before that column
+  carry no mark; pasted ones got it). While a scan reads, the sender and the subject win over the company the model
+  names; a word in the text alone ("make") does not. Split a text into words only with `textfmt.words`: `fold` alone
+  glues "Contoso–Junior" together.
 - **Every call to Claude goes through `llm.ask`,** which refuses while `ANTHROPIC_API_KEY` is set, or another setting
   that bills a paid account (`config.PAID_SETTINGS`: a key or token, another address, a cloud provider, a profile). A base URL that is
   only Anthropic's own address (`config.OWN_ADDRESS`) moves nothing, so it does not count (#93). The list follows

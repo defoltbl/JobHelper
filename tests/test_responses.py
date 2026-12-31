@@ -539,7 +539,7 @@ def test_scan_summary_names_invitations_first():
         "Scanned 9 emails · 4 new: 1 invitation, 1 rejection, 2 other."
     assert a5.ScanStats(scanned=5, new_responses=2).summary() == "Scanned 5 emails · 2 new."
     assert a5.ScanStats().summary() == "Scanned 0 emails · 0 new."
-    assert a5.ScanStats(scanned=3, new_responses=1, invites=["Brightline"], dates=["13 Oct 11:30 · BRIGHTLINE"]).summary() == \
+    assert a5.ScanStats(scanned=3, new_responses=1, invites=["Brightline"], dates={"a": "13 Oct 11:30 · BRIGHTLINE"}).summary() == \
         "Scanned 3 emails · 1 new: 1 invitation. Date saved: 13 Oct 11:30 · BRIGHTLINE."
 
 
@@ -853,8 +853,8 @@ def test_a_status_you_set_yourself_is_not_undone_by_an_older_email(isolate_data)
     job["status_by_hand"] = "2026-10-08T09:30:00"
     agent5_responses.annotate_progress([job])
     assert job["status"] == "interview" and job["result"] == "rejection", "the history still shows the rejection; your status stands"
-    assert agent5_responses.set_by_hand_since(job, "Mon, 05 Oct 2026 10:00:00 +0200") and not agent5_responses.set_by_hand_since(job, "Fri, 09 Oct 2026 08:00:00 +0200")
-    assert not agent5_responses.set_by_hand_since({"status_by_hand": "soon"}, "Mon, 05 Oct 2026 10:00:00 +0200") and not agent5_responses.set_by_hand_since({}, "")
+    assert store.set_by_hand_since(job, "Mon, 05 Oct 2026 10:00:00 +0200") and not store.set_by_hand_since(job, "Fri, 09 Oct 2026 08:00:00 +0200")
+    assert not store.set_by_hand_since({"status_by_hand": "soon"}, "Mon, 05 Oct 2026 10:00:00 +0200") and not store.set_by_hand_since({}, "")
     # news that is newer than your change counts, like any news
     stats = agent5_responses.ScanStats()
     late = {"msg_id": "<r2@acme>", "date": "Fri, 09 Oct 2026 08:00:00 +0200", "sender": "hr@acme.com", "subject": "Your application", "body": "We chose another candidate."}

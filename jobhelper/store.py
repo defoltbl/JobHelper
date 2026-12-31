@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Any, Callable
 
-from . import config, vault
+from . import config, db, vault
 
 # Recognised statuses (in rough lifecycle order).
 STATUSES = [
@@ -207,6 +207,14 @@ def marked_by_hand_at(job: dict[str, Any]) -> datetime | None:
         return datetime.fromisoformat(str(job.get("status_by_hand") or "")).astimezone()
     except ValueError:
         return None
+
+
+def set_by_hand_since(job: dict[str, Any], email_date: str) -> bool:
+    """Whether you set this job's status yourself after this email arrived. Then the email does not change it:
+    a rejection from last week must not undo the interview you entered yesterday, on every scan again.
+    An email newer than your change still counts, like any news."""
+    mine = marked_by_hand_at(job)
+    return mine is not None and db.received_at(email_date) <= mine
 
 
 # Titles the app gives a job it knows only by its company: an application imported from your letters, or one a

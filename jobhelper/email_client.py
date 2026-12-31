@@ -50,14 +50,21 @@ def status_from(job: dict[str, Any], reply: dict[str, Any], jobs: list[dict[str,
     at = job.get("company", "")
     if reply.get("company") and not surely_same_company(reply["company"], at):
         return ""
-    if reply.get("role"):
+    if names_role(reply, job):
         return new
-    arrived = db.received_at(reply.get("received_date", ""))
-    offered = {r.get("job_id") for r in db.all_responses()
-               if r.get("stage") == "offer" and db.received_at(r.get("received_date", "")) < arrived}
-    made = any(j is not job and (j.get("status") == "offer" or j["id"] in offered)
+    first = {r["job_id"]: db.received_at(r["received_date"]) for r in db.all_responses() if r["stage"] == "offer"}
+    mine = first.get(job["id"]) or db.received_at(reply.get("received_date", ""))      # newest first, so the oldest stays
+    made = any(j is not job and (j.get("status") == "offer" or j["id"] in first and first[j["id"]] < mine)
                and surely_same_company(j.get("company", ""), at) for j in jobs)
     return "" if made else new
+
+
+def status_of(stages: list[str]) -> str:
+    """The status an application has from these replies alone, oldest first: 'waiting' when none of them moves it on."""
+    status = "waiting"
+    for stage in stages:
+        status = status_after(status, stage) or status
+    return status
 
 
 def _decode(value: str | None) -> str:
@@ -481,9 +488,15 @@ LEGAL_WORDS = {"the", "group", "ltd", "limited", "inc", "incorporated", "corp", 
                "sro", "spol", "sa", "se", "ag", "co", "bv", "nv", "oy", "srl", "spa", "sarl", "pte", "pty", "kft", "zrt"}
 
 
+def words_of(text: str) -> list[str]:
+    """The words of three letters or more of a name, a subject or a mail, in order, as names are compared: without
+    accents, so "Dvořák" and "Dvorak" are one word."""
+    return [w for w in textfmt.words(text) if len(w) >= 3]
+
+
 def company_tokens(company: str) -> set[str]:
     """The words of a company's name that can tell it apart from another (three letters or more, no legal form)."""
-    tokens = re.findall(r"[a-z0-9]{3,}", (company or "").lower())
+    tokens = words_of(company)
     return {t for t in tokens if t not in LEGAL_WORDS and t not in {"and", "czech", "com"}}
 
 
@@ -544,14 +557,20 @@ def norm_company(company: str) -> str:
     return "".join(kept or words)
 
 
-def job_of_company(company: str, jobs: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The tracked job at this company a reply is most likely about: a job surely at this company before one that only
-    shares a word with its name ("Red Bull Racing" for "Red Hat"), then `_likelier` (an application before a lead);
-    None when the name has no word to match by, or no job is at it."""
+def job_of_company(company: str, jobs: list[dict[str, Any]], role: str = "") -> dict[str, Any] | None:
+    """The tracked job surely at this company that a reply is most likely about: the title closest to the role it names,
+    then `_likelier` (an application before a lead). None when the name has no word to match by, or no job is at it: one
+    that only shares a word with the name ("Red Bull Racing" for "Red Hat") is another company's."""
     if not company_tokens(company):
         return None
-    return max((j for j in jobs if same_company(company, j.get("company", ""))),
-               key=lambda j: (surely_same_company(company, j.get("company", "")), _likelier(j)), default=None)
+    return _closest(company, role, [j for j in jobs if surely_same_company(company, j.get("company", ""))])
+
+
+def _closest(company: str, role: str, jobs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Of these jobs, one surely at this company first, then the title closest to the role, then `_likelier`."""
+    wanted = _role_words(role, company)
+    return max(jobs, default=None, key=lambda j: (surely_same_company(company, j.get("company", "")),
+                                                  len(wanted & _role_tokens(j.get("title", ""))), _likelier(j)))
 
 
 def sender_domain(sender: str) -> str:
@@ -604,7 +623,7 @@ def names_tracked_company(sender: str, subject: str, jobs: list[dict[str, Any]])
     A word many companies share ("international", "data", "praha") names nobody: an advert for an
     international conference is not from International SOS. A name made only of such words counts
     when all of it is there. A name too short to be a word ("HP") counts when it is the sender's domain."""
-    words = set(re.findall(r"[a-z0-9]{3,}", f"{sender} {subject}".lower()))
+    words = set(words_of(f"{sender} {subject}"))
     labels = set(sender_domain(sender).split(".")[:-1])
     for job in jobs:
         tokens = company_tokens(job.get("company", ""))
@@ -659,7 +678,18 @@ _ROLE_STOP = {
 
 
 def _role_tokens(text: str) -> set[str]:
-    return {t for t in re.findall(r"[a-z0-9]{3,}", (text or "").lower()) if t not in _ROLE_STOP}
+    return {t for t in words_of(text) if t not in _ROLE_STOP}
+
+
+def _role_words(text: str, company: str) -> set[str]:
+    """The words of a role or a subject that can tell this company's postings apart: its own name is none of them."""
+    return _role_tokens(text) - company_tokens(company)
+
+
+def names_role(reply: dict[str, Any], job: dict[str, Any]) -> bool:
+    """Does this reply say which role it is about, by the role read from it or by this job's title in its subject?"""
+    return bool(str(reply.get("role") or "").strip()
+                or _role_words(reply.get("subject", ""), job.get("company", "")) & _role_tokens(job.get("title", "")))
 
 
 def _likelier(job: dict[str, Any]) -> tuple[int, int, str]:
@@ -684,8 +714,8 @@ def match_job(sender: str, subject: str, body: str, jobs: list[dict[str, Any]]) 
     posting at the same company. For the same company and role, an application comes
     before a lead, then the one furthest along and newest (`_likelier`), wherever it is in the list.
     """
-    strong = set(re.findall(r"[a-z0-9]{3,}", f"{sender} {subject}".lower()))
-    weak = set(re.findall(r"[a-z0-9]{3,}", (body or "")[:1500].lower()))
+    strong = set(words_of(f"{sender} {subject}"))
+    weak = set(words_of((body or "")[:1500]))
     # words of the company's own name are not role words: "Interview with Brightline Robotics" must not
     # pick the company's "Robotics Software Engineer" posting. The sender's address shows the name.
     domain = sender_domain(sender).rsplit(".", 1)[0].replace(".", "")
@@ -723,11 +753,6 @@ def best_job_for_company_role(company: str, subject: str, jobs: list[dict[str, A
     right job: among that company's postings, choose the title closest to the
     subject. Returns None if the company isn't tracked.
     """
-    ctoks = company_tokens(company)
-    if not ctoks:
+    if not company_tokens(company):
         return None
-    cands = [j for j in jobs if same_company(company, j.get("company", ""))]
-    if not cands:
-        return None
-    subj_role = _role_tokens(subject) - ctoks        # the company's own name is not a role word
-    return max(cands, key=lambda j: (len(_role_tokens(j.get("title", "")) & subj_role), _likelier(j)))
+    return _closest(company, subject, [j for j in jobs if same_company(company, j.get("company", ""))])

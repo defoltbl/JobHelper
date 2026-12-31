@@ -1786,6 +1786,10 @@ Sometimes the app files a reply under the wrong application, or under none. This
 when you have two applications at one company. It can also happen when a recruiter writes from
 the address of an agency.
 
+The app corrects one case by itself. Emails about an offer, such as a contract, often name no
+role. When one application has the offer, the app can file these emails under it. The app
+remembers which replies you filed yourself, and never moves them.
+
 1. In **Responses**, select the reply.
 2. Select **File under…** (or **File under another…**). The list of your applications opens
    (Figure 12.3).

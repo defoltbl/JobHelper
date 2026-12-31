@@ -31,7 +31,7 @@ from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import details, email_client, form_answers, mailhosts, places
+from . import details, email_client, form_answers, mailhosts, places, textfmt
 
 MAX_FIELDS = 200
 _MARK = re.compile(r"__([A-Z]+)__")          # where a script takes a value
@@ -2713,14 +2713,14 @@ def _address(url: str) -> str:
 def _named_in(job: dict[str, Any], text: str) -> bool:
     """Whether the company of a job is named in these words: the whole name, in order ("good data" or "gooddata")."""
     kept = email_client.company_tokens(job.get("company", ""))
-    name = [w for w in re.findall(r"[a-z0-9]{3,}", str(job.get("company") or "").lower()) if w in kept]
+    name = [w for w in email_client.words_of(job.get("company", "")) if w in kept]
     if not set(name) - email_client.GENERIC_COMPANY_WORDS:
         return False                                # a name made of words many companies share names nobody
     return bool(re.search(rf"\b(?:{' '.join(name)}|{''.join(name)})\b", text))
 
 
 def _plain(text: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9]+", str(text or "").lower()))
+    return " ".join(textfmt.words(text))
 
 
 def match_job(jobs: list[dict[str, Any]], url: str, title: str, came_from: str = "", text: str = "", opened: str = "") -> str:
