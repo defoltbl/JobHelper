@@ -9,7 +9,9 @@ and beside it each answer as it arrives (result.answers.jsonl). A run that a lim
 stop goes on from there with the same command: an answer is never asked for twice while prompts, set and model are the
 same. One call that fails (no answer in time, an error) counts as an unusable answer.
 
-    env -u ANTHROPIC_API_KEY python scripts/letter_fact_evals.py --real-calls [--prep] [--repeats 3] [--out result.json]
+    env -u ANTHROPIC_API_KEY python scripts/letter_fact_evals.py --real-calls [--prep] [--batch p202] [--repeats 3] [--out result.json]
+
+--batch asks only for the cases of one batch: the fresh one decides alone, so a run need not pay for the spent ones.
 
 The gate (the owner's decisions of 24 and 25 Dec; the numbers are named below): the run is decided by the FRESH held-out
 batch. A batch is the prefix of the case id ("h173"); each round adds a new blind batch with a higher number from another
@@ -63,6 +65,11 @@ ENOUGH_NEGATIVES = 20
 def load_cases(fixture: Path | None = None) -> tuple[dict, list[dict]]:
     data = json.loads((fixture or FIXTURE).read_text(encoding="utf-8"))
     return data["people"], data["cases"]
+
+
+def batch_of(case: dict) -> str:
+    """The batch of a case, the prefix of its id ("h173-02" -> "h173")."""
+    return case["id"].split("-")[0]
 
 
 def words_of(text: str) -> list[str]:
@@ -215,9 +222,10 @@ class EvalRun:
         self.unusable = 0
         self.failed: list[str] = []
         self.batches: dict[str, Batch] = {}
+        self.newer: list[str] = []           # newer batches this run leaves out: then its own are spent and decide nothing
 
     def _batch(self, case: dict) -> Batch:
-        name = case["id"].split("-")[0]
+        name = batch_of(case)
         return self.batches.setdefault(name, Batch(name, self.repeats, self.floors))
 
     def add(self, case: dict, answer: dict, repeat: int = 0) -> None:
@@ -301,6 +309,8 @@ class EvalRun:
     def gate_failures(self) -> list[str]:
         if not self.batches:
             return ["no cases: the run has nothing to judge"]
+        if self.newer:
+            return [f"not judged: {', '.join(self.batches)} is spent, {', '.join(self.newer)} is newer (regression only)"]
         fresh, tied = self.fresh(), self.tied()
         if fresh:
             out = fresh.gate_failures()
@@ -328,7 +338,9 @@ class EvalRun:
             found, expected, alarms, negatives = batch.row()
             lines.append(f"  {name}: {found}/{expected}, {alarms}/{negatives}, {sum(batch.unusable_per_run)}/{negatives}")
         fresh, tied = self.fresh(), self.tied()
-        if fresh:
+        if self.newer:
+            lines += self.gate_failures()
+        elif fresh:
             older = ", ".join(b.name for b in self.older()) or "none"
             lines.append(f"Gate decided by the fresh batch {fresh.name}; spent, regression only: {older}")
             lines.append(f"Recall of the fresh batch {fresh.name} (the gate):")
@@ -453,12 +465,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--real-calls", action="store_true", help="really ask Claude (one call per case and repeat)")
     parser.add_argument("--prep", action="store_true", help="the check of interview preparations instead of letters")
+    parser.add_argument("--batch", help="only the cases of this batch, such as p202 (default: every batch)")
     parser.add_argument("--repeats", type=int, default=1, help="how often to run the whole set (default 1)")
     parser.add_argument("--out", help="write the result (JSON) to this file; by default nothing is written")
     args = parser.parse_args(argv)
     if args.repeats < 1:
         parser.error("--repeats must be 1 or more")
     people, cases = load_cases(PREP_FIXTURE if args.prep else FIXTURE)
+    newer = []                           # the batches of the set that came after the one asked for
+    if args.batch is not None:
+        names = sorted({batch_of(c) for c in cases})
+        cases = [c for c in cases if batch_of(c) == args.batch]
+        if not cases:
+            parser.error(f"--batch {args.batch} is not in the set: {', '.join(names)}")
+        newer = [n for n in names if Batch(n, 1).number > Batch(args.batch, 1).number]
     calls = len(cases) * args.repeats
     if not args.real_calls:
         print(f"Refused: this run makes {calls} real Claude calls ({len(cases)} cases x {args.repeats}). "
@@ -507,6 +527,7 @@ def main(argv: list[str] | None = None) -> int:
     except (*asker.stops, TooManyFailed) as stop:
         print(f"Stopped: {stop}" + (" The answers so far are kept: the same command goes on from there." if answers else ""))
         return 1
+    run.newer = newer
     for line in run.report_lines():
         print(line)
     print("Failed cases:" if run.failed else "No failed case.")

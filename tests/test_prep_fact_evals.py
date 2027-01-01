@@ -46,7 +46,7 @@ def test_a_case_gives_exactly_its_expected_details_with_their_part(monkeypatch, 
 def test_right_answers_to_the_batch_pass_the_gate_and_wrong_ones_do_not():
     script = runner()
     right = script.run_all(SET["people"], CASES, 3, lambda case, person: {"ok": True, "items": case["expect"]}, script.PREP_RECALL)
-    assert right.fresh().name == "p201" and right.fresh().lacks() == [] and right.gate_failures() == []
+    assert right.fresh().name == "p202" and right.fresh().lacks() == [] and right.gate_failures() == []
     wrong = script.run_all(SET["people"], CASES, 3, lambda case, person: {"ok": True, "items": []}, script.PREP_RECALL)
     assert {line.split("recall ")[1].split()[0] for line in wrong.gate_failures()} == set(PrepFactCheck.KINDS)
 
@@ -64,3 +64,33 @@ def test_the_runner_asks_the_preparations_check_with_the_persons_details(monkeyp
     assert len(seen) == len(CASES) and {tag for _prompt, tag in seen} == {"prep_facts"}
     first = SET["people"][CASES[0]["person"]]
     assert first["cv"].strip() in seen[0][0] and (not first["details"] or first["details"].strip() in seen[0][0])
+
+
+def test_the_runner_asks_only_for_the_batch_it_is_told(monkeypatch, tmp_path, capsys):
+    """A spent batch decides nothing: a run need not pay for it."""
+    asked = []
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: asked.append(prompt) or {"items": []})
+    fresh = [c for c in CASES if runner().batch_of(c) == "p202"]
+    assert runner().main(["--prep", "--batch", "p202"]) == 2 and not asked
+    assert f"{len(fresh)} real Claude calls" in capsys.readouterr().out
+    runner().main(["--prep", "--batch", "p202", "--real-calls", "--out", str(tmp_path / "out.json")])
+    saved = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    assert len(asked) == len(fresh) and set(saved["batches"]) == {"p202"}
+
+
+@pytest.mark.parametrize("name", ["p2", ""])       # "" is a shell variable that was not set: never the whole set
+def test_a_batch_that_is_not_there_is_refused_by_name(name, capsys):
+    with pytest.raises(SystemExit):
+        runner().main(["--prep", "--batch", name])
+    assert f"--batch {name} is not in the set: p201, p202" in capsys.readouterr().err
+
+
+def test_a_spent_batch_alone_never_passes_the_gate(monkeypatch, tmp_path, capsys):
+    """Its right answers say nothing about a prompt that was changed after them."""
+    answers = iter([{"items": [{**e, "why": "x"} for e in c["expect"]]} for c in CASES if runner().batch_of(c) == "p201"])
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: next(answers))
+    assert runner().main(["--prep", "--batch", "p201", "--real-calls", "--out", str(tmp_path / "out.json")]) == 1
+    assert "not judged: p201 is spent, p202 is newer" in capsys.readouterr().out
+    assert "not judged" in json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["gate_failures"][0]
