@@ -184,7 +184,7 @@ Dialog {
                         color: on ? theme.accent : (gMa.containsMouse ? theme.surface2 : theme.inset)
                         border.width: 1; border.color: on ? win.clearOf(theme.line) : theme.line
                         Behavior on color { ColorAnimation { duration: 140 } }
-                        Text { id: gT; anchors.centerIn: parent; font.pixelSize: 11; font.bold: parent.on
+                        PlainText { id: gT; anchors.centerIn: parent; font.pixelSize: 11; font.bold: parent.on
                             color: parent.on ? theme.accentInk : theme.soft
                             text: (modelData.all ? "all" : modelData.key.replace(/_/g, " ")) + "  " + modelData.n }
                         MouseArea { id: gMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -199,7 +199,7 @@ Dialog {
             visible: tableDialog.excelKey === "leads" && (tableDialog.staleRows.length > 0 || tableDialog.staleNote !== "" || tableDialog.shelvedCount > 0)
             Layout.fillWidth: true; Layout.leftMargin: 16; Layout.rightMargin: 16; Layout.bottomMargin: 12; spacing: 6
             RowLayout { Layout.fillWidth: true; spacing: 8; visible: tableDialog.staleRows.length > 0
-                Text { objectName: "staleBarText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12
+                PlainText { objectName: "staleBarText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12
                     text: tableDialog.confirmStale
                           ? "Move the letter and CV the app wrote for " + (tableDialog.staleRows.length === 1 ? "this job" : "these " + tableDialog.staleRows.length + " jobs")
                             + " to an encrypted backup? The jobs stay in the list. A letter of your own is never moved."
@@ -214,21 +214,21 @@ Dialog {
             Flickable { visible: tableDialog.confirmStale && tableDialog.staleRows.length > 0
                 Layout.fillWidth: true; implicitHeight: Math.min(staleNames.implicitHeight, 112); contentHeight: staleNames.implicitHeight
                 clip: true; boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: ScrollBar {}
-                Text { id: staleNames; objectName: "staleNames"; textFormat: Text.PlainText; width: parent.width - 12; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12; lineHeight: 1.25
+                PlainText { id: staleNames; objectName: "staleNames"; width: parent.width - 12; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12; lineHeight: 1.25
                     text: tableDialog.staleRows.map(function (r) { return r.score + "   " + r.title + "  ·  " + r.company; }).join("\n") } }
             // the last batch moved to the backup can be put back for a week
             RowLayout { objectName: "undoRow"; Layout.fillWidth: true; spacing: 8; visible: tableDialog.shelvedCount > 0 && !tableDialog.confirmStale
-                Text { objectName: "undoText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                PlainText { objectName: "undoText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                     text: "Documents of " + tableDialog.staleWord(tableDialog.shelvedCount) + " were moved to the backup on "
                           + tableDialog.dayTime(tableDialog.lastShelved.when) + "." }
                 SmallButton { objectName: "putBack"; text: "Put them back"; onClicked: tableDialog.putBack() } }
-            Text { objectName: "staleNote"; visible: tableDialog.staleNote !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+            PlainText { objectName: "staleNote"; visible: tableDialog.staleNote !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                 font.pixelSize: 12; font.bold: tableDialog.staleBad; color: tableDialog.staleBad ? theme.crit : theme.good; text: tableDialog.staleNote }
             // what could not be done, job by job, each with its own reason
             Flickable { visible: tableDialog.staleFailed.length > 0 && tableDialog.staleNote !== ""
                 Layout.fillWidth: true; implicitHeight: Math.min(failedList.implicitHeight, 112); contentHeight: failedList.implicitHeight
                 clip: true; boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: ScrollBar {}
-                Text { id: failedList; objectName: "staleFailed"; textFormat: Text.PlainText; width: parent.width - 12; wrapMode: Text.WordWrap
+                PlainText { id: failedList; objectName: "staleFailed"; width: parent.width - 12; wrapMode: Text.WordWrap
                     color: theme.crit; font.pixelSize: 12; lineHeight: 1.25
                     text: tableDialog.staleFailed.map(function (f) { return f.title + "  ·  " + f.company + ": " + f.why; }).join("\n") } }
         }
@@ -250,19 +250,19 @@ Dialog {
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 10
                     ColumnLayout { visible: modelData.value !== ""; spacing: 0; Layout.preferredWidth: tableDialog.anyWas ? 42 : 28
-                        Text { text: modelData.value; color: theme.ink; font.pixelSize: 14; font.bold: true }
+                        PlainText { text: modelData.value; color: theme.ink; font.pixelSize: 14; font.bold: true }
                         // the score it had before it was scored again
-                        Text { visible: !!modelData.was; text: modelData.was || ""; color: theme.faint; font.pixelSize: 10 } }
+                        PlainText { visible: !!modelData.was; text: modelData.was || ""; color: theme.faint; font.pixelSize: 10 } }
                     ColumnLayout { id: rowWords; spacing: 1; Layout.fillWidth: true
-                        Text { text: modelData.primary; color: modelData.heading === true ? theme.accent : theme.ink
+                        PlainText { text: modelData.primary; color: modelData.heading === true ? theme.accent : theme.ink
                             font.pixelSize: 13; font.bold: modelData.heading === true; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Text { visible: modelData.secondary !== ""; text: modelData.secondary; color: theme.faint; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap } }
+                        PlainText { visible: modelData.secondary !== ""; text: modelData.secondary; color: theme.faint; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap } }
                     Rectangle { visible: !!modelData.flag; radius: 999; implicitHeight: 20; implicitWidth: flT.width + 16
                         color: theme.warnbg
-                        Text { id: flT; anchors.centerIn: parent; text: modelData.flag || ""; color: theme.warn; font.pixelSize: 11; font.bold: true } }
+                        PlainText { id: flT; anchors.centerIn: parent; text: modelData.flag || ""; color: theme.warn; font.pixelSize: 11; font.bold: true } }
                     Rectangle { visible: modelData.badge !== ""; radius: 999; implicitHeight: 20; implicitWidth: bt.width + 16
                         color: win.badgeBg(modelData.badge)
-                        Text { id: bt; anchors.centerIn: parent; text: modelData.badge; color: win.badgeColor(modelData.badge); font.pixelSize: 11; font.bold: true } }
+                        PlainText { id: bt; anchors.centerIn: parent; text: modelData.badge; color: win.badgeColor(modelData.badge); font.pixelSize: 11; font.bold: true } }
                     Repeater {
                         model: modelData.actions
                         SmallButton {
@@ -298,13 +298,13 @@ Dialog {
                 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: theme.line; opacity: 0.5 }
             }
-            footer: Text { visible: listView.count > 0 && (!!listView.model[0].id || !!listView.model[0].rid)
+            footer: PlainText { visible: listView.count > 0 && (!!listView.model[0].id || !!listView.model[0].rid)
                 width: listView.width; height: Math.max(34, implicitHeight + 8); wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 text: listView.count > 0 && listView.model[0].rid ? "Click a row to read the whole reply."
                                                                   : "Click a row for the description, score explanation and keywords."
                 color: theme.faint; font.pixelSize: 11 }
-            Text { anchors.centerIn: parent; visible: listView.count === 0
+            PlainText { anchors.centerIn: parent; visible: listView.count === 0
                 text: tableDialog.allRows.length > 0 ? "Nothing matches. Clear the search or pick another filter." : "Nothing here yet."; color: theme.faint; font.pixelSize: 13 }
         }
     }

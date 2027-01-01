@@ -26,17 +26,17 @@ Rectangle {
         height: Math.max(statusScroll.height - 32, implicitHeight); spacing: 12
         RowLayout { spacing: 9
             Rectangle { implicitWidth: 34; implicitHeight: 34; radius: 9; color: theme.infobg
-                Text { anchors.centerIn: parent; text: "✶"; color: theme.a1; font.pixelSize: 16 } }
+                PlainText { anchors.centerIn: parent; text: "✶"; color: theme.a1; font.pixelSize: 16 } }
             ColumnLayout { spacing: 0
-                Text { text: "Claude · " + (usageData.model || ""); color: theme.ink; font.pixelSize: 14; font.bold: true }
-                Text { text: connData.paid_api ? "PAID API – unset the key" : "subscription · not paid API"
+                PlainText { text: "Claude · " + (usageData.model || ""); color: theme.ink; font.pixelSize: 14; font.bold: true }
+                PlainText { text: connData.paid_api ? "PAID API – unset the key" : "subscription · not paid API"
                     color: theme.faint; font.pixelSize: 11 } }
         }
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "USAGE LEFT"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
+            PlainText { text: "USAGE LEFT"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
             Item { Layout.fillWidth: true }
-            Text {
+            PlainText {
                 text: win.usageBusy ? "↻ checking…" : "↻ refresh"
                 color: win.usageBusy ? theme.faint : theme.accent; font.pixelSize: 11; font.bold: true
                 MouseArea { anchors.fill: parent; enabled: !win.usageBusy; cursorShape: Qt.PointingHandCursor
@@ -52,9 +52,9 @@ Rectangle {
             ]
             ColumnLayout { Layout.fillWidth: true; spacing: 5
                 RowLayout { Layout.fillWidth: true
-                    Text { text: modelData.label + " window"; color: theme.soft; font.pixelSize: 12 }
+                    PlainText { text: modelData.label + " window"; color: theme.soft; font.pixelSize: 12 }
                     Item { Layout.fillWidth: true }
-                    Text { objectName: "usageLeft_" + modelData.key; font.pixelSize: 11
+                    PlainText { objectName: "usageLeft_" + modelData.key; font.pixelSize: 11
                         color: modelData.used >= 100 ? theme.crit : theme.soft; font.bold: modelData.used >= 100
                         text: modelData.used === undefined || modelData.used === null ? theme.noValue : Math.max(0, 100 - modelData.used) + "% left" } }
                 // the bar is what is LEFT, as the card's title says: full when nothing is used, empty when it is used up
@@ -69,7 +69,7 @@ Rectangle {
                 // each window's own reset time, on its own line so the card keeps its width; while the weekly window
                 // is used up, the 5-hour one also says when it comes back with it; for a number Claude reported long
                 // ago, when that was (it reports only with an answer). After a reset the card asks again at once.
-                Text { objectName: "usageResets_" + modelData.key; visible: text !== ""
+                PlainText { objectName: "usageResets_" + modelData.key; visible: text !== ""
                     Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; wrapMode: Text.Wrap
                     color: modelData.used >= 100 || modelData.heldUntil ? theme.crit : theme.soft; font.pixelSize: 10
                     text: [modelData.resets ? "resets " + modelData.resets : "",
@@ -81,7 +81,7 @@ Rectangle {
         Rectangle { Layout.fillWidth: true; radius: 12; color: theme.surface2; border.color: theme.line; border.width: 1
             implicitHeight: lrCol.implicitHeight + 26
             ColumnLayout { id: lrCol; anchors.fill: parent; anchors.margins: 13; spacing: 6
-                Text { text: "LAST RUN"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
+                PlainText { text: "LAST RUN"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
                 Repeater {
                     model: [ { k: "When", v: lastRunData.when || theme.noValue },
                              { k: "Found", v: lastRunData.found || theme.noValue },
@@ -100,8 +100,8 @@ Rectangle {
                     // the value takes the space that is left and shortens itself, so a
                     // long value can never run out of the card
                     RowLayout { Layout.fillWidth: true; spacing: 8
-                        Text { text: modelData.k; color: theme.soft; font.pixelSize: 12 }
-                        Text { objectName: "lastRunValue"; text: modelData.v; font.pixelSize: 12; font.bold: true
+                        PlainText { text: modelData.k; color: theme.soft; font.pixelSize: 12 }
+                        PlainText { objectName: "lastRunValue"; text: modelData.v; font.pixelSize: 12; font.bold: true
                             color: modelData.view ? theme.accent : theme.ink
                             Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; wrapMode: Text.Wrap }
                         TapHandler { enabled: !!modelData.view; onTapped: win.openView(modelData.view) }
@@ -114,15 +114,15 @@ Rectangle {
             Layout.fillWidth: true; radius: 12; color: theme.surface2; border.color: theme.a2; border.width: 1
             implicitHeight: upCol.implicitHeight + 26
             ColumnLayout { id: upCol; anchors.fill: parent; anchors.margins: 13; spacing: 7
-                Text { text: "COMING UP"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
+                PlainText { text: "COMING UP"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
                 Repeater {
                     model: win.upcomingData
                     ColumnLayout { Layout.fillWidth: true; spacing: 0
-                        Text { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; font.bold: true
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; font.bold: true
                             color: modelData.days <= 1 ? theme.warn : theme.ink
                             text: modelData.label.charAt(0).toUpperCase() + modelData.label.slice(1)
                                   + (modelData.time ? " · " + modelData.time : "") + " · " + modelData.kind }
-                        Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 11
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 11
                             text: (modelData.company || modelData.title) + "  ·  " + modelData.date }
                         TapHandler { onTapped: detailDialog.show(modelData.id) }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -136,18 +136,18 @@ Rectangle {
             implicitHeight: wkCol.implicitHeight + 26
             ColumnLayout { id: wkCol; anchors.fill: parent; anchors.margins: 13; spacing: 8
                 RowLayout { Layout.fillWidth: true
-                    Text { text: "🗓️ Weekly run"; color: theme.ink; font.pixelSize: 12 }
+                    PlainText { text: "🗓️ Weekly run"; color: theme.ink; font.pixelSize: 12 }
                     Item { Layout.fillWidth: true }
                     Rectangle { radius: 999; implicitHeight: 22; implicitWidth: wkt.width + 16
                         color: schedData.enabled ? theme.goodbg : theme.inset
-                        Text { id: wkt; anchors.centerIn: parent
+                        PlainText { id: wkt; anchors.centerIn: parent
                             text: schedData.label || "Off"
                             color: schedData.enabled ? theme.good : theme.faint; font.pixelSize: 11; font.bold: true } } }
                 RowLayout { Layout.fillWidth: true
-                    Text { text: "Model"; color: theme.soft; font.pixelSize: 12 }
+                    PlainText { text: "Model"; color: theme.soft; font.pixelSize: 12 }
                     Item { Layout.fillWidth: true }
-                    Text { text: usageData.model || theme.noValue; color: theme.ink; font.pixelSize: 12; font.bold: true } }
-                Text { text: "click to change →"; color: theme.accent; font.pixelSize: 10; font.bold: true }
+                    PlainText { text: usageData.model || theme.noValue; color: theme.ink; font.pixelSize: 12; font.bold: true } }
+                PlainText { text: "click to change →"; color: theme.accent; font.pixelSize: 10; font.bold: true }
             }
             MouseArea { id: wkMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: schedDialog.open() }

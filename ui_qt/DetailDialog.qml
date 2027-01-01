@@ -416,11 +416,11 @@ Dialog {
                 implicitWidth: 46; implicitHeight: 46; radius: 12
                 color: win.badgeBg(detailDialog.job.tier || ""); border.width: 1
                 border.color: win.badgeColor(detailDialog.job.tier || "")
-                Text { anchors.centerIn: parent; text: "" + detailDialog.job.score
+                PlainText { anchors.centerIn: parent; text: "" + detailDialog.job.score
                     color: win.badgeColor(detailDialog.job.tier || ""); font.pixelSize: 17; font.bold: true } }
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { objectName: "detailTitle"; text: detailDialog.job.title || "" }
-                Text { color: theme.soft; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
+                PlainText { color: theme.soft; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
                     text: (detailDialog.job.company || "") + (detailDialog.job.location ? "  ·  " + detailDialog.job.location : "") } }
             CloseButton { Layout.alignment: Qt.AlignTop; onClicked: detailDialog.tryClose() }
         }
@@ -428,7 +428,7 @@ Dialog {
         Rectangle { objectName: "reviewBar"; visible: detailDialog.reviewing; Layout.fillWidth: true; color: theme.infobg
             implicitHeight: reviewRow.implicitHeight + 14
             RowLayout { id: reviewRow; anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
-                Text { objectName: "reviewWhere"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12
+                PlainText { objectName: "reviewWhere"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12
                     text: "Reviewing " + (detailDialog.reviewAt + 1) + " of " + detailDialog.reviewQueue.length + " left"
                           + (detailDialog.reviewDone > 0 ? " · " + detailDialog.reviewDone + " decided" : "")
                           + (detailDialog.reviewNote !== "" ? " · " + detailDialog.reviewNote : "")
@@ -470,54 +470,54 @@ Dialog {
                     visible: detailDialog.job.is_lead === true && (!!detailDialog.job.cv || !!detailDialog.job.letter)
                     border.color: theme.accent
                     // what the adapted CV states that your own CV does not: the posting's words, a name, a figure
-                    Text { objectName: "cvCheck"; visible: (detailDialog.job.cv_check || []).length > 0
+                    PlainText { objectName: "cvCheck"; visible: (detailDialog.job.cv_check || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12; font.bold: true
                         text: "Check your adapted CV before you send it. It speaks of " + (detailDialog.job.cv_check || []).join(", ")
                               + ", which your own CV does not mention. Keep it only if it is true of you; Compare CV shows where it stands." }
-                    Text { objectName: "letterCheck"; visible: (detailDialog.job.letter_check || []).length > 0
+                    PlainText { objectName: "letterCheck"; visible: (detailDialog.job.letter_check || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12; font.bold: true
                         text: "Check your cover letter before you send it. It says you have done something with " + (detailDialog.job.letter_check || []).join(", ")
                               + ", which " + ((detailDialog.job.letter_check || []).length === 1 ? "is a term" : "are terms")
                               + " of the posting that your own CV does not mention. Keep it only if it is true of you; Edit letter lets you change the sentence." }
                     // why Edit letter is not offered for a letter the app wrote, and what to add to the CV (#64)
-                    Text { objectName: "letterNoEdit"; visible: (detailDialog.job.letter_no_edit || "") !== ""
+                    PlainText { objectName: "letterNoEdit"; visible: (detailDialog.job.letter_no_edit || "") !== ""
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12
                         text: detailDialog.job.letter_no_edit || "" }
                     // a skill the adapted CV had to leave out to fit on one page (never cut without a word)
-                    Text { objectName: "cvLeftOut"; visible: (detailDialog.job.cv_left_out || []).length > 0
+                    PlainText { objectName: "cvLeftOut"; visible: (detailDialog.job.cv_left_out || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; color: theme.warn; font.pixelSize: 12; font.bold: true
                         text: "Your adapted CV leaves out " + (detailDialog.job.cv_left_out || []).join(", ")
                               + " so that it fits on one page. If a skill matters for this job, add it back in Word." }
                     // work the letter puts at an employer where your CV does not show it
-                    Text { objectName: "letterMisplaced"; visible: (detailDialog.job.letter_misplaced || []).length > 0
+                    PlainText { objectName: "letterMisplaced"; visible: (detailDialog.job.letter_misplaced || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; color: theme.warn; font.pixelSize: 12; font.bold: true
                         text: "Check your cover letter before you send it. It puts work at an employer where your CV does not show it: "
                               + (detailDialog.job.letter_misplaced || []).join("; ")
                               + ". Keep each piece of work with the job where you did it; Edit letter lets you change the sentence." }
                     // a result of your work the letter states that your CV and your notes do not show (#149)
-                    Text { objectName: "letterImpact"; visible: (detailDialog.job.letter_impact || []).length > 0
+                    PlainText { objectName: "letterImpact"; visible: (detailDialog.job.letter_impact || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; color: theme.warn; font.pixelSize: 12; font.bold: true
                         text: "Check your cover letter before you send it. It states results your CV does not show: "
                               + (detailDialog.job.letter_impact || []).join("; ")
                               + ". Keep a result only if it is true; Edit letter lets you change the sentence." }
                     // a sentence the app took out of the letter because your CV and notes do not show it (#113): never silent
-                    Text { objectName: "letterCut"; visible: (detailDialog.job.letter_cut || []).length > 0
+                    PlainText { objectName: "letterCut"; visible: (detailDialog.job.letter_cut || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; color: theme.warn; font.pixelSize: 12; font.bold: true
                         text: "The app took out of your cover letter: " + (detailDialog.job.letter_cut || []).join("; ")
                               + ". A letter never claims what your CV and your notes do not show, and never names what you lack. If a skill is true of you, add it under More about your work in About you, and the next letter can say it." }
                     // an employer the letter names that neither your CV nor the posting gives: its own line (#63)
-                    Text { objectName: "letterInvented"; visible: (detailDialog.job.letter_invented || []).length > 0
+                    PlainText { objectName: "letterInvented"; visible: (detailDialog.job.letter_invented || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; color: theme.warn; font.pixelSize: 12; font.bold: true
                         readonly property var names: detailDialog.job.letter_invented || []
                         text: "Check your cover letter before you send it. It names " + names.join("; ")
                               + " as a place of your work, but your CV does not name " + (names.length > 1 ? "them" : "it") + ". Edit letter lets you change the sentence." }
                     // Claude's check of the letter against your CV and notes (#149): its heading and one line per detail, or the
                     // calm "could not compare" line alone; quotes of the letter are plain text, never markup
-                    Text { objectName: "letterFacts"; visible: (detailDialog.job.letter_facts || []).length > 0
-                        Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; textFormat: Text.PlainText
+                    PlainText { objectName: "letterFacts"; visible: (detailDialog.job.letter_facts || []).length > 0
+                        Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         color: theme.warn; font.pixelSize: 12; font.bold: (detailDialog.job.letter_facts || []).length > 1
                         text: (detailDialog.job.letter_facts || []).join("\n") }
-                    Text { objectName: "letterFigures"; visible: (detailDialog.job.letter_figures || []).length > 0
+                    PlainText { objectName: "letterFigures"; visible: (detailDialog.job.letter_figures || []).length > 0
                         Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; color: theme.warn; font.pixelSize: 12; font.bold: true
                         text: "Check the figures in your cover letter: " + (detailDialog.job.letter_figures || []).join(", ")
                               + ". Your CV and your own notes do not give them. Keep a figure only if it is true; Edit letter lets you change it." }
@@ -527,8 +527,8 @@ Dialog {
                             readonly property bool ticked: (detailDialog.job.apply_steps || []).indexOf(modelData.key) >= 0
                             Rectangle { implicitWidth: 20; implicitHeight: 20; radius: 10
                                 color: parent.ticked ? theme.good : "transparent"; border.width: 1; border.color: parent.ticked ? theme.good : theme.line
-                                Text { anchors.centerIn: parent; text: parent.parent.ticked ? "✓" : ""; color: theme.accentInk; font.pixelSize: 12; font.bold: true } }
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
+                                PlainText { anchors.centerIn: parent; text: parent.parent.ticked ? "✓" : ""; color: theme.accentInk; font.pixelSize: 12; font.bold: true } }
+                            PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
                                 color: parent.ticked ? theme.soft : theme.ink; text: modelData.label }
                             SmallButton { visible: modelData.key === "cv" || modelData.key === "letter"
                                                || (modelData.key === "combined" && parent.ticked)
@@ -538,7 +538,7 @@ Dialog {
                         }
                     }
                     RowLayout { Layout.fillWidth: true; spacing: 10
-                        Text { objectName: "applyCount"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                        PlainText { objectName: "applyCount"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                             text: detailDialog.stepsDone + " of " + detailDialog.applySteps.length + " done. Then send your application and press Mark applied." }
                         PillButton { objectName: "applyNow"; primaryStyle: true; text: "Mark applied"; enabled: !detailDialog.decisionPaused
                             onClicked: detailDialog.markApplied() }
@@ -547,7 +547,7 @@ Dialog {
 
                 DetailCard { heading: "Why this score"
                     RowLayout { visible: detailDialog.job.can_rescore === true; Layout.fillWidth: true; spacing: 10
-                        Text { objectName: "scoreNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12
+                        PlainText { objectName: "scoreNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12
                             font.bold: detailDialog.scoreBad
                             color: detailDialog.scoreNote === "" ? theme.faint : (detailDialog.scoreBad ? theme.crit : theme.good)
                             text: detailDialog.scoreBusy ? (detailDialog.scoreJob === detailDialog.job.id ? detailDialog.scoreLead : "") + "Asking Claude…"
@@ -563,7 +563,7 @@ Dialog {
                     RowLayout { objectName: "writeDocsRow"; Layout.fillWidth: true; spacing: 10
                         visible: detailDialog.job.can_write_docs === true || detailDialog.docsNote !== ""
                                  || (detailDialog.docsBusy && detailDialog.docsJob === detailDialog.job.id)
-                        Text { objectName: "docsNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                        PlainText { objectName: "docsNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                             font.bold: detailDialog.docsBad
                             color: detailDialog.docsNote === "" ? theme.faint : (detailDialog.docsBad ? theme.crit : theme.good)
                             text: (detailDialog.docsBusy && detailDialog.docsJob === detailDialog.job.id) ? "Writing the CV and the letter. This takes about a minute…"
@@ -580,7 +580,7 @@ Dialog {
                     RowLayout { objectName: "staleRow"
                         visible: detailDialog.job.docs_stale === true || detailDialog.job.can_unshelve === true || detailDialog.shelveNote !== ""
                         Layout.fillWidth: true; spacing: 10
-                        Text { objectName: "staleText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12
+                        PlainText { objectName: "staleText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12
                             font.bold: detailDialog.shelveBad
                             color: detailDialog.shelveBad ? theme.crit : (detailDialog.shelveNote !== "" && !detailDialog.confirmShelve ? theme.good : theme.warn)
                             text: detailDialog.shelveNote !== "" ? detailDialog.shelveNote
@@ -596,7 +596,7 @@ Dialog {
                     }
                     // a score that rests on little text: say so, and let the posting's text be pasted in
                     RowLayout { objectName: "basisRow"; visible: detailDialog.job.can_paste_text === true; Layout.fillWidth: true; spacing: 10
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12
                             text: detailDialog.job.basis === "title"
                                   ? "The app could not read this posting, so the score rests on the title alone and is kept at " + win.limits.score_caps.no_text + " or below."
                                   : "The app got only a short summary of this posting, so the score rests on little text." }
@@ -613,10 +613,10 @@ Dialog {
                                 BoxEdit { id: pastedText; objectName: "pastedText"; pad: 0; height: Math.max(implicitHeight, pasteFlick.height); flick: pasteFlick
                                     color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent
                                     onTextChanged: if (activeFocus) detailDialog.pasteErr = ""
-                                    Text { visible: pastedText.text === ""; width: parent.width; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 12
+                                    PlainText { visible: pastedText.text === ""; width: parent.width; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 12
                                         text: "Open the posting, copy its whole text and paste it here" } } } }
                         RowLayout { Layout.fillWidth: true; spacing: 8
-                            Text { objectName: "pasteHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                            PlainText { objectName: "pasteHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                                 readonly property bool bad: detailDialog.pasteErr !== "" || pastedText.text.length > detailDialog.pasteMax
                                 color: bad ? theme.crit : theme.faint; font.bold: bad
                                 text: detailDialog.pasteErr !== "" ? detailDialog.pasteErr
@@ -626,15 +626,15 @@ Dialog {
                             SmallButton { objectName: "pasteSave"; primaryStyle: true; text: "Save text"; onClicked: detailDialog.savePasted() }
                         }
                     }
-                    Text { objectName: "holdNote"; visible: !!detailDialog.job.hold; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    PlainText { objectName: "holdNote"; visible: !!detailDialog.job.hold; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: theme.warn; font.pixelSize: 13; font.bold: true; lineHeight: 1.25; text: detailDialog.job.hold || "" }
                     RowLayout { visible: !!detailDialog.job.prefilter; Layout.fillWidth: true; spacing: 10
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                             text: "Not scored, to save a Claude call. " + (detailDialog.job.prefilter || "") }
                         SmallButton { objectName: "scoreAnyway"; text: "Score it anyway"; visible: detailDialog.job.can_rescore !== true   // else Score now above
                             onClicked: { bridge.scoreAnyway(detailDialog.job.id); detailDialog.refresh(); win.refreshOpenView();
                                          ticker.text = "It will be scored on the next Run search."; } } }
-                    Text { objectName: "scoreReason"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
+                    PlainText { objectName: "scoreReason"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                         visible: !detailDialog.job.prefilter
                         text: detailDialog.job.score_queued ? "You asked for this one to be scored. It is scored on the next Run search."
                             : detailDialog.job.reason ? detailDialog.job.reason
@@ -645,24 +645,24 @@ Dialog {
                                 : "No explanation was saved with this score." } }
 
                 DetailCard { heading: "Keywords in the posting"
-                    Text { visible: !detailDialog.hasWords; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                    PlainText { visible: !detailDialog.hasWords; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                         text: detailDialog.job.description ? "No known skills or tools were found in this posting."
                                                            : "No description is saved for this job, so keywords cannot be compared." }
-                    Text { visible: (detailDialog.job.matched || []).length > 0; text: "In your CV"; color: theme.good; font.pixelSize: 12; font.bold: true }
+                    PlainText { visible: (detailDialog.job.matched || []).length > 0; text: "In your CV"; color: theme.good; font.pixelSize: 12; font.bold: true }
                     ChipFlow { objectName: "matchedChips"; visible: (detailDialog.job.matched || []).length > 0
                         items: detailDialog.job.matched || []; tone: theme.good; fill: theme.goodbg }
-                    Text { visible: (detailDialog.job.missing || []).length > 0; text: "Not in your CV"; color: theme.warn; font.pixelSize: 12; font.bold: true
+                    PlainText { visible: (detailDialog.job.missing || []).length > 0; text: "Not in your CV"; color: theme.warn; font.pixelSize: 12; font.bold: true
                         Layout.topMargin: 2 }
                     ChipFlow { objectName: "missingChips"; visible: (detailDialog.job.missing || []).length > 0
                         items: detailDialog.job.missing || []; tone: theme.warn; fill: theme.warnbg }
-                    Text { visible: (detailDialog.job.missing || []).length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    PlainText { visible: (detailDialog.job.missing || []).length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: theme.faint; font.pixelSize: 11
                         text: "Shown for your information only. A keyword that is not in your master CV is never added to an adapted CV." }
                 }
 
                 DetailCard { heading: "Same application twice?"; visible: !!(detailDialog.job.duplicate && detailDialog.job.duplicate.id)
                     border.color: theme.steel
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                         text: detailDialog.job.duplicate && detailDialog.job.duplicate.id
                             ? ("This looks like the same application as \"" + detailDialog.job.duplicate.company + " · "
                                + detailDialog.job.duplicate.title + "\" (" + detailDialog.job.duplicate.status + "). "
@@ -683,7 +683,7 @@ Dialog {
 
                 DetailCard { heading: "Your application"; visible: detailDialog.job.is_application === true
                     RowLayout { Layout.fillWidth: true; spacing: 6
-                        Text { text: "Status"; color: theme.soft; font.pixelSize: 12; Layout.preferredWidth: 78 }
+                        PlainText { text: "Status"; color: theme.soft; font.pixelSize: 12; Layout.preferredWidth: 78 }
                         Repeater {
                             model: [ { s: "waiting", label: "Waiting" }, { s: "interview", label: "Interview" },
                                      { s: "offer", label: "Offer" }, { s: "rejected", label: "Rejected" } ]
@@ -694,7 +694,7 @@ Dialog {
                                 color: current ? win.badgeBg(modelData.s) : (stMa.containsMouse ? theme.inset : win.clearOf(theme.inset))
                                 border.width: 1; border.color: current ? win.badgeColor(modelData.s) : theme.line
                                 Behavior on color { ColorAnimation { duration: 140 } }
-                                Text { id: stT; anchors.centerIn: parent; text: modelData.label; font.pixelSize: 11; font.bold: true
+                                PlainText { id: stT; anchors.centerIn: parent; text: modelData.label; font.pixelSize: 11; font.bold: true
                                     color: parent.current ? win.badgeColor(modelData.s) : theme.soft }
                                 MouseArea { id: stMa; anchors.fill: parent; hoverEnabled: true
                                     cursorShape: parent.current ? Qt.ArrowCursor : Qt.PointingHandCursor
@@ -704,7 +704,7 @@ Dialog {
                         Item { Layout.fillWidth: true }
                     }
                     RowLayout { Layout.fillWidth: true; spacing: 6
-                        Text { text: "Applied on"; color: theme.soft; font.pixelSize: 12; Layout.preferredWidth: 78 }
+                        PlainText { text: "Applied on"; color: theme.soft; font.pixelSize: 12; Layout.preferredWidth: 78 }
                         TextField { id: dateField; objectName: "dateField"; implicitWidth: 130; implicitHeight: 28
                             placeholderText: "YYYY-MM-DD"; placeholderTextColor: theme.faint
                             color: theme.ink; font.pixelSize: 12; selectByMouse: true
@@ -714,10 +714,10 @@ Dialog {
                             onTextEdited: detailDialog.dateErr = ""
                             onAccepted: detailDialog.saveDate() }
                         SmallButton { objectName: "dateSave"; text: "Save date"; onClicked: detailDialog.saveDate() }
-                        Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.faint; font.pixelSize: 11
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.faint; font.pixelSize: 11
                             text: detailDialog.job.applied_from_email ? "taken from the first email" : "" }
                     }
-                    Text { objectName: "dateErr"; visible: detailDialog.dateErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    PlainText { objectName: "dateErr"; visible: detailDialog.dateErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: theme.crit; font.pixelSize: 11; font.bold: true; text: detailDialog.dateErr }
                 }
 
@@ -731,7 +731,7 @@ Dialog {
                                 height: 24; radius: 12; width: ekT.implicitWidth + 18
                                 color: on ? theme.accent : (ekMa.containsMouse ? theme.inset : "transparent")
                                 border.width: 1; border.color: on ? "transparent" : theme.line
-                                Text { id: ekT; anchors.centerIn: parent; text: modelData; font.pixelSize: 11; font.bold: parent.on
+                                PlainText { id: ekT; anchors.centerIn: parent; text: modelData; font.pixelSize: 11; font.bold: parent.on
                                     color: parent.on ? theme.accentInk : theme.soft }
                                 MouseArea { id: ekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: detailDialog.eventKind = modelData } } } }
@@ -760,9 +760,9 @@ Dialog {
                         SmallButton { visible: !!(detailDialog.job.event && detailDialog.job.event.date); text: "Clear"
                             onClicked: { bridge.clearEvent(detailDialog.job.id); detailDialog.refresh("event"); win.upcomingData = bridge.upcoming(); } }
                     }
-                    Text { objectName: "eventErr"; visible: detailDialog.eventErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    PlainText { objectName: "eventErr"; visible: detailDialog.eventErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: theme.crit; font.pixelSize: 11; font.bold: true; text: detailDialog.eventErr }
-                    Text { visible: detailDialog.eventErr === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                    PlainText { visible: detailDialog.eventErr === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                         text: "Shown on the main screen. A notification comes the day before and on the day; with a time, also about three hours and one hour before." }
                 }
 
@@ -770,7 +770,7 @@ Dialog {
                     visible: detailDialog.job.thanks_due === true
                     border.color: theme.a2
                     RowLayout { Layout.fillWidth: true; spacing: 10
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13; color: theme.ink
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13; color: theme.ink
                             text: "A short thank-you note the same or the next day is a good habit. Here is a draft to adjust and send yourself." }
                         SmallButton { objectName: "thanksToggle"; text: detailDialog.thanks.body ? "Hide draft" : "Draft thank-you"
                             onClicked: { detailDialog.thanksNote = "";
@@ -786,7 +786,7 @@ Dialog {
                                 readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
                                 text: detailDialog.thanks.body || ""; color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent } }
                         RowLayout { Layout.fillWidth: true; spacing: 6
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                            PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                                 color: detailDialog.thanksNote !== "" ? theme.good : theme.faint
                                 text: detailDialog.thanksNote !== "" ? detailDialog.thanksNote
                                     : "The app never sends email. Add one thing you really talked about before you send it." }
@@ -803,7 +803,7 @@ Dialog {
                 DetailCard { heading: "A reply that is not in your mailbox"; objectName: "replyCard"
                     visible: detailDialog.job.is_application === true
                     RowLayout { Layout.fillWidth: true; spacing: 10
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
                             color: detailDialog.replyErr !== "" ? theme.crit : (detailDialog.replyInfo !== "" ? theme.good : theme.ink)
                             text: detailDialog.replyBusy ? "Reading the message…"
                                 : detailDialog.replyErr !== "" ? detailDialog.replyErr
@@ -820,9 +820,9 @@ Dialog {
                             Flickable { id: replyFlick; anchors.fill: parent; anchors.margins: 8; contentHeight: replyText.implicitHeight; clip: true
                                 BoxEdit { id: replyText; objectName: "replyText"; pad: 0; height: Math.max(implicitHeight, replyFlick.height); flick: replyFlick
                                     color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent
-                                    Text { visible: replyText.text === ""; text: "Paste the message text here"; color: theme.faint; font.pixelSize: 12 } } } }
+                                    PlainText { visible: replyText.text === ""; text: "Paste the message text here"; color: theme.faint; font.pixelSize: 12 } } } }
                         RowLayout { Layout.fillWidth: true
-                            Text { objectName: "replyHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                            PlainText { objectName: "replyHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                                 color: replyText.text.length > detailDialog.replyMax ? theme.crit : theme.faint
                                 font.bold: replyText.text.length > detailDialog.replyMax
                                 text: replyText.text.length > detailDialog.replyMax
@@ -840,17 +840,17 @@ Dialog {
                              && (detailDialog.job.is_application === true
                                  || !!(detailDialog.job.company_notes && detailDialog.job.company_notes.updated))
                     GridLayout { Layout.fillWidth: true; columns: 2; columnSpacing: 8; rowSpacing: 6
-                        Text { text: "Who you spoke to"; color: theme.soft; font.pixelSize: 12 }
+                        PlainText { text: "Who you spoke to"; color: theme.soft; font.pixelSize: 12 }
                         TextField { id: cnContact; objectName: "cnContact"; Layout.fillWidth: true; implicitHeight: 28; color: theme.ink; font.pixelSize: 12
                             selectByMouse: true; maximumLength: win.limits.company_notes.contact; placeholderText: "name, role"; placeholderTextColor: theme.faint
                             background: Rectangle { radius: 7; color: theme.inset; border.width: 1; border.color: notesBlame.box === "contact" ? theme.crit : (cnContact.activeFocus ? theme.accent : theme.line) }
                             onTextEdited: { notesBlame.say(detailDialog.full(cnContact, "“Who you spoke to”"), "contact"); detailDialog.notesBad = detailDialog.notesInfo !== ""; } }
-                        Text { text: "Salary mentioned"; color: theme.soft; font.pixelSize: 12 }
+                        PlainText { text: "Salary mentioned"; color: theme.soft; font.pixelSize: 12 }
                         TextField { id: cnSalary; objectName: "cnSalary"; Layout.fillWidth: true; implicitHeight: 28; color: theme.ink; font.pixelSize: 12
                             selectByMouse: true; maximumLength: win.limits.company_notes.salary; placeholderText: "what they said, what you said"; placeholderTextColor: theme.faint
                             background: Rectangle { radius: 7; color: theme.inset; border.width: 1; border.color: notesBlame.box === "salary" ? theme.crit : (cnSalary.activeFocus ? theme.accent : theme.line) }
                             onTextEdited: { notesBlame.say(detailDialog.full(cnSalary, "“Salary mentioned”"), "salary"); detailDialog.notesBad = detailDialog.notesInfo !== ""; } }
-                        Text { text: "What they asked"; color: theme.soft; font.pixelSize: 12 }
+                        PlainText { text: "What they asked"; color: theme.soft; font.pixelSize: 12 }
                         TextField { id: cnAsked; objectName: "cnAsked"; Layout.fillWidth: true; implicitHeight: 28; color: theme.ink; font.pixelSize: 12
                             selectByMouse: true; maximumLength: win.limits.company_notes.asked; placeholderText: "questions, tasks"; placeholderTextColor: theme.faint
                             background: Rectangle { radius: 7; color: theme.inset; border.width: 1; border.color: notesBlame.box === "asked" ? theme.crit : (cnAsked.activeFocus ? theme.accent : theme.line) }
@@ -862,12 +862,12 @@ Dialog {
                         BoxEdit { id: cnNotes; objectName: "cnNotes"
                             color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent
                             onTextChanged: if (activeFocus) { detailDialog.notesInfo = ""; detailDialog.notesBad = false; }
-                            Text { visible: cnNotes.text === ""; text: "Anything else worth remembering"; color: theme.faint; font.pixelSize: 12 } } }
-                    Text { objectName: "notesOver"; visible: cnNotes.text.length > detailDialog.notesMax; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                            PlainText { visible: cnNotes.text === ""; text: "Anything else worth remembering"; color: theme.faint; font.pixelSize: 12 } } }
+                    PlainText { objectName: "notesOver"; visible: cnNotes.text.length > detailDialog.notesMax; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: theme.crit; font.pixelSize: 11; font.bold: true
                         text: (cnNotes.text.length - detailDialog.notesMax) + " characters too long (the limit is " + detailDialog.notesMax + ")" }
                     RowLayout { Layout.fillWidth: true; spacing: 6
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                             objectName: "notesLine"; font.bold: detailDialog.notesBad
                             color: detailDialog.notesInfo === "" ? theme.faint : (detailDialog.notesBad ? theme.crit : theme.good)
                             text: detailDialog.notesInfo !== "" ? detailDialog.notesInfo
@@ -880,7 +880,7 @@ Dialog {
                 DetailCard { heading: "Interview preparation"; visible: detailDialog.job.is_application === true
                     border.color: detailDialog.job.status === "interview" ? theme.good : theme.line
                     RowLayout { Layout.fillWidth: true; spacing: 10
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                             text: detailDialog.prepBusy ? "Preparing questions and answers from your CV… this takes about a minute."
                                 : detailDialog.prepErr !== "" ? detailDialog.prepErr
                                 : detailDialog.job.has_prep ? ("Questions and answers are ready (made " + detailDialog.job.prep_made + ").")
@@ -907,14 +907,14 @@ Dialog {
                                 detailDialog.prepErr = ""; detailDialog.prepBusy = true; detailDialog.prepJob = detailDialog.job.id;
                                 bridge.prepareInterview(detailDialog.job.id); } }
                     }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                         text: "Asks Claude two or three times (uses your limit). You get a sheet to read before the call: the company, the role, your fit, the honest gap, an opening pitch and likely questions with answers. Claude then lists what your CV and your notes do not show." }
                 }
 
                 DetailCard { heading: "Follow-up"; visible: detailDialog.job.status === "waiting"
                     border.color: detailDialog.fu.due ? theme.warn : theme.line
                     RowLayout { Layout.fillWidth: true; spacing: 10
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
                             color: detailDialog.fu.due ? theme.warn : theme.ink
                             text: !detailDialog.fu.since ? "The app does not know when you applied, so it will not remind you about this one."
                                 : detailDialog.fu.stale ? ("Silent for " + win.daysText(detailDialog.fu.days_waiting) + ". This one has most likely gone quiet; no reminder.")
@@ -938,7 +938,7 @@ Dialog {
                                 readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
                                 text: detailDialog.draft.body || ""; color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent } }
                         RowLayout { Layout.fillWidth: true; spacing: 6
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                            PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                                 color: detailDialog.note !== "" ? theme.good : theme.faint
                                 text: detailDialog.note !== "" ? detailDialog.note
                                     : "The app never sends email. Copy the text and send it from your own mail." }
@@ -954,7 +954,7 @@ Dialog {
                 }
 
                 DetailCard { heading: "Notes"; visible: !!detailDialog.job.notes || !!detailDialog.job.next_step
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12; lineHeight: 1.25
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12; lineHeight: 1.25
                         text: (detailDialog.job.next_step ? "Next step: " + detailDialog.job.next_step + "\n" : "") + (detailDialog.job.notes || "") } }
 
                 DetailCard { heading: "Description"; visible: !!detailDialog.job.description
@@ -967,7 +967,7 @@ Dialog {
         }
 
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
-        Text { objectName: "closeNote"; visible: detailDialog.closeNote !== ""; text: detailDialog.closeNote
+        PlainText { objectName: "closeNote"; visible: detailDialog.closeNote !== ""; text: detailDialog.closeNote
             Layout.fillWidth: true; Layout.leftMargin: 16; Layout.rightMargin: 16; Layout.topMargin: 10
             wrapMode: Text.Wrap; color: theme.crit; font.pixelSize: 12; font.bold: true }
         DialogFooter { objectName: "detailFooter"

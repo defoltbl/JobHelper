@@ -59,7 +59,7 @@ Item {
             id: sugList; clip: true; implicitHeight: contentHeight; model: sugModel; currentIndex: -1
             delegate: ItemDelegate {
                 width: sugList.width; height: Math.max(30, sugLine.implicitHeight + 10)      // a long suggestion takes a second line
-                contentItem: Text { id: sugLine; text: t; color: theme.ink; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter; leftPadding: 8
+                contentItem: PlainText { id: sugLine; text: t; color: theme.ink; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter; leftPadding: 8
                     wrapMode: Text.Wrap }
                 background: Rectangle { color: hovered || sugList.currentIndex === index ? theme.surface2 : "transparent" }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }

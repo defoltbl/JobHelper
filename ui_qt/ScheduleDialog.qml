@@ -71,26 +71,26 @@ Dialog {
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         ColumnLayout {
             Layout.fillWidth: true; Layout.margins: 18; spacing: 14
-            Text { text: "Automatically search jobs + scan email on a schedule (macOS)."
+            PlainText { text: "Automatically search jobs + scan email on a schedule (macOS)."
                 color: theme.soft; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             RowLayout { Layout.fillWidth: true
-                Text { text: "Enabled"; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true }
+                PlainText { text: "Enabled"; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true }
                 ThemedSwitch { objectName: "schedSwitch"; checked: schedDialog.en; onToggled: { schedDialog.en = checked; schedDialog.changed(); } } }
             RowLayout { Layout.fillWidth: true; enabled: schedDialog.en; opacity: schedDialog.en ? 1 : 0.4
-                Text { text: "Day"; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true }
+                PlainText { text: "Day"; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true }
                 ThemedCombo { id: dayCombo; objectName: "dayCombo"; Layout.preferredWidth: 150; plainText: true
                     model: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
                     onActivated: { schedDialog.wd = schedDialog.wdVals[currentIndex]; schedDialog.changed(); } } }
             RowLayout { Layout.fillWidth: true; enabled: schedDialog.en; opacity: schedDialog.en ? 1 : 0.4
-                Text { text: "Time"; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true }
+                PlainText { text: "Time"; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true }
                 TimeField { id: hourField; objectName: "hourField"; maxv: schedDialog.hours[1]; onEdited: schedDialog.changed() }
-                Text { text: ":"; color: theme.ink; font.pixelSize: 15; font.bold: true }
+                PlainText { text: ":"; color: theme.ink; font.pixelSize: 15; font.bold: true }
                 TimeField { id: minField; objectName: "minField"; maxv: schedDialog.minutes[1]; onEdited: schedDialog.changed() } }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         DialogFooter {
             // the close question first: a wrong time must not hide it before the second Esc discards the change
-            Text { Layout.fillWidth: true; visible: schedDialog.footerText !== ""; wrapMode: Text.WordWrap
+            PlainText { Layout.fillWidth: true; visible: schedDialog.footerText !== ""; wrapMode: Text.WordWrap
                 color: theme.crit; font.pixelSize: 12; font.bold: true; text: schedDialog.footerText }
             Item { Layout.fillWidth: schedDialog.footerText === "" }
             SmallButton { id: schedCancelBtn; text: schedDialog.confirmClose ? "Discard changes" : "Cancel"; onClicked: schedDialog.tryClose() }

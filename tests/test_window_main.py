@@ -1489,7 +1489,7 @@ def test_every_dialog_has_the_same_title_header_and_footer(ui):
         assert "DialogFooter {" in text or path.name == "TableDialog.qml", path.name        # the list has no footer row
         assert not re.search(r"RowLayout \{[^}\n]*Layout\.margins: 1[246]\b", text), f"{path.name}: a copied header or footer row"
     title = (ui_dir / "DialogTitle.qml").read_text(encoding="utf-8")
-    assert "Text.PlainText" in title and "Text.Wrap" in title                # a company's name is never markup, and it wraps
+    assert "PlainText {" in title and "Text.Wrap" in title                   # a company's name is never markup, and it wraps
     dialog = ui.find("optDialog")
     _open(ui, dialog)
     titles = [o for o in dialog.findChildren(QObject) if o.metaObject().className().startswith("DialogTitle")]

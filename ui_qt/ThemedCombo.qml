@@ -16,7 +16,7 @@ ComboBox {
         border.color: cb.activeFocus ? theme.accent : theme.line; border.width: 1 }
     delegate: ItemDelegate {
         width: cb.width; height: Math.max(30, comboLine.implicitHeight + 10)
-        contentItem: Text {
+        contentItem: PlainText {
             id: comboLine
             text: cb.plainText ? modelData : (cb.textRole ? (modelData[cb.textRole] !== undefined ? modelData[cb.textRole] : model[cb.textRole]) : modelData)
             color: theme.ink; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter; leftPadding: 8; wrapMode: Text.Wrap }
@@ -35,7 +35,7 @@ ComboBox {
     // (An editable box keeps its one-line field, where long text scrolls as you type.)
     implicitHeight: (!editable && ownLine.createdLine) ? Math.max(32, ownLine.createdLine.implicitHeight + 12) : 32
     Component { id: wrappedLine
-        Text { objectName: "comboLine"; leftPadding: 10; rightPadding: 4      // the box gives this line the width left of its arrow
+        PlainText { objectName: "comboLine"; leftPadding: 10; rightPadding: 4      // the box gives this line the width left of its arrow
             text: cb.displayText; color: theme.ink; font.pixelSize: 12
             verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap } }
     QtObject { id: ownLine; property Item createdLine: null }

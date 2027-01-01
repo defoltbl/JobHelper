@@ -26,7 +26,7 @@ Item {
     Rectangle {
         x: 1; y: 1; width: 32; height: parent.height - 2; radius: 7
         color: dPress.pressed ? theme.inset : (dMa.hovered ? theme.surface2 : "transparent")
-        Text { anchors.centerIn: parent; text: "−"; color: theme.ink; font.pixelSize: 16 }
+        PlainText { anchors.centerIn: parent; text: "−"; color: theme.ink; font.pixelSize: 16 }
         HoverHandler { id: dMa; cursorShape: Qt.PointingHandCursor }
         MouseArea { id: dPress; anchors.fill: parent
             onClicked: { tfr._typing = false; if (tfr.value > 0) tfr.value--; else ti.text = tfr._fmt(tfr.value); tfr.edited(); } }
@@ -34,7 +34,7 @@ Item {
     Rectangle {
         x: parent.width - 33; y: 1; width: 32; height: parent.height - 2; radius: 7
         color: uPress.pressed ? theme.inset : (uMa.hovered ? theme.surface2 : "transparent")
-        Text { anchors.centerIn: parent; text: "+"; color: theme.ink; font.pixelSize: 15 }
+        PlainText { anchors.centerIn: parent; text: "+"; color: theme.ink; font.pixelSize: 15 }
         HoverHandler { id: uMa; cursorShape: Qt.PointingHandCursor }
         MouseArea { id: uPress; anchors.fill: parent
             onClicked: { tfr._typing = false; if (tfr.value < tfr.maxv) tfr.value++; else ti.text = tfr._fmt(tfr.value); tfr.edited(); } }

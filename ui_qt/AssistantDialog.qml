@@ -616,7 +616,7 @@ Dialog {
                         Repeater { model: 2; Rectangle { width: 5; height: 6; radius: 2.5; color: "#ffffff" } } } } }
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { text: "Assistant" }
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                     text: "Fills in application forms in your browser, answers questions about your search, and does things in the app after your yes." } }
             CloseButton { Layout.alignment: Qt.AlignTop; onClicked: assistantDialog.tryClose() }
         }
@@ -644,7 +644,7 @@ Dialog {
                     DetailCard { objectName: "asNudges"; visible: nudgeModel.count > 0; heading: "For you today (" + nudgeModel.count + ")"
                         Repeater { model: nudgeModel
                             RowLayout { Layout.fillWidth: true; spacing: 6
-                                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; text: model.text }
+                                PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; text: model.text }
                                 SmallButton { text: "Open"; onClicked: detailDialog.show(model.job_id) }
                                 SmallButton { text: "Do not remind me"; onClicked: assistantDialog.dropNudge(index) } } } }
                     Repeater {
@@ -655,7 +655,7 @@ Dialog {
                             implicitHeight: line.implicitHeight + 18; radius: 12
                             color: model.who === "you" ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16) : (model.bad ? theme.critbg : theme.surface2)
                             border.width: 1; border.color: model.who === "you" ? theme.accent : (model.bad ? theme.crit : theme.line)
-                            Text { id: line; x: 12; y: 9; width: Math.min(implicitWidth, talkCol.width * 0.86 - 24); wrapMode: Text.Wrap
+                            PlainText { id: line; x: 12; y: 9; width: Math.min(implicitWidth, talkCol.width * 0.86 - 24); wrapMode: Text.Wrap
                                 text: index === assistantDialog.typingIndex ? ("" + (model.text || "")).substring(0, assistantDialog.typingShown) : (model.text || "")
                                 color: model.bad ? theme.crit : theme.ink; font.pixelSize: 13; font.bold: model.bad }
                         }
@@ -664,14 +664,14 @@ Dialog {
                     ColumnLayout { objectName: "asConfirm"; visible: assistantDialog.pending !== null && !assistantDialog.busy; Layout.fillWidth: true; spacing: 6
                         Rectangle { visible: assistantDialog.pendingPreview !== ""; Layout.fillWidth: true; radius: 10; color: theme.inset; border.color: theme.line; border.width: 1
                             implicitHeight: previewText.implicitHeight + 18
-                            Text { id: previewText; x: 10; y: 9; width: parent.width - 20; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12
+                            PlainText { id: previewText; x: 10; y: 9; width: parent.width - 20; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12
                                 text: assistantDialog.pendingPreview } }
                         RowLayout { spacing: 6
                             PillButton { objectName: "asYes"; primaryStyle: true; text: "Yes, do it"; onClicked: assistantDialog.yes() }
                             SmallButton { objectName: "asNo"; implicitHeight: 34; text: "No"; onClicked: assistantDialog.no() } } }
                     Row { visible: assistantDialog.busy; spacing: 8
                         BusyIndicator { running: assistantDialog.busy; width: 20; height: 20; palette.dark: theme.a6 }
-                        Text { anchors.verticalCenter: parent.verticalCenter; color: theme.soft; font.pixelSize: 12
+                        PlainText { anchors.verticalCenter: parent.verticalCenter; color: theme.soft; font.pixelSize: 12
                             text: assistantDialog.doing !== "" ? assistantDialog.doing : "Working on it…" } }
                     // a reply drafted for you: to copy, never sent
                     ColumnLayout { objectName: "asDraft"; visible: assistantDialog.draftText !== "" && !assistantDialog.busy; Layout.fillWidth: true; spacing: 6
@@ -686,8 +686,8 @@ Dialog {
                         Repeater { model: rowModel
                             Rectangle { Layout.fillWidth: true; radius: 8; color: rowMa.containsMouse ? theme.inset : "transparent"; implicitHeight: rowCol.implicitHeight + 10
                                 ColumnLayout { id: rowCol; x: 6; y: 5; width: parent.width - 12; spacing: 0
-                                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true; text: model.label }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 11; text: model.sub } }
+                                    PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true; text: model.label }
+                                    PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 11; text: model.sub } }
                                 MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: detailDialog.show(model.id) } } } }
                     DetailCard { objectName: "asProblems"; visible: problemModel.count > 0; heading: "Look at these before you send (" + problemModel.count + ")"
@@ -695,22 +695,22 @@ Dialog {
                             ColumnLayout { Layout.fillWidth: true; spacing: 1
                                 RowLayout { Layout.fillWidth: true; spacing: 6
                                     Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: theme.warn }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true; text: model.field } }
-                                Text { Layout.fillWidth: true; Layout.leftMargin: 14; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12; text: model.problem } } } }
+                                    PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true; text: model.field } }
+                                PlainText { Layout.fillWidth: true; Layout.leftMargin: 14; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12; text: model.problem } } } }
                     DetailCard { visible: filledModel.count > 0; heading: "Filled in (" + filledModel.count + ")"
                         Repeater { model: filledModel
                             ColumnLayout { Layout.fillWidth: true; spacing: 1
                                 RowLayout { Layout.fillWidth: true; spacing: 6
                                     Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: model.check !== "" ? theme.warn : theme.good }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true; text: model.label } }
-                                Text { Layout.fillWidth: true; Layout.leftMargin: 14; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12; text: model.value }
-                                Text { visible: model.check !== ""; Layout.fillWidth: true; Layout.leftMargin: 14; wrapMode: Text.Wrap
+                                    PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true; text: model.label } }
+                                PlainText { Layout.fillWidth: true; Layout.leftMargin: 14; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12; text: model.value }
+                                PlainText { visible: model.check !== ""; Layout.fillWidth: true; Layout.leftMargin: 14; wrapMode: Text.Wrap
                                     color: theme.warn; font.pixelSize: 11; font.bold: true; text: "Check: " + model.check } } } }
                     DetailCard { visible: leftModel.count > 0; heading: "Left for you (" + leftModel.count + ")"
                         Repeater { model: leftModel
                             ColumnLayout { Layout.fillWidth: true; spacing: 1
-                                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true; text: model.label }
-                                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12; text: model.why } } } }
+                                PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true; text: model.label }
+                                PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12; text: model.why } } } }
                     // what can be done next, offered only when it applies
                     Flow { objectName: "asNext"; Layout.fillWidth: true; spacing: 6
                         visible: assistantDialog.canOpenForm || assistantDialog.canShowFiles || assistantDialog.canLearn || assistantDialog.canApply || (assistantDialog.canUndo && !assistantDialog.busy)
@@ -736,7 +736,7 @@ Dialog {
             ColumnLayout { Layout.fillWidth: true; Layout.margins: 12; spacing: 8
                 readonly property bool dialogFooter: true          // the Ask page's buttons: the message keeps above them
                 RowLayout { objectName: "asPractice"; visible: assistantDialog.practising; Layout.fillWidth: true; spacing: 8
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.a6; font.pixelSize: 12; font.bold: true
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.a6; font.pixelSize: 12; font.bold: true
                         text: "Practising for " + assistantDialog.practiceName + " · question " + (assistantDialog.practiceIndex + 1) + " of " + assistantDialog.practiceQuestions.length }
                     SmallButton { text: "Stop practising"; enabled: !assistantDialog.busy; onClicked: assistantDialog.endPractice("") } }
                 Flow { objectName: "asStarters"; Layout.fillWidth: true; spacing: 6; visible: !assistantDialog.practising && !assistantDialog.busy && assistantDialog.pending === null
@@ -748,7 +748,7 @@ Dialog {
                                      assistantDialog.last = ({}); assistantDialog.canUndo = false; assistantDialog.draftText = "";
                                      assistantDialog.say("bot", "A new talk: I have put the earlier one away.", false); } } }
                 RowLayout { Layout.fillWidth: true; spacing: 8
-                    Text { text: "Answers are for"; color: theme.soft; font.pixelSize: 12 }
+                    PlainText { text: "Answers are for"; color: theme.soft; font.pixelSize: 12 }
                     TextField { id: jobFind; objectName: "asJobFind"; Layout.preferredWidth: 190; implicitHeight: 32
                         placeholderText: "Type a company or a title"; placeholderTextColor: theme.faint
                         color: theme.ink; font.pixelSize: 12; selectByMouse: true; enabled: !assistantDialog.busy
@@ -761,7 +761,7 @@ Dialog {
                     ThemedCombo { id: jobBox; objectName: "asJob"; Layout.fillWidth: true; enabled: !assistantDialog.busy
                         model: assistantDialog.jobs; textRole: "label"
                         onActivated: assistantDialog.jobId = assistantDialog.jobs[currentIndex] ? assistantDialog.jobs[currentIndex].id : "" } }
-                Text { objectName: "asJobFindErr"; visible: assistantDialog.jobFindErr !== ""; text: assistantDialog.jobFindErr
+                PlainText { objectName: "asJobFindErr"; visible: assistantDialog.jobFindErr !== ""; text: assistantDialog.jobFindErr
                     Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.crit; font.pixelSize: 12 }
                 RowLayout { Layout.fillWidth: true; spacing: 8
                     TextField { id: askBox; objectName: "asBox"; Layout.fillWidth: true; implicitHeight: 34
@@ -777,7 +777,7 @@ Dialog {
                     PillButton { objectName: "asFill"; primaryStyle: true; enabled: !assistantDialog.busy
                         text: assistantDialog.busy ? "Working…" : "Fill in the form"
                         onClicked: assistantDialog.ask("Fill in the form") } }
-                Text { objectName: "asErr"; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                PlainText { objectName: "asErr"; Layout.fillWidth: true; wrapMode: Text.WordWrap
                     font.pixelSize: assistantDialog.askErr !== "" ? 12 : 11; font.bold: assistantDialog.askErr !== ""
                     color: assistantDialog.askErr !== "" || askBox.text.length > assistantDialog.maxRequest ? theme.crit : theme.faint
                     text: assistantDialog.askErr !== "" ? assistantDialog.askErr
@@ -797,10 +797,10 @@ Dialog {
                 ColumnLayout {
                     id: answersCol
                     x: 16; y: 14; width: answersFlick.width - 32; spacing: 10
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                         text: "Questions that forms ask whatever the company, answered once in your own words. Claude can draft an answer from your CV; it counts as yours once you read it and save it. A question about one company (“Why do you want to work here?”) is drafted for each job when its form is filled in." }
                     RowLayout { Layout.fillWidth: true; spacing: 6
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12; font.bold: true
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12; font.bold: true
                             text: answerModel.count === 0 ? "No answers of your own yet." : answerModel.count + (answerModel.count === 1 ? " answer" : " answers") }
                         SmallButton { objectName: "asAddAnswer"; text: "Add a question"; onClicked: assistantDialog.addAnswer("") } }
                     Flow { Layout.fillWidth: true; spacing: 6; visible: assistantDialog.starters.length > 0
@@ -826,13 +826,13 @@ Dialog {
                                         color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent
                                         text: model.answer
                                         onTextChanged: if (activeFocus) assistantDialog.setAnswer(index, "answer", text)
-                                        Text { visible: aBox.text === ""; text: "Your answer"; color: theme.faint; font.pixelSize: 12 } } }
+                                        PlainText { visible: aBox.text === ""; text: "Your answer"; color: theme.faint; font.pixelSize: 12 } } }
                                 TooLong { Layout.fillWidth: true; length: model.err !== "" ? 0 : aBox.text.length; most: win.limits.answer }   // Save's refusal says it then
-                                Text { visible: model.err !== "" || (model.check !== "" && model.check !== "replace" && model.check !== "remove"); Layout.fillWidth: true; wrapMode: Text.WordWrap
+                                PlainText { visible: model.err !== "" || (model.check !== "" && model.check !== "replace" && model.check !== "remove"); Layout.fillWidth: true; wrapMode: Text.WordWrap
                                     color: model.err !== "" ? theme.crit : theme.warn; font.pixelSize: 11; font.bold: true
                                     text: model.err !== "" ? model.err : "Check: " + model.check }
                                 RowLayout { Layout.fillWidth: true; spacing: 6
-                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                         text: model.dirty ? "Not saved yet." : "Kept: used when a form asks this." }
                                     SmallButton { enabled: !assistantDialog.busy; text: assistantDialog.busy ? "Asking Claude…" : "Draft with Claude"
                                         onClicked: assistantDialog.draftAnswer(index) }
@@ -845,7 +845,7 @@ Dialog {
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
             DialogFooter {
-                Text { objectName: "asAnswersNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                PlainText { objectName: "asAnswersNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap
                     font.pixelSize: assistantDialog.answersErr !== "" ? 12 : 11; font.bold: assistantDialog.answersErr !== ""
                     color: assistantDialog.answersErr !== "" ? theme.crit : (assistantDialog.answersNote !== "" ? theme.good : theme.faint)
                     text: assistantDialog.answersErr !== "" ? assistantDialog.answersErr
@@ -866,34 +866,34 @@ Dialog {
                 ColumnLayout {
                     id: detailsCol
                     x: 16; y: 14; width: detailsFlick.width - 32; spacing: 10
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                         text: "What application forms are filled in with. Typed once, kept encrypted on this Mac. A field you leave empty is left empty in the form too."
                               + (assistantDialog.offered > 0 ? " Fields marked “from your CV” were read from your CV and are not saved yet: check them, then save." : "") }
                     // ── how the assistant works: which browser, and whether it looks by itself ──
                     GroupTitle { text: "How I work" }
                     RowLayout { Layout.fillWidth: true; spacing: 8
-                        Text { text: "Browser"; color: theme.ink; font.pixelSize: 12; font.bold: true }
+                        PlainText { text: "Browser"; color: theme.ink; font.pixelSize: 12; font.bold: true }
                         ThemedCombo { objectName: "asBrowser"; Layout.preferredWidth: 190; model: assistantDialog.browser.all || []; textRole: "name"
                             currentIndex: { var all = assistantDialog.browser.all || []; for (var i = 0; i < all.length; i++) if (all[i].key === assistantDialog.browser.key) return i; return 0; }
                             onActivated: assistantDialog.setBrowser(assistantDialog.browser.all[currentIndex].key) }
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 11
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 11
                             text: "Its switch, once: " + (assistantDialog.browser.switch || "") } }
                     RowLayout { Layout.fillWidth: true; spacing: 8
                         ThemedSwitch { objectName: "asWatch"; checked: assistantDialog.watching; onToggled: assistantDialog.setWatch(checked) }
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                             color: assistantDialog.watchProblem !== "" ? theme.crit : theme.soft; font.bold: assistantDialog.watchProblem !== ""
                             text: assistantDialog.watchProblem !== "" ? assistantDialog.watchProblem
                                 : assistantDialog.watching ? "Noticing forms: while the app is open I look at the address of the tab in front in " + assistantDialog.browser.short + " every 20 seconds and tell you when it is the form of a job you track."
                                 : "Notice application forms in " + assistantDialog.browser.short + " by myself (off: I look at the browser only when you ask)." } }
                     ColumnLayout { objectName: "asNotes"; Layout.fillWidth: true; spacing: 4; visible: noteModel.count > 0
-                        Text { text: "What you asked me to remember"; color: theme.ink; font.pixelSize: 12; font.bold: true }
+                        PlainText { text: "What you asked me to remember"; color: theme.ink; font.pixelSize: 12; font.bold: true }
                         Repeater { model: noteModel
                             RowLayout { Layout.fillWidth: true; spacing: 8
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12; text: (index + 1) + ". " + model.text }
+                                PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12; text: (index + 1) + ". " + model.text }
                                 SmallButton { text: "Forget"; onClicked: assistantDialog.forgetNote(index) } } } }
                     GroupTitle { text: "My details"; Layout.topMargin: 6 }
                     RowLayout { Layout.fillWidth: true; spacing: 8; visible: assistantDialog.remembered > 0
-                        Text { objectName: "asMemory"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12
+                        PlainText { objectName: "asMemory"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12
                             color: assistantDialog.confirmForget ? theme.crit : theme.soft; font.bold: assistantDialog.confirmForget
                             text: assistantDialog.confirmForget
                                 ? "Forgetting removes " + assistantDialog.remembered + (assistantDialog.remembered === 1 ? " answer" : " answers") + " you wrote yourself. Press Forget them once more to go on."
@@ -907,8 +907,8 @@ Dialog {
                                 readonly property string fault: assistantDialog.faultAt(model.key)       // its own message, from every fault
                                 readonly property bool wrong: fault !== "" || assistantDialog.problem.field === model.key
                                 RowLayout { Layout.fillWidth: true; spacing: 6
-                                    Text { text: model.label; color: theme.ink; font.pixelSize: 12; font.bold: true }
-                                    Text { visible: model.fromCv; text: "from your CV"; color: theme.a6; font.pixelSize: 10; font.bold: true }
+                                    PlainText { text: model.label; color: theme.ink; font.pixelSize: 12; font.bold: true }
+                                    PlainText { visible: model.fromCv; text: "from your CV"; color: theme.a6; font.pixelSize: 10; font.bold: true }
                                     Item { Layout.fillWidth: true } }
                                 TextField { id: box; Layout.fillWidth: true; implicitHeight: 32; color: theme.ink; font.pixelSize: 12; selectByMouse: true
                                     Component.onCompleted: text = model.value
@@ -916,7 +916,7 @@ Dialog {
                                         border.color: cell.wrong || box.text.length > model.most ? theme.crit : (box.activeFocus ? theme.accent : theme.line) }
                                     onTextEdited: assistantDialog.setField(model.key, text) }
                                 TooLong { Layout.fillWidth: true; length: cell.wrong ? 0 : box.text.length; most: model.most }
-                                Text { visible: cell.wrong; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
+                                PlainText { visible: cell.wrong; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
                                     text: cell.fault }
                             }
                         }
@@ -928,7 +928,7 @@ Dialog {
                         SmallButton { objectName: "asReadCv"; enabled: !assistantDialog.busy
                             text: assistantDialog.busy ? "Reading…" : "Read from my CV"; onClicked: assistantDialog.readCv() }
                         SmallButton { objectName: "asAddJob"; text: "Add a job"; onClicked: assistantDialog.addRow(jobModel, assistantDialog.jobCols, true) } }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                         text: jobModel.count === 0 ? "No jobs listed. Forms that ask for your employer and job title are filled in from this list; several jobs may be current at once."
                               : "A form with several “Company” fields gets these in order: the current jobs first, then the others as listed here." }
                     RowsEditor { objectName: "asJobs"; Layout.fillWidth: true; store: jobModel; cols: assistantDialog.jobCols; listName: "experience"; withCurrent: true
@@ -938,7 +938,7 @@ Dialog {
                     RowLayout { Layout.fillWidth: true; Layout.topMargin: 8; spacing: 6
                         GroupTitle { text: "Education"; Layout.fillWidth: true }
                         SmallButton { objectName: "asAddSchool"; text: "Add a degree"; onClicked: assistantDialog.addRow(schoolModel, assistantDialog.schoolCols, false) } }
-                    Text { visible: schoolModel.count === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                    PlainText { visible: schoolModel.count === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                         text: "No degrees listed. Add each one: the highest first, as forms ask for them." }
                     RowsEditor { objectName: "asSchools"; Layout.fillWidth: true; store: schoolModel; cols: assistantDialog.schoolCols; listName: "education"
                         problem: assistantDialog.faultIn(listName); onChanged: assistantDialog.touched() }
@@ -947,7 +947,7 @@ Dialog {
                     RowLayout { Layout.fillWidth: true; Layout.topMargin: 8; spacing: 6
                         GroupTitle { text: "Languages"; Layout.fillWidth: true }
                         SmallButton { objectName: "asAddLang"; text: "Add a language"; onClicked: assistantDialog.addRow(langModel, assistantDialog.langCols, false) } }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                         text: langModel.count === 0 ? "No languages listed. Forms that ask for each language and how well you speak it are filled in from this list."
                                                     : "The level is one of: Native, Fluent, Advanced, Intermediate, Basic. It is what forms are told, so set it as you would say it yourself. Where a form has no entry for Native, Fluent is chosen." }
                     RowsEditor { objectName: "asLangs"; Layout.fillWidth: true; store: langModel; cols: assistantDialog.langCols; listName: "languages"
@@ -969,7 +969,7 @@ Dialog {
                             currentIndex: assistantDialog.salaryPeriod === "year" ? 1 : 0
                             onActivated: { assistantDialog.salaryPeriod = currentIndex === 1 ? "year" : "month"; assistantDialog.touched(); } }
                         Item { Layout.fillWidth: true } }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                         color: assistantDialog.faultIn("salary").msg ? theme.crit : theme.faint; font.bold: !!assistantDialog.faultIn("salary").msg
                         text: assistantDialog.faultIn("salary").msg ? assistantDialog.faultIn("salary").msg
                             : assistantDialog.salaryAmount.trim() === "" ? "Gross, as a whole number. Left empty, a form that asks is answered from the figure in Options, or left to you."
@@ -979,7 +979,7 @@ Dialog {
                     RowLayout { Layout.fillWidth: true; Layout.topMargin: 8; spacing: 6
                         GroupTitle { text: "Files for forms"; Layout.fillWidth: true }
                         SmallButton { objectName: "asAddFile"; text: "Add a file…"; onClicked: filePick.open() } }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                         text: "Certificates, diplomas, references. The assistant attaches the CV and the letter of the job by itself; these are shown in Finder after a fill, for you to drag onto the form." }
                     Repeater {
                         model: fileModel
@@ -992,17 +992,17 @@ Dialog {
                                     background: Rectangle { radius: 7; color: theme.surface; border.width: 1
                                         border.color: fileRow.wrong ? theme.crit : (fileBox.activeFocus ? theme.accent : theme.line) }
                                     onTextEdited: { fileModel.setProperty(index, "label", text); assistantDialog.touched(); } }
-                                Text { Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: theme.soft; font.pixelSize: 12; text: model.name }
+                                PlainText { Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: theme.soft; font.pixelSize: 12; text: model.name }
                                 SmallButton { text: "Remove"; onClicked: { fileModel.remove(index); assistantDialog.touched(); } } }
-                            Text { visible: fileRow.wrong; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
+                            PlainText { visible: fileRow.wrong; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
                                 text: fileRow.fault } } }
-                    Text { visible: assistantDialog.faultIn("files").field === "files"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
+                    PlainText { visible: assistantDialog.faultIn("files").field === "files"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
                         text: assistantDialog.faultIn("files").msg || "" }
                 }
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
             DialogFooter {
-                Text { objectName: "asDetailsNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                PlainText { objectName: "asDetailsNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap
                     readonly property bool bad: !!assistantDialog.problem.msg
                     font.pixelSize: bad ? 12 : 11; font.bold: bad
                     color: bad ? theme.crit : (assistantDialog.detailsNote !== "" ? theme.good : theme.faint)

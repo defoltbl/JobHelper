@@ -36,7 +36,7 @@ ColumnLayout {
                     Repeater {
                         model: ed.cols.filter(function (c) { return c.area !== true; })
                         ColumnLayout { Layout.fillWidth: true; Layout.preferredWidth: 100; spacing: 2
-                            Text { text: modelData.label; color: theme.soft; font.pixelSize: 11; font.bold: true }
+                            PlainText { text: modelData.label; color: theme.soft; font.pixelSize: 11; font.bold: true }
                             TextField {
                                 id: cellBox
                                 readonly property bool off: modelData.key === "end" && card.isCurrent
@@ -59,7 +59,7 @@ ColumnLayout {
                 Repeater {
                     model: ed.cols.filter(function (c) { return c.area === true; })
                     ColumnLayout { Layout.fillWidth: true; spacing: 2
-                        Text { text: modelData.label; color: theme.soft; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        PlainText { text: modelData.label; color: theme.soft; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                         TextArea {
                             id: areaBox
                             objectName: "rowArea_" + modelData.key
@@ -80,11 +80,11 @@ ColumnLayout {
                 RowLayout { Layout.fillWidth: true; spacing: 8
                     ThemedSwitch { visible: ed.withCurrent; checked: card.isCurrent
                         onToggled: { ed.store.setProperty(card.row, "current", checked); if (checked) ed.store.setProperty(card.row, "end", ""); ed.changed(); } }
-                    Text { visible: ed.withCurrent; text: "I work here now"; color: theme.ink; font.pixelSize: 12 }
+                    PlainText { visible: ed.withCurrent; text: "I work here now"; color: theme.ink; font.pixelSize: 12 }
                     Item { Layout.fillWidth: true }
                     SmallButton { text: "Remove"; onClicked: { ed.store.remove(card.row); ed.changed(); } }
                 }
-                Text { visible: card.wrong; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
+                PlainText { visible: card.wrong; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
                     text: ed.problem.msg || "" }
             }
         }

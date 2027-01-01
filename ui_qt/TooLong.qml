@@ -2,7 +2,7 @@
 // such text with the same numbers; nothing is ever cut silently). The limit comes from the module that checks it.
 import QtQuick
 
-Text {
+PlainText {
     property int length: 0
     property int most: 0
     visible: most > 0 && length > most

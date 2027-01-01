@@ -414,7 +414,7 @@ ApplicationWindow {
         x: (win.width - width) / 2; y: win.toastBottom(height) - height
         radius: 11; color: win.toastBad ? theme.critbg : theme.surface2
         border.width: 1; border.color: win.toastBad ? theme.crit : theme.steel
-        Text { id: toastT; objectName: "toastText"; x: 14; y: 11; width: parent.width - 28; wrapMode: Text.WordWrap
+        PlainText { id: toastT; objectName: "toastText"; x: 14; y: 11; width: parent.width - 28; wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter; color: theme.ink; font.pixelSize: 12; font.bold: win.toastBad
             text: win.toastText }
         TapHandler { onTapped: win.toastText = "" }

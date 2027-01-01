@@ -77,7 +77,7 @@ Dialog {
         DialogHeader {
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { text: "Countries for remote jobs" }
-                Text { objectName: "remoteHomeNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 11
+                PlainText { objectName: "remoteHomeNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 11
                     text: (remoteDialog.home !== "" ? remoteDialog.nameOf(remoteDialog.home) + " is always included. " : "")
                           + "A search also keeps remote jobs open to the countries you tick." } }
             CloseButton { onClicked: remoteDialog.tryClose() } }
@@ -99,7 +99,7 @@ Dialog {
                         color: on ? theme.accent : (arMa.containsMouse ? theme.surface2 : theme.inset)
                         border.width: 1; border.color: on ? win.clearOf(theme.line) : theme.line
                         Behavior on color { ColorAnimation { duration: 140 } }
-                        Text { id: arT; anchors.centerIn: parent; text: modelData.name; font.pixelSize: 11; font.bold: parent.on
+                        PlainText { id: arT; anchors.centerIn: parent; text: modelData.name; font.pixelSize: 11; font.bold: parent.on
                             color: parent.on ? theme.accentInk : theme.soft }
                         MouseArea { id: arMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: remoteDialog.area = modelData.key } } } }
@@ -121,25 +121,25 @@ Dialog {
                             Rectangle { implicitWidth: 18; implicitHeight: 18; radius: 5
                                 color: row.ticked ? theme.accent : theme.surface
                                 border.width: 1; border.color: row.ticked ? theme.accent : theme.steel
-                                Text { anchors.centerIn: parent; visible: row.ticked; text: "✓"
+                                PlainText { anchors.centerIn: parent; visible: row.ticked; text: "✓"
                                     color: theme.accentInk; font.pixelSize: 12; font.bold: true } }
-                            Text { id: countryName; text: modelData.name; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true
+                            PlainText { id: countryName; text: modelData.name; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true
                                 wrapMode: Text.WordWrap } }
                         MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: remoteDialog.toggle(modelData.key) } }
                 }
-                Text { objectName: "noCountry"; anchors.centerIn: parent; visible: remoteDialog.shown.length === 0
+                PlainText { objectName: "noCountry"; anchors.centerIn: parent; visible: remoteDialog.shown.length === 0
                     text: "No country matches “" + remoteDialog.query.trim() + "”."; color: theme.faint; font.pixelSize: 12 }
                 // over the list, not under it: a press on a country or on the empty list ends the editing of the
                 // search box first, then goes on to the row, so ticking and scrolling work as before
                 FocusCatcher { z: 2 } }
-            Text { objectName: "remoteErr"; visible: remoteDialog.err !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+            PlainText { objectName: "remoteErr"; visible: remoteDialog.err !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                 text: remoteDialog.err; color: theme.crit; font.pixelSize: 11; font.bold: true }
         }
 
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         DialogFooter {
-            Text { objectName: "pickedCount"; Layout.fillWidth: true; color: theme.soft; font.pixelSize: 12
+            PlainText { objectName: "pickedCount"; Layout.fillWidth: true; color: theme.soft; font.pixelSize: 12
                 text: remoteDialog.picked.length === 0 ? "No country added"
                       : remoteDialog.picked.length === 1 ? "1 country added" : remoteDialog.picked.length + " countries added" }
             SmallButton { objectName: "remoteClear"; text: "Clear"; visible: remoteDialog.picked.length > 0

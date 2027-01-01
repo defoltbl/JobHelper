@@ -18,10 +18,10 @@ Rectangle {
     radius: 12; color: fill; border.color: edge; border.width: 1
     width: Math.max(24, Math.min(chipText.implicitWidth + closeRoom + 2 * padX, most))
     height: Math.max(24, chipText.implicitHeight + 8)
-    Text { id: chipText; objectName: "chipText"; x: chip.padX; anchors.verticalCenter: parent.verticalCenter
+    PlainText { id: chipText; objectName: "chipText"; x: chip.padX; anchors.verticalCenter: parent.verticalCenter
         width: chip.width - 2 * chip.padX - chip.closeRoom; wrapMode: Text.Wrap
         text: chip.label; color: chip.tone; font.pixelSize: 11; font.bold: chip.bold }
-    Text { id: closeMark; visible: chip.removable; text: "✕"; color: theme.faint; font.pixelSize: 11
+    PlainText { id: closeMark; visible: chip.removable; text: "✕"; color: theme.faint; font.pixelSize: 11
         anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
         MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: chip.remove() } }
 }

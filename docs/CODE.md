@@ -869,6 +869,11 @@ The window never touches a file. Every action goes through three layers:
 
 Long work (a search, a scan, a rewrite) runs in a thread and answers through a signal.
 
+The window shows the words of a posting, a reply or Claude as plain text. `PlainText.qml` holds
+this rule, and each new text must use it. Thus the window never loads a picture that is hidden in a
+posting. Only three windows format single words in a text: Help, the CV comparison and the interview
+preparation. They escape each value from outside first.
+
 The window keeps no copy of a limit. `bridge.limits()` gives the length that each typed text may
 have, and the range of each number box in Options. It also gives the hour and minute of the weekly run. It gives the choices of six lists.
 They are the kinds of a date, the career-site systems, the Claude models and the text sizes. They are

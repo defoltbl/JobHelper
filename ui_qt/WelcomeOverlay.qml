@@ -202,9 +202,9 @@ Item {
             spacing: 6
             opacity: welcome.phase === "splash" ? logo.opacity : 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "JobHelper"
+            PlainText { anchors.horizontalCenter: parent.horizontalCenter; text: "JobHelper"
                 color: theme.ink; font.pixelSize: 26; font.bold: true; font.letterSpacing: -0.3 }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Checking your connections…"
+            PlainText { anchors.horizontalCenter: parent.horizontalCenter; text: "Checking your connections…"
                 color: theme.faint; font.pixelSize: 12 }
         }
 
@@ -251,10 +251,10 @@ Item {
                 width: cardFlick.width - (cardFlick.contentHeight > cardFlick.height ? 12 : 0); spacing: 16
 
                 ColumnLayout { Layout.fillWidth: true; spacing: 3
-                    Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+                    PlainText { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
                         color: theme.ink; font.pixelSize: 21; font.bold: true; font.letterSpacing: -0.2
                         text: !welcome.first ? "Account & connections" : (welcome.ready ? "Welcome back" : "Let's get you set up") }
-                    Text { objectName: "welcomeStatus"; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                    PlainText { objectName: "welcomeStatus"; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                         color: theme.soft; font.pixelSize: 12
                         text: welcome.ready && welcome.mailboxFailed ? welcome.failedText()
                             : welcome.ready && !welcome.protectionDone ? "Your assembly line is ready. Data protection is off – your files are stored plain."
@@ -301,17 +301,17 @@ Item {
                                      welcome.editEmail = true; wEmail.forceActiveFocus(); } }
                 }
                 Repeater { model: welcome.editEmail ? [] : welcome.testLines
-                    Text { objectName: "testNote_" + index
+                    PlainText { objectName: "testNote_" + index
                         Layout.fillWidth: true; Layout.leftMargin: 38; wrapMode: Text.WordWrap; font.pixelSize: 11; font.bold: modelData.bad
                         color: modelData.bad ? theme.crit : theme.good; text: modelData.text } }
-                Text { objectName: "emailNote"; visible: welcome.emailNote !== "" && !welcome.editEmail
+                PlainText { objectName: "emailNote"; visible: welcome.emailNote !== "" && !welcome.editEmail
                     Layout.fillWidth: true; Layout.leftMargin: 38; wrapMode: Text.WordWrap
                     color: theme.warn; font.pixelSize: 11; font.bold: true; text: welcome.emailNote }
                 // optional second mailbox (replies that go to another address)
                 RowLayout { objectName: "secondMailRow"
                     visible: connData.email === true && !welcome.editEmail
                     Layout.fillWidth: true; Layout.leftMargin: 38; Layout.topMargin: 4; spacing: 6
-                    Text { objectName: "secondMailText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                    PlainText { objectName: "secondMailText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                         color: welcome.redRow(2) ? theme.crit : connData.email2 === true ? theme.soft : theme.faint
                         text: connData.email2 === true ? ("Second mailbox: " + (connData.email2_addr || "") + " · read-only")
                                                        : "Second mailbox (optional)" }
@@ -329,7 +329,7 @@ Item {
                     Behavior on Layout.preferredHeight { NumberAnimation { duration: win.motion; easing.type: Easing.OutCubic } }
                     Behavior on opacity { NumberAnimation { duration: win.motion } }
                     ColumnLayout { id: emailCol; y: 10; width: parent.width; spacing: 8
-                        Text { visible: welcome.editBox === 2; Layout.leftMargin: 38; text: "Second mailbox (optional)"
+                        PlainText { visible: welcome.editBox === 2; Layout.leftMargin: 38; text: "Second mailbox (optional)"
                             color: theme.soft; font.pixelSize: 11; font.bold: true }
                         TextField { id: wEmail; Keys.onEscapePressed: keySink.forceActiveFocus();   // Esc leaves the field; a second Esc closes the card
                             Layout.fillWidth: true; Layout.leftMargin: 38; placeholderText: "you@gmail.com"
@@ -363,10 +363,10 @@ Item {
                             readonly property bool wrong: emailBlame.box === "server"
                             onTextEdited: { welcome.hostDraft = text; welcome.emailErr = ""; }
                             onAccepted: wPw.forceActiveFocus() }
-                        Text { visible: welcome.emailErr !== ""; Layout.fillWidth: true; Layout.leftMargin: 38; wrapMode: Text.WordWrap
+                        PlainText { visible: welcome.emailErr !== ""; Layout.fillWidth: true; Layout.leftMargin: 38; wrapMode: Text.WordWrap
                             color: theme.crit; font.pixelSize: 11; font.bold: true; text: welcome.emailErr }
                         RowLayout { Layout.fillWidth: true; Layout.leftMargin: 38; spacing: 6
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                            PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                 objectName: "mailHint"
                                 readonly property var server: bridge.mailServer(welcome.emailDraft, welcome.needsServer ? welcome.hostDraft : "")
                                 text: bridge.addressProblem(welcome.emailDraft) !== "" ? "Most providers want a separate app password for a program, not the one you sign in with."
@@ -419,24 +419,24 @@ Item {
                     Layout.fillWidth: true; Layout.leftMargin: 38; spacing: 8
                     Repeater { model: welcome.changes
                         ColumnLayout { Layout.fillWidth: true; spacing: 2
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12; font.bold: true
+                            PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12; font.bold: true
                                 text: modelData.title + (modelData.file ? " · " + modelData.file : "") }
-                            Text { visible: modelData.known !== true; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 11
+                            PlainText { visible: modelData.known !== true; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 11
                                 text: "No earlier copy of this file was kept, so the difference cannot be shown. Open the file and read it before you approve. From the next approval on, the app keeps a copy." }
-                            Text { visible: modelData.known === true && modelData.added.length === 0 && modelData.removed.length === 0
+                            PlainText { visible: modelData.known === true && modelData.added.length === 0 && modelData.removed.length === 0
                                 Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 11
                                 text: "The words are the same. Only the layout, the spacing or the file itself changed." }
                             Repeater { model: modelData.known === true ? modelData.removed : []
-                                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.crit; font.pixelSize: 11; text: "− " + modelData } }
+                                PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.crit; font.pixelSize: 11; text: "− " + modelData } }
                             Repeater { model: modelData.known === true ? modelData.added : []
-                                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.good; font.pixelSize: 11; text: "+ " + modelData } }
-                            Text { visible: (modelData.more || 0) > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                                PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.good; font.pixelSize: 11; text: "+ " + modelData } }
+                            PlainText { visible: (modelData.more || 0) > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                 text: "… and " + modelData.more + " more changed lines. Open the file to read all of it." } } }
                 }
                 // the recovery key, shown only when asked for, and put away again by itself
                 ColumnLayout { objectName: "keyPanel"; visible: welcome.keyText !== "" || welcome.keyErr !== ""
                     Layout.fillWidth: true; Layout.leftMargin: 38; spacing: 6
-                    Text { visible: welcome.keyText !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 11; font.bold: true
+                    PlainText { visible: welcome.keyText !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 11; font.bold: true
                         text: "Keep this somewhere safe and outside this Mac (a password manager). Anyone who has it can read your data. "
                               + "You need it on a new Mac or after the Keychain is reset." }
                     RowLayout { visible: welcome.keyText !== ""; Layout.fillWidth: true; spacing: 6
@@ -445,7 +445,7 @@ Item {
                             background: Rectangle { radius: 8; color: theme.inset; border.width: 1; border.color: theme.line } }
                         SmallButton { objectName: "keyCopy"; text: welcome.keyCopied ? "Copied" : "Copy"
                             onClicked: { welcome.keyCopied = bridge.copyText(welcome.keyText); } } }
-                    Text { objectName: "keyErr"; visible: welcome.keyErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    PlainText { objectName: "keyErr"; visible: welcome.keyErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: theme.crit; font.pixelSize: 11; font.bold: true; text: welcome.keyErr }
                 }
                 // a new Mac, or the Keychain was reset: the saved key opens the data again
@@ -460,7 +460,7 @@ Item {
                             onTextEdited: welcome.restoreErr = ""
                             onAccepted: welcome.restoreKey() }
                         SmallButton { objectName: "restoreGo"; primaryStyle: true; text: "Open my data"; onClicked: welcome.restoreKey() } }
-                    Text { objectName: "restoreErr"; visible: welcome.restoreErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    PlainText { objectName: "restoreErr"; visible: welcome.restoreErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: theme.crit; font.pixelSize: 11; font.bold: true; text: welcome.restoreErr }
                 }
 
@@ -484,7 +484,7 @@ Item {
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line; opacity: 0.7 }
                 RowLayout { Layout.fillWidth: true; spacing: 10
                     opacity: Math.max(0, Math.min(1, card.appear * 2.2 - 1.05))
-                    Text { Layout.fillWidth: true; color: theme.faint; font.pixelSize: 11; wrapMode: Text.WordWrap
+                    PlainText { Layout.fillWidth: true; color: theme.faint; font.pixelSize: 11; wrapMode: Text.WordWrap
                         visible: welcome.first && !welcome.ready
                         text: "Continue without setup"; font.underline: skipMa.containsMouse
                         MouseArea { id: skipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

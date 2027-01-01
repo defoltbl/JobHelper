@@ -6,7 +6,7 @@ import QtQuick.Shapes
 import QtQuick.Dialogs
 import QtQuick.Effects
 
-Text {
+PlainText {
     Layout.leftMargin: 6; Layout.topMargin: 4; Layout.bottomMargin: 2
     color: theme.faint; font.pixelSize: 11; font.bold: true; font.capitalization: Font.AllUppercase; font.letterSpacing: 0.8
 }

@@ -21,7 +21,7 @@ Button {
                                     : (sb.hovered ? Qt.lighter(theme.surface2, 1.25) : theme.surface2)
         border.color: sb.visualFocus ? (sb.primaryStyle ? theme.ink : theme.accent) : sb.primaryStyle ? "transparent" : (sb.hovered ? theme.steel : theme.line)
         border.width: sb.visualFocus ? 2 : 1 }          // reached with Tab: an outline shows where the keyboard is
-    contentItem: Text { text: sb.text; font: sb.font
+    contentItem: PlainText { text: sb.text; font: sb.font
         color: sb.primaryStyle ? theme.accentInk : theme.ink
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
 }

@@ -38,9 +38,9 @@ Dialog {
                 NumberAnimation { to: 1.08; duration: 260; easing.type: Easing.OutCubic }
                 NumberAnimation { to: 1.0; duration: 260; easing.type: Easing.InOutSine } }
         }
-        Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 10
+        PlainText { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 10
             text: "WARNING"; color: theme.warn; font.pixelSize: 13; font.bold: true; font.letterSpacing: 3 }
-        Text { objectName: "limitText"
+        PlainText { objectName: "limitText"
             Layout.fillWidth: true; Layout.leftMargin: 30; Layout.rightMargin: 30; Layout.topMargin: 12
             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 14; lineHeight: 1.3
             text: "Claude's " + (limitData.window || "usage") + " limit is used up"

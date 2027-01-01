@@ -31,7 +31,7 @@ Dialog {
         DialogHeader {
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { text: "Your CV, before and after" }
-                Text { objectName: "compareSummary"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                PlainText { objectName: "compareSummary"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                     text: (compareDialog.data.company || "") + "  ·  " + (compareDialog.data.changed || 0) + (compareDialog.data.changed === 1 ? " paragraph changed" : " paragraphs changed")
                           + ((compareDialog.data.added || 0) > 0 ? ", " + compareDialog.data.added + " added" : "")
                           + ((compareDialog.data.removed || 0) > 0 ? ", " + compareDialog.data.removed + " removed" : "")
@@ -39,13 +39,13 @@ Dialog {
             CloseButton { Layout.alignment: Qt.AlignTop; onClicked: compareDialog.close() }
         }
         RowLayout { Layout.fillWidth: true; Layout.leftMargin: 16; Layout.rightMargin: 16; Layout.bottomMargin: 8; spacing: 12
-            Text { Layout.fillWidth: true; Layout.preferredWidth: 1; text: "MASTER CV"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
-            Text { Layout.fillWidth: true; Layout.preferredWidth: 1; text: "ADAPTED FOR THIS JOB"; color: theme.accent; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
+            PlainText { Layout.fillWidth: true; Layout.preferredWidth: 1; text: "MASTER CV"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
+            PlainText { Layout.fillWidth: true; Layout.preferredWidth: 1; text: "ADAPTED FOR THIS JOB"; color: theme.accent; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.4 }
         }
         Rectangle { objectName: "olderMaster"; visible: compareDialog.data.older_master === true
             Layout.fillWidth: true; Layout.leftMargin: 16; Layout.rightMargin: 16; Layout.bottomMargin: 8
             radius: 8; color: theme.inset; border.color: theme.warn; border.width: 1; implicitHeight: omT.implicitHeight + 14
-            Text { id: omT; x: 10; y: 7; width: parent.width - 20; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12
+            PlainText { id: omT; x: 10; y: 7; width: parent.width - 20; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12
                 text: "This CV was adapted before you last changed your master CV. Differences outside the profile and the skills come from that older master, not from the adaptation." } }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         Flickable {
@@ -56,12 +56,12 @@ Dialog {
             ColumnLayout {
                 id: cmpCol
                 x: 16; y: 14; width: cmpFlick.width - 32; spacing: 10
-                Text { visible: (compareDialog.data.rows || []).length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                PlainText { visible: (compareDialog.data.rows || []).length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap
                     color: theme.soft; font.pixelSize: 13; text: "The adapted CV is identical to your master CV." }
                 Repeater {
                     model: compareDialog.data.rows || []
                     ColumnLayout { Layout.fillWidth: true; spacing: 4
-                        Text { visible: index === 0 || compareDialog.data.rows[index - 1].section !== modelData.section
+                        PlainText { visible: index === 0 || compareDialog.data.rows[index - 1].section !== modelData.section
                             text: modelData.section || "Start of the CV"; color: theme.faint; font.pixelSize: 10; font.bold: true
                             font.letterSpacing: 1.2; font.capitalization: Font.AllUppercase; Layout.topMargin: index === 0 ? 0 : 6 }
                         RowLayout { Layout.fillWidth: true; spacing: 12
@@ -85,7 +85,7 @@ Dialog {
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         DialogFooter {
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+            PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                 text: "Left: words that were replaced are struck through. Right: new words are bold." }
             SmallButton { text: "Open the adapted CV"; onClicked: win.openDoc("cv", compareDialog.data.file || "") }
             PillButton { primaryStyle: true; text: "Close"; onClicked: compareDialog.close() }

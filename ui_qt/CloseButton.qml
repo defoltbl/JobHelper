@@ -15,6 +15,6 @@ Button {
         color: cb.hovered ? Qt.lighter(theme.surface2, 1.25) : theme.surface2
         border.color: cb.visualFocus ? theme.accent : (cb.hovered ? theme.steel : theme.line)
         border.width: cb.visualFocus ? 2 : 1 }          // reached with Tab: an outline shows where the keyboard is
-    contentItem: Text { text: "✕"; color: theme.soft; font.pixelSize: 13
+    contentItem: PlainText { text: "✕"; color: theme.soft; font.pixelSize: 13
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
 }

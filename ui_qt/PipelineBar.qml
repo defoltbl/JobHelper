@@ -44,17 +44,17 @@ Rectangle {
                             SequentialAnimation on scale { running: stepItem.bot.active; loops: Animation.Infinite
                                 NumberAnimation { to: 1.5; duration: 500 } NumberAnimation { to: 1; duration: 500 }
                                 onStopped: stepDot.scale = 1 } }
-                        Text { text: modelData.name; font.pixelSize: 12
+                        PlainText { text: modelData.name; font.pixelSize: 12
                             font.bold: stepItem.bot.active
                             color: stepItem.bot.active ? theme.ink : (stepItem.bot.done ? theme.soft : theme.faint) }
-                        Text {
+                        PlainText {
                             visible: stepItem.bot.done && !stepItem.bot.active; text: "✓"; color: stepItem.bot.ag; font.pixelSize: 11; font.bold: true }
                     }
                 }
             }
         }
         Item { Layout.fillWidth: true }
-        Text { color: theme.faint; font.pixelSize: 11; wrapMode: Text.Wrap
+        PlainText { color: theme.faint; font.pixelSize: 11; wrapMode: Text.Wrap
             Layout.maximumWidth: 360; horizontalAlignment: Text.AlignRight
             text: "Applied jobs move to Applications automatically" }
     }

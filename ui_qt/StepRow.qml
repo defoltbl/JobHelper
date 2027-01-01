@@ -21,8 +21,8 @@ RowLayout {
     transform: Translate { y: (1 - sr.opacity) * 10 }
     StepDot { id: dot }
     ColumnLayout { Layout.fillWidth: true; spacing: 1
-        Text { text: sr.title; color: theme.ink; font.pixelSize: 14; font.bold: true }
-        Text { text: sr.sub; color: sr.subColor; font.pixelSize: 12; Layout.fillWidth: true
+        PlainText { text: sr.title; color: theme.ink; font.pixelSize: 14; font.bold: true }
+        PlainText { text: sr.sub; color: sr.subColor; font.pixelSize: 12; Layout.fillWidth: true
             wrapMode: Text.Wrap } }
     Row { id: act; spacing: 6; Layout.alignment: Qt.AlignVCenter }
 }

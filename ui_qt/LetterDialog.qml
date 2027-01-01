@@ -113,9 +113,9 @@ Dialog {
         DialogHeader {
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { text: "Cover letter" }
-                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12; textFormat: Text.PlainText
+                PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12
                     text: (letterDialog.meta.company || "") + "  ·  " + (letterDialog.meta.title || letterDialog.meta.title_line || "") } }
-            Text { objectName: "letterWords"; font.pixelSize: 12; font.bold: true
+            PlainText { objectName: "letterWords"; font.pixelSize: 12; font.bold: true
                 color: (letterDialog.words < (letterDialog.meta.min_words || 0) || letterDialog.words > (letterDialog.meta.max_words || 9999)) ? theme.warn : theme.soft
                 text: letterDialog.words + " words" }
             CloseButton { objectName: "letterX"; Layout.alignment: Qt.AlignTop; onClicked: letterDialog.tryClose() }
@@ -130,16 +130,16 @@ Dialog {
             ColumnLayout {
                 id: letterCol
                 x: 16; y: 14; width: letterFlick.width - 32; spacing: 12
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                     text: "Only the five paragraphs are edited. The head, date, greeting, signature, fonts and layout stay as they are." }
                 Repeater {
                     model: paraModel
                     ColumnLayout { Layout.fillWidth: true; spacing: 4
                         RowLayout { Layout.fillWidth: true; spacing: 8
-                            Text { text: "Paragraph " + (index + 1) + "  ·  " + ["hook", "strongest evidence", "second theme", "learning and fit", "close"][index]
+                            PlainText { text: "Paragraph " + (index + 1) + "  ·  " + ["hook", "strongest evidence", "second theme", "learning and fit", "close"][index]
                                 color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.0; font.capitalization: Font.AllUppercase
                                 Layout.fillWidth: true }
-                            Text { color: theme.faint; font.pixelSize: 11
+                            PlainText { color: theme.faint; font.pixelSize: 11
                                 text: (letterDialog.texts[index] || "").split(/\s+/).filter(function (w) { return w !== ""; }).length + " words" }
                             SmallButton { objectName: "rewrite" + index
                                 text: letterDialog.busyIndex === index ? "Rewriting…" : "Rewrite this paragraph"
@@ -158,7 +158,7 @@ Dialog {
                     }
                 }
                 RowLayout { Layout.fillWidth: true; spacing: 8
-                    Text { text: "For a rewrite"; color: theme.soft; font.pixelSize: 12 }
+                    PlainText { text: "For a rewrite"; color: theme.soft; font.pixelSize: 12 }
                     TextField { id: hintField; objectName: "hintField"; Layout.fillWidth: true; implicitHeight: 30
                         placeholderText: "Optional: what should change? e.g. shorter, more about my main project"
                         placeholderTextColor: theme.faint; color: theme.ink; font.pixelSize: 12; selectByMouse: true
@@ -167,21 +167,21 @@ Dialog {
                             border.color: letterDialog.hintFull ? theme.crit : (hintField.activeFocus ? theme.accent : theme.line) }
                         // a single-line field stops taking letters at its limit: say so instead of going silent
                         onTextEdited: letterDialog.info = "" }
-                    Text { objectName: "hintFull"; visible: letterDialog.hintFull; color: theme.crit; font.pixelSize: 11; font.bold: true
+                    PlainText { objectName: "hintFull"; visible: letterDialog.hintFull; color: theme.crit; font.pixelSize: 11; font.bold: true
                         text: "Up to " + hintField.maximumLength + " characters." }
                 }
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                     text: "A rewrite asks Claude " + win.limits.rewrite_calls + " times and uses your limit: once more to compare the letter with your CV. It follows your letter rules and your CV; nothing is saved until you press Save." }
                 // a message can quote the model's paragraph or the posting: shown as plain text, never as markup
-                Text { objectName: "letterErr"; visible: letterDialog.err !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText
+                PlainText { objectName: "letterErr"; visible: letterDialog.err !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                     color: theme.crit; font.pixelSize: 12; font.bold: true; text: letterDialog.err }
-                Text { objectName: "letterInfo"; visible: letterDialog.info !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText
+                PlainText { objectName: "letterInfo"; visible: letterDialog.info !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                     color: theme.good; font.pixelSize: 12; font.bold: true; text: letterDialog.info }
                 Repeater { model: letterDialog.warnings
-                    Text { objectName: "letterWarning"; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText
+                    PlainText { objectName: "letterWarning"; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: theme.warn; font.pixelSize: 12; text: "• " + modelData } }
                 Repeater { model: letterDialog.facts
-                    Text { objectName: "letterFact"; Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; textFormat: Text.PlainText
+                    PlainText { objectName: "letterFact"; Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         color: theme.warn; font.pixelSize: 12; font.bold: index === 0 && letterDialog.facts.length > 1; text: modelData } }
             }
         }
@@ -193,7 +193,7 @@ Dialog {
                              for (var i = 0; i < letterDialog.original.length; i++) paraModel.setProperty(i, "body", letterDialog.original[i]);
                              letterDialog.err = ""; letterDialog.info = ""; } }
             Item { Layout.fillWidth: true }
-            Text { visible: letterDialog.dirty; text: "not saved"; color: theme.warn; font.pixelSize: 11; font.bold: true }
+            PlainText { visible: letterDialog.dirty; text: "not saved"; color: theme.warn; font.pixelSize: 11; font.bold: true }
             SmallButton { objectName: "letterClose"; text: "Close"; onClicked: letterDialog.tryClose() }
             PillButton { objectName: "letterSave"; primaryStyle: true; text: letterDialog.saving ? "Saving…" : "Save"
                 enabled: letterDialog.dirty && letterDialog.idle; onClicked: letterDialog.save() }

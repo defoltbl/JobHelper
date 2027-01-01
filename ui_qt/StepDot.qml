@@ -16,7 +16,7 @@ Item {
         color: sd.ok ? theme.goodbg : theme.inset
         border.color: sd.ok ? theme.good : theme.line; border.width: 1.5
         Behavior on color { ColorAnimation { duration: win.motion } } }
-    Text { anchors.centerIn: parent; text: sd.label; visible: !sd.ok && !sd.busy
+    PlainText { anchors.centerIn: parent; text: sd.label; visible: !sd.ok && !sd.busy
         color: theme.soft; font.pixelSize: 12; font.bold: true }
     Item { anchors.fill: parent; visible: sd.busy && !sd.ok
         RotationAnimation on rotation { running: sd.busy && !sd.ok; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
