@@ -5,7 +5,7 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
-## Unreleased
+## 1.6.0 – 1 January 2027
 
 - **Interview preparation:** Claude now compares the finished preparation with your CV and your notes, as it does for letters. It lists results, methods and work that they do not show, such as "saved my colleagues time every day", at most 12 for one sheet. You see the list first when you open the sheet. This uses one more Claude call for each preparation, and it can miss a detail or name a harmless sentence.
 - **Interview preparation:** notes about the opening pitch, the stories and the projects now show in the window too. Before, they stood only in the Word files.
