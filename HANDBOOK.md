@@ -175,7 +175,7 @@ data/                your data; only the *.example.* files are in git
   (which language an ad is written in), `mailhosts` (which server a mailbox is read from), `places` (which city is in which country, and what
   counts as "here" for a search).
 - **Writing:** `cv_tailor`, `cover_letter`, `letters` (your own letters), `form_answers`,
-  `interview_prep`, `prep_doc`, `pdf`.
+  `interview_prep`, `prep_doc`, `pdf`; `fact_check` with `letter_facts` and `prep_facts` (Claude compares a finished text with the CV).
 - **The assistant:** `assistant` (what a typed request means), `details` (the person's own details: contacts, jobs, degrees, salary with currency, files; encrypted), `chrome` (the tab in front in Google Chrome, through Apple events), `form_fill` (the page
   scripts, what each field is, which job a page belongs to), `form_sensitive` (the private questions that are
   always the person's, kind by kind), `form_choices` (lists, radio buttons, menus,
@@ -819,6 +819,13 @@ data/                your data; only the *.example.* files are in git
   h192 gave 11 of 20 found and 1 false alarm in 30, blind. Now they give 3, 6 and 6 of 20 and no false alarm in 78 (main
   0 of 60). The misses are pinned gaps: a false note on a true sentence is worse than a miss. Real letters, read-only
   (53): no note changed. All three batches are spent.
+  **Plain code stops here (1 Jan 2027, #149, owner: "Fix both gaps").** A wider rule (words for the job itself reach back
+  over the sentences between) found 39 of the 60 cases above, but only 2 of 30 on a fresh blind batch (h201, 70 cases),
+  where the rule above finds 1. So it was not kept: people point back in too many ways for a list. Claude's check of the
+  letter and of the preparation (kind `duty`) reads these. From h201 came one fix, only for a later sentence
+  that points back: a clause with no "I", "my", "we" or "our" is somebody else's work ("The developers there ran PostgreSQL,
+  while I wrote the tests"). A sentence that names the employer itself is never parted at "while": that lost "I maintained
+  scripts at X, while I ran Docker for the team." h201 is spent.
   **Known limits:** a result with no strong word and a duty at the wrong employer are not noted; "I took over X" after a
   wish with no "I", "I have taken over X" and "taking on a Kafka class" read as on main; wording of study after "took on"
   ("Kafka self-study", "the Kafka learning curve", "a Kafka module") claims. "Running Kafka takes discipline.", "I know
@@ -831,6 +838,21 @@ data/                your data; only the *.example.* files are in git
   "lower" in the CV ("a lower price tier") is no lowering verb; "3,000 customer orders" counts orders. Fresh held-out
   batch h170 (24 cases in `tests/fixtures/letter_evals.json`, two new people "buyer" and "support"). The batch h170 was
   fresh in that round.
+  **Model check of the interview preparation** (`prep_facts.PrepFactCheck`, `PrepFacts`; 1 Jan 2027, #149, owner): a
+  preparation said "saved time for my colleagues every day", and nothing noted it. After the app MAKES a preparation, ONE
+  Claude call compares everything it says in the person's voice with the CV, the notes and the details. It works as for the
+  letter (`fact_check.FactCheck` is shared): items checked in plain code, kept under the key `facts`, no call after an edit.
+  The preparation is saved BEFORE the check, and a stop leaves `PrepFacts.FAILED`. When Claude named details and none
+  of them can be kept, the sheet counts as not compared, never as clean. Every text the check reads is in the editor too
+  (`interview_prep.parts`), so the person can change what the card names. The card "Check before the interview"
+  stands first in the sheet and also shows the `checks` of plain code, which stood only in the Word files. Held-out set
+  `tests/fixtures/prep_fact_evals.json` (batch p201, 64 cases, 24 hard negatives, another writer; 1 Jan 2027: a second blind writer made unclear negatives clear and
+  added parts of the other kinds, before any live run). For a preparation a detail also counts as found when several quotes
+  inside it hold 60 % of its words together. Limits of the set:
+  the app sends "Based in / Right to work / Can start" as details, p201 "Notice period / Home / Driving licence"; the run
+  uses `JOBHELPER_MODEL` or Sonnet, not the model chosen in the app; one repeat says nothing about steadiness; a wrong extra
+  detail in a positive case is not counted by the gate, so read those by hand. Not run against real
+  Claude yet: `scripts/letter_fact_evals.py --prep --real-calls` makes 64 calls for each repeat, only with the owner's yes.
   **Model check of the letter** (`letter_facts.LetterFactCheck`, `LetterFacts`; D3, #149 part 2; owner decision): after
   the app WRITES a letter (`agent3_letters.check_facts`: Write documents, the search, the weekly run) or REWRITES a
   paragraph (`api_letters` rewrite), ONE Claude call compares the letter with the master CV, the notes ("More about your
@@ -857,7 +879,10 @@ data/                your data; only the *.example.* files are in git
   answers are over 5 % of all calls (over all batches), when no batch has enough cases, when the run has no cases, or when two such batches
   share the highest number. A detail counts as found when a quote of the answer holds 60 % of its words
   (`MIN_OVERLAP`), and an unusable answer counts as a miss. The script exits with 1 when the gate fails. A run that
-  Claude stops (a limit, a sign-out, a timeout) prints "Stopped", judges nothing, writes no file and exits with 1.
+  Claude stops (a limit, a sign-out) or that has 3 failed calls in a row prints "Stopped", judges nothing and exits with 1; one
+  failed call (a timeout) is an unusable answer. With `--out` each answer is kept as it arrives (`<file>.answers.jsonl`) and the
+  same command goes on from there. An unusable answer that Claude gave is kept too (asking again until it suits would flatter
+  the check); a call that failed gave no answer, so a new start asks it again. Never restart a run that printed its gate.
   Without `--real-calls`, or with `ANTHROPIC_API_KEY` set, the script makes no call and exits with 2. The old rate of 1 in 15 is gone, because 12 negatives cannot show such a rate. In older
   batches the numbers are reported apart; a false alarm, an unusable negative or a miss there gives a warning line
   ("regression" in the result file) and never fails the gate. Even after a pass, the check's notes are a hint, not a

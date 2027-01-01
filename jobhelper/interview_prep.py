@@ -16,6 +16,7 @@ from typing import Any
 
 from . import claims, config, cover_letter, llm
 from .claims import ClaimCheck
+from .prep_facts import PrepFacts
 
 # ASD-STE100 Simplified Technical English, as the person asked for: short, clear sentences that a reader
 # whose first language is not English reads once and understands. Kept here so the sheet and the answers follow it.
@@ -410,6 +411,9 @@ class Skill:
         return {"skill": self.skill, "proof": self.proof, "detail": self.detail}
 
 
+MAX_NAME = 120        # characters of a question, job or project in a part's name: a shorter cut lost the employer
+
+
 class Preparation:
     """One interview preparation. It is saved with the job as a plain dictionary (`as_dict`), the shape the
     documents and the window read. It knows what in it is said in the candidate's voice, so that all of it is
@@ -456,19 +460,19 @@ class Preparation:
         return [("The opening pitch", d.get("pitch", "")), ("The answer to the key question", (d.get("key_question") or {}).get("answer", "")),
                 ("What to say about the company", d.get("company_say", ""))] \
             + [("A point under your fit", point) for point in self._parts("fit")] \
-            + [(f"The story about {e['job'][:50]}", e.get("story", "")) for e in self._parts("experience")] \
-            + [(f"The plain story about {e['job'][:50]}", e.get("plain", "")) for e in self._parts("experience")] \
-            + [(f"The project {pr['name'][:50]}", pr.get("what", "")) for pr in self._parts("projects")] \
-            + [(f"The project {pr['name'][:50]} for HR", pr.get("plain", "")) for pr in self._parts("projects")] \
-            + [(f"The result of {pr['name'][:50]}", pr.get("result", "")) for pr in self._parts("projects")] \
-            + [(f"What {t['tool'][:30]} did in {pr['name'][:40]}", t.get("use", "") + " " + t.get("why", ""))
+            + [(f"The story about {e['job'][:MAX_NAME]}", e.get("story", "")) for e in self._parts("experience")] \
+            + [(f"The plain story about {e['job'][:MAX_NAME]}", e.get("plain", "")) for e in self._parts("experience")] \
+            + [(f"The project {pr['name'][:MAX_NAME]}", pr.get("what", "")) for pr in self._parts("projects")] \
+            + [(f"The project {pr['name'][:MAX_NAME]} for HR", pr.get("plain", "")) for pr in self._parts("projects")] \
+            + [(f"The result of {pr['name'][:MAX_NAME]}", pr.get("result", "")) for pr in self._parts("projects")] \
+            + [(f"What {t['tool'][:30]} did in {pr['name'][:MAX_NAME]}", t.get("use", "") + " " + t.get("why", ""))
                for pr in self._parts("projects") for t in pr.get("tech") or []] \
             + [(f"The skill {sk['skill'][:40]}", sk.get("proof", "") + " " + sk.get("detail", "")) for sk in self._parts("skills")]
 
     def voice(self) -> list[tuple[str, str]]:
         """(where, text) for everything said in the candidate's own voice: what must not claim more than the CV.
         The same list is sent back to the model and marked for the user, so nothing is checked in one place only."""
-        return [(f'The answer to "{q["question"][:70]}"', q["answer"]) for q in self.questions] + self._sheet_voice()
+        return [(f'The answer to "{q["question"][:MAX_NAME]}"', q["answer"]) for q in self.questions] + self._sheet_voice()
 
     def problems(self, unverified: list[str], first_name: str = "") -> tuple[list[tuple[str, str]], list[str]]:
         """What to send back to the model: (where, a technology claimed without the CV) and where it names the candidate."""
@@ -491,6 +495,27 @@ class Preparation:
         self._data["checks"] = [f"{label} mentions {term} as experience, which is not in your CV."
                                 for label, term in ((label, unbacked(text, unverified)) for label, text in self._sheet_voice()) if term] \
             + (self.misplaced(employers, company, cover_letter.misplaced_notes) if employers is not None else [])
+
+
+def check_facts(prep: dict[str, Any], cv_text: str, notes: str = "") -> dict[str, Any]:
+    """One Claude call: what the preparation says in your voice, compared with the CV and the notes (prep_facts)."""
+    return PrepFacts.check(cv_text, Preparation(prep).voice(), notes)
+
+
+def keep_facts(prep: dict[str, Any], result: Any) -> None:
+    """Put a check's result into a preparation, without the items its texts no longer hold."""
+    PrepFacts.put_on(prep, result, Preparation(prep).voice())
+
+
+def check_lines(prep: dict[str, Any]) -> list[str]:
+    """Everything to look at before the interview, in words: what plain code found outside the answers (those are marked
+    at each answer), then what Claude's comparison with the CV found."""
+    return [str(c) for c in prep.get("checks") or []] + PrepFacts.lines_of(prep.get(PrepFacts.KEY))
+
+
+def to_check(prep: dict[str, Any]) -> int:
+    """How many things in the preparation wait for the person's look."""
+    return len(prep.get("checks") or []) + sum(1 for q in prep.get("questions") or [] if q.get("check")) + PrepFacts.count(prep)
 
 
 def _clean(data: Any) -> dict[str, Any]:
@@ -537,34 +562,41 @@ _ORDER = ["summary", "company", "company_say", "role", "role_plain", "fit", "exp
           "pitch", "questions", "ask_hr", "ask_technical", "revise", "reminders"]
 
 
-def parts(prep: dict[str, Any]) -> list[dict[str, str]]:
+def parts(prep: dict[str, Any], empty: bool = False) -> list[dict[str, str]]:
     """The saved preparation as a flat list of things to edit, in the order of the sheet:
-    {key, label, text, kind}. kind 'list' is one item per line."""
+    {key, label, text, kind}. kind 'list' is one item per line. `empty` names the parts with no text too: a box that
+    was cleared and saved is still open in the editor, and what is typed in it next must find its place."""
     out: list[dict[str, str]] = []
 
     def add(key: str, label: str, text: str, kind: str = "text") -> None:
         out.append({"key": key, "label": label, "text": text, "kind": kind})
 
     for name in _ORDER:
-        if name in _TEXTS and prep.get(name):
-            add(name, _TEXTS[name], prep[name])
-        elif name in _LISTS and prep.get(name):
-            add(name, _LISTS[name], "\n".join(prep[name]), "list")
+        if name in _TEXTS and (empty or prep.get(name)):
+            add(name, _TEXTS[name], prep.get(name) or "")
+        elif name in _LISTS and (empty or prep.get(name)):
+            add(name, _LISTS[name], "\n".join(prep.get(name) or []), "list")
         elif name == "experience":
             for i, e in enumerate(prep.get("experience") or []):
                 add(f"experience.{i}.story", f"Your work: {e['job']}", e.get("story", ""))
-                if e.get("plain"):
-                    add(f"experience.{i}.plain", f"The same for HR, in plain words: {e['job']}", e["plain"])
+                if empty or e.get("plain"):
+                    add(f"experience.{i}.plain", f"The same for HR, in plain words: {e['job']}", e.get("plain", ""))
         elif name == "projects":
             for i, pr in enumerate(prep.get("projects") or []):
                 add(f"projects.{i}.what", f"Your project: {pr['name']}", pr.get("what", ""))
-                if pr.get("plain"):
-                    add(f"projects.{i}.plain", f"The same for HR, in plain words: {pr['name']}", pr["plain"])
+                if empty or pr.get("plain"):
+                    add(f"projects.{i}.plain", f"The same for HR, in plain words: {pr['name']}", pr.get("plain", ""))
+                for k, tool in enumerate(pr.get("tech") or []):
+                    for field, label in (("use", "What {} did in"), ("why", "Why {} in")):
+                        if empty or tool.get(field):
+                            add(f"projects.{i}.tech.{k}.{field}", f"{label.format(tool['tool'])} {pr['name']}", tool.get(field, ""))
+                if empty or pr.get("result"):
+                    add(f"projects.{i}.result", f"The result of {pr['name']}", pr.get("result", ""))
         elif name == "skills":
             for i, sk in enumerate(prep.get("skills") or []):
                 add(f"skills.{i}.proof", f"Where your CV shows it: {sk['skill']}", sk.get("proof", ""))
-                if sk.get("detail"):
-                    add(f"skills.{i}.detail", f"More about it, for a specialist: {sk['skill']}", sk["detail"])
+                if empty or sk.get("detail"):
+                    add(f"skills.{i}.detail", f"More about it, for a specialist: {sk['skill']}", sk.get("detail", ""))
         elif name == "key_question" and (prep.get("key_question") or {}).get("question"):
             add("key_question.question", "The key question", prep["key_question"]["question"])
             add("key_question.answer", "Your answer to the key question", prep["key_question"].get("answer", ""))
@@ -582,7 +614,7 @@ def apply_parts(prep: dict[str, Any], edited: list[dict[str, Any]], cv_text: str
     `company` is the employer the preparation is for: "join Contoso Labs" names no former "Fabrikam Labs"."""
     import copy
     new = copy.deepcopy(prep)
-    labels = {p["key"]: p["label"] for p in parts(prep)}
+    labels = {p["key"]: p["label"] for p in parts(prep, empty=True)}
     for item in edited if isinstance(edited, list) else []:
         if not isinstance(item, dict) or item.get("key") not in labels:
             continue                                         # not a part of this preparation
@@ -606,12 +638,16 @@ def apply_parts(prep: dict[str, Any], edited: list[dict[str, Any]], cv_text: str
                 return prep, f"“{label}” is empty. Write it, or leave the draft as it was."
             new["key_question"][key.split(".")[1]] = text
         else:
-            section, index, field = key.split(".")
+            *way, field = key.split(".")
             if not text and field in ("answer", "story", "what", "proof"):
                 return prep, f"“{label[:70]}” is empty. Write it, or leave the draft as it was."
-            new[section][int(index)][field] = text
+            part: Any = new
+            for step in way:                                 # "projects.0.tech.2.use"
+                part = part[int(step) if isinstance(part, list) else step]
+            part[field] = text
     if cv_text.strip():                                   # without the CV nothing can be judged: the checks stay as they were
         Preparation(new).mark(cover_letter.unverified_terms(cv_text + "\n" + (notes or ""), posting),   # as generate checks it
                               claims.EmployerCheck(cv_text), company)
+    keep_facts(new, new.get(PrepFacts.KEY))               # no new call: an edit only drops what its words no longer hold
     new["edited"] = date.today().isoformat()
     return new, ""

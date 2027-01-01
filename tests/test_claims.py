@@ -94,8 +94,9 @@ def test_every_label_a_prompt_uses_for_outside_text_is_named_by_its_rule():
     code = "".join(f.read_text(encoding="utf-8") for f in (Path(__file__).resolve().parent.parent / "jobhelper").glob("*.py"))
     from jobhelper import assistant_brain
     # a mail has its own rule (agent5_responses); the assistant's notes and talk are named in its system prompt (#117)
+    # a letter and a preparation under a check have their own rules (letter_facts, prep_facts: #149)
     literal = set(re.findall(r'llm\.untrusted\("(\w+)"', code))
-    used = literal - {"email", "notes", "talk", "hint", "letter"}
+    used = literal - {"email", "notes", "talk", "hint", "letter", "sheet"}
     # page text is named by the posting rule, the person's own CV and practice text by the person rule
     assert used and used <= set(llm.PAGE_LABELS) | set(llm.PERSON_LABELS)
     assert all(f"<{label}>" in llm.POSTING_RULE for label in llm.PAGE_LABELS)
@@ -1509,3 +1510,28 @@ def test_work_taken_over_or_on_stays_linear():
         start = time.perf_counter()
         check.claimed_terms(hostile)
         assert at_once(start), hostile[:40]
+
+
+DOCKER_IN_SKILLS = """Alex Novak
+EXPERIENCE
+IT intern – Fabrikam Labs (2023 – 2024): maintained import scripts in Python.
+SKILLS
+Python, Docker
+"""
+
+
+@pytest.mark.parametrize("text", [
+    "I maintained scripts at Fabrikam Labs, while I ran Docker for the team.",
+    "I worked at Fabrikam Labs, while running Docker every day.",
+    "I used Docker, while I was at Fabrikam Labs.",
+    "I worked at Fabrikam Labs. We used Docker there, and I wrote the tests.",
+    "I worked at Fabrikam Labs. I used Docker, while I was there.",
+])
+def test_while_and_we_keep_the_work_with_its_employer(text):
+    """#149: parting every sentence at ", while" lost the first three, and asking for an "I" in the clause the last one."""
+    assert claims.EmployerCheck(DOCKER_IN_SKILLS).misplaced(text) == ["'Docker' at Fabrikam Labs"]
+
+
+def test_what_others_ran_there_is_not_the_persons_work():
+    text = "I worked at Fabrikam Labs. The developers there ran Docker, while I wrote the import scripts."
+    assert claims.EmployerCheck(DOCKER_IN_SKILLS).misplaced(text) == []

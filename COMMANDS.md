@@ -132,6 +132,8 @@ Inside the window:
   the work asks them) with answers built only from your CV, questions to
   ask them, and topics to revise. It is saved with the job; **Copy all** puts it on the
   clipboard. An answer that claims something your CV lacks is marked "Check this answer".
+  One more Claude call compares the finished text with your CV and your notes, and **Check before the
+  interview** lists what they do not show.
 - **Help** – the button under Options has three tabs: **How it works** (ten short topics: what
   the app does, a normal week, scores and labels, the limit, privacy, what to do when something
   looks wrong), **What changed** (this project's CHANGELOG) and **Usage and problems** (every

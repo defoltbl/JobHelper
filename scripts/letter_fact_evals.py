@@ -1,11 +1,15 @@
-"""Run the held-out set of the model check of letters (tests/fixtures/letter_fact_evals.json) against REAL Claude.
+"""Run the held-out set of the model check of letters (tests/fixtures/letter_fact_evals.json) against REAL Claude, or with
+--prep the set of the check of interview preparations (tests/fixtures/prep_fact_evals.json), by the same gate.
 
 One Claude call per case and repeat, on the owner's subscription: it needs the flag --real-calls (the owner's yes first),
 and it refuses while ANTHROPIC_API_KEY is set. It prints the number of calls before it starts, then recall per kind (by
 quote overlap), kind agreement, false alarms on the hard negatives, the unusable-answer rate and the failed cases. It exits
-with 1 when the gate fails. It reads the fixture and jobhelper.letter_facts only; it writes a file only when --out names one.
+with 1 when the gate fails. It reads the fixture and the check only; it writes files only when --out names one: the result,
+and beside it each answer as it arrives (result.answers.jsonl). A run that a limit, a sign-out or 3 failed calls in a row
+stop goes on from there with the same command: an answer is never asked for twice while prompts, set and model are the
+same. One call that fails (no answer in time, an error) counts as an unusable answer.
 
-    env -u ANTHROPIC_API_KEY python scripts/letter_fact_evals.py --real-calls [--repeats 3] [--out result.json]
+    env -u ANTHROPIC_API_KEY python scripts/letter_fact_evals.py --real-calls [--prep] [--repeats 3] [--out result.json]
 
 The gate (the owner's decisions of 24 and 25 Dec; the numbers are named below): the run is decided by the FRESH held-out
 batch. A batch is the prefix of the case id ("h173"); each round adds a new blind batch with a higher number from another
@@ -20,8 +24,9 @@ The fresh batch passes when:
   - at most 1 of its negatives is not clean in each run, and with two or more repeats each negative is clean in at least
     one repeat. A negative is clean only with a usable answer and no item; a false alarm and an unusable answer count
     against the same limit and are reported apart (the limit is a count, because a few dozen negatives cannot show a rate);
-  - its own recall by overlap is at least 80 % for method, effect, hint and duty, and 70 % for joined. An unusable answer
-    counts as a miss.
+  - its own recall by overlap is at least 80 % for method, effect, hint and duty, and 70 % for joined (a preparation has no
+    hint). An unusable answer counts as a miss. In a preparation a detail is also found when several quotes inside it
+    hold enough of its words together.
 The gate also fails when unusable answers are over 5 % of all calls; this limit counts every batch.
 The older batches are a regression check only: their numbers are reported apart, and a batch with a false alarm, an
 unusable negative, a miss or a kind's recall under its floor gets warning lines ("regression" in the result). These
@@ -42,10 +47,12 @@ from typing import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "letter_fact_evals.json"
+PREP_FIXTURE = ROOT / "tests" / "fixtures" / "prep_fact_evals.json"
 
 MIN_OVERLAP = 0.6                  # share of the expected quote's words that the item's quote must hold
 MOST_FRESH_FALSE_ALARMS = 1        # false alarms and unusable answers together on the fresh batch's negatives in one run
 MIN_RECALL = {"method": 0.8, "effect": 0.8, "hint": 0.8, "duty": 0.8, "joined": 0.7}
+PREP_RECALL = {kind: least for kind, least in MIN_RECALL.items() if kind != "hint"}      # a preparation has no Rewrite hint
 MOST_UNUSABLE = 0.05               # unusable answers per call
 # Enough distinct cases to decide: with a recall floor of 80 %, 5 details of a kind are the fewest that allow one miss; with
 # 20 negatives, the limit of 1 that is not clean means at most 5 %.
@@ -53,8 +60,8 @@ ENOUGH_DETAILS_PER_KIND = 5
 ENOUGH_NEGATIVES = 20
 
 
-def load_cases() -> tuple[dict, list[dict]]:
-    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+def load_cases(fixture: Path | None = None) -> tuple[dict, list[dict]]:
+    data = json.loads((fixture or FIXTURE).read_text(encoding="utf-8"))
     return data["people"], data["cases"]
 
 
@@ -76,12 +83,24 @@ def matches(item: dict, expected: dict) -> bool:
     return overlap(item["quote"], expected["quote"]) >= MIN_OVERLAP
 
 
+def found_in(items: list[dict], expected: dict, together: bool) -> dict | None:
+    """The item that names an expected detail. With `together` also the first of several whose quotes lie inside the detail
+    and hold enough of its words only as a whole: the prompt asks for the shortest span, so one detail can come in two."""
+    hit = next((i for i in items if matches(i, expected)), None)
+    if hit or not together:
+        return hit
+    whole = f" {' '.join(words_of(expected['quote']))} "
+    inside = [i for i in items if words_of(i["quote"]) and f" {' '.join(words_of(i['quote']))} " in whole]
+    return inside[0] if inside and matches({"quote": " ".join(i["quote"] for i in inside)}, expected) else None
+
+
 class Batch:
     """One batch of cases (the prefix of the case id, "h172"): its counts, whether it has enough cases to decide the gate,
     and the gate itself."""
 
-    def __init__(self, name: str, repeats: int) -> None:
+    def __init__(self, name: str, repeats: int, floors: dict[str, float] | None = None) -> None:
         self.name = name
+        self.floors = floors or MIN_RECALL              # the gated kinds and the least recall of each
         self.kinds_by_case: dict[str, list[str]] = {}   # case id -> the kinds of its expected details ([] = a negative)
         self.found: dict[str, int] = {}                 # kind -> expected details found
         self.expected: dict[str, int] = {}              # kind -> expected details
@@ -117,20 +136,20 @@ class Batch:
     def lacks(self) -> list[str]:
         """What the batch has too few of to decide the gate, counted in distinct cases; empty when it has enough."""
         cases = self.kinds_by_case.values()
-        details = {kind: sum(kinds.count(kind) for kinds in cases) for kind in MIN_RECALL}
+        details = {kind: sum(kinds.count(kind) for kinds in cases) for kind in self.floors}
         out = [f"{kind} {n} of {ENOUGH_DETAILS_PER_KIND}" for kind, n in details.items() if n < ENOUGH_DETAILS_PER_KIND]
         negatives = sum(not kinds for kinds in cases)
         return out + ([f"negatives {negatives} of {ENOUGH_NEGATIVES}"] if negatives < ENOUGH_NEGATIVES else [])
 
     def recall_under_floor(self, label: str) -> list[str]:
-        """One line per kind of this batch whose recall is under its MIN_RECALL floor (a kind with no case has none)."""
+        """One line per kind of this batch whose recall is under its floor (a kind with no case has none)."""
         return [f"{label}: recall {kind} {self.found[kind]}/{self.expected[kind]} ({self.found[kind] / self.expected[kind]:.0%}) "
-                f"is under {least:.0%}" for kind, least in MIN_RECALL.items()
+                f"is under {least:.0%}" for kind, least in self.floors.items()
                 if self.expected.get(kind) and self.found[kind] / self.expected[kind] < least]
 
     def recall_lines(self) -> list[str]:
         """The recall per gated kind, for the report of the fresh batch (it has cases of each kind)."""
-        return [f"  {kind}: {self.found[kind]}/{self.expected[kind]} (least {least:.0%})" for kind, least in MIN_RECALL.items()]
+        return [f"  {kind}: {self.found[kind]}/{self.expected[kind]} (least {least:.0%})" for kind, least in self.floors.items()]
 
     def always_flagged(self) -> list[str]:
         """Negatives flagged in every repeat (only meaningful from two repeats on)."""
@@ -187,8 +206,8 @@ class Batch:
 class EvalRun:
     """The numbers of one eval: feed it the answers, ask it for the report and the gate."""
 
-    def __init__(self, repeats: int = 1) -> None:
-        self.repeats = repeats
+    def __init__(self, repeats: int = 1, floors: dict[str, float] | None = None, together: bool = False) -> None:
+        self.repeats, self.floors, self.together = repeats, floors, together       # together: see found_in
         self.found: dict[str, int] = {}
         self.total: dict[str, int] = {}
         self.kind_same: dict[str, int] = {}
@@ -199,7 +218,7 @@ class EvalRun:
 
     def _batch(self, case: dict) -> Batch:
         name = case["id"].split("-")[0]
-        return self.batches.setdefault(name, Batch(name, self.repeats))
+        return self.batches.setdefault(name, Batch(name, self.repeats, self.floors))
 
     def add(self, case: dict, answer: dict, repeat: int = 0) -> None:
         self.calls += 1
@@ -218,7 +237,7 @@ class EvalRun:
         for expected in case["expect"]:
             kind = expected["kind"]
             self.total[kind] = self.total.get(kind, 0) + 1
-            hit = next((i for i in items if matches(i, expected)), None)
+            hit = found_in(items, expected, self.together)
             batch.add_expected(kind, hit is not None)
             if hit:
                 self.found[kind] = self.found.get(kind, 0) + 1
@@ -338,9 +357,10 @@ class EvalRun:
                 "failed": self.failed, "gate_failures": self.gate_failures()}
 
 
-def run_all(people: dict, cases: list[dict], repeats: int, ask: Callable[[dict, str], dict]) -> EvalRun:
+def run_all(people: dict, cases: list[dict], repeats: int, ask: Callable[[dict, str], dict],
+            floors: dict[str, float] | None = None, together: bool = False) -> EvalRun:
     """Ask for every case and repeat. `ask(case, person's cv-notes record)` is the boundary; a stop error goes up."""
-    run = EvalRun(repeats)
+    run = EvalRun(repeats, floors, together)
     for repeat in range(repeats):
         for case in cases:
             run.add(case, ask(case, people[case["person"]]), repeat)
@@ -351,15 +371,94 @@ def prompt_hash(system: str) -> str:
     return hashlib.sha256(system.encode("utf-8")).hexdigest()
 
 
+class AnswerFile:
+    """The answers of one run on disk, one line each as they arrive, so that a run that stops loses none. They count only
+    for the same run (`run`: the hash of its prompts and its set, and the model)."""
+
+    def __init__(self, path: Path, run: dict) -> None:
+        self.path, self.run = path, run
+        self.kept: dict[tuple[str, int], dict] = {}          # (case id, repeat) -> the answer
+
+    def problem(self) -> str:
+        """Why the file cannot be used, "" when it is ready (it then holds the answers of an earlier start)."""
+        try:
+            with self.path.open("a+", encoding="utf-8") as f:
+                f.seek(0)
+                lines = f.read().splitlines()
+                if not lines:
+                    f.write(json.dumps({"run": self.run}) + "\n")
+        except OSError as e:
+            return f"{self.path} cannot be written ({e.strerror}): choose another --out."
+        rows = [row for row in map(self._row, lines) if row]
+        if lines and (not rows or rows[0].get("run") != self.run):
+            return f"{self.path} holds the answers of another run (another prompt, set or model): choose another --out."
+        self.kept = {(row["id"], row["repeat"]): row["answer"] for row in rows[1:]}
+        return ""
+
+    @staticmethod
+    def _row(line: str) -> dict:
+        try:
+            return json.loads(line)
+        except ValueError:                                   # cut when the program was ended: that case is asked again
+            return {}
+
+    def add(self, case_id: str, repeat: int, answer: dict) -> None:
+        self.kept[case_id, repeat] = answer
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write("\n" + json.dumps({"id": case_id, "repeat": repeat, "answer": answer}) + "\n")     # plain ASCII: no sign can part a row
+
+
+class TooManyFailed(RuntimeError):
+    """Calls failed one after the other: the cause is not the case (no network, a broken program)."""
+
+
+class Asker:
+    """Asks for one case at a time: takes an answer that is already kept, keeps each new one, and makes a call that fails
+    one unusable answer instead of the end of the run. `stops` are the errors that do end it."""
+
+    MOST_IN_A_ROW = 3
+
+    def __init__(self, ask: Callable[[dict, dict], dict], stops: tuple[type[BaseException], ...], file: AnswerFile | None = None) -> None:
+        self.ask, self.stops, self.file = ask, stops, file
+        self.turns: Counter = Counter()                      # case id -> how often this run has come to it
+        self.in_a_row = 0
+        self.answers: list[dict] = []
+
+    def __call__(self, case: dict, person: dict) -> dict:
+        case_id, repeat = case["id"], self.turns[case["id"]]
+        self.turns[case_id] += 1
+        answer = self.file.kept.get((case_id, repeat)) if self.file else None
+        if answer is None:
+            answer = self._new(case, person, repeat)
+        self.answers.append({"id": case_id, "repeat": repeat, **answer})
+        return answer
+
+    def _new(self, case: dict, person: dict, repeat: int) -> dict:
+        try:
+            answer = self.ask(case, person)
+        except self.stops:
+            raise
+        except Exception as e:  # noqa: BLE001 - reported as an unusable answer; not kept, so a new start asks again
+            self.in_a_row += 1
+            if self.in_a_row >= self.MOST_IN_A_ROW:
+                raise TooManyFailed(f"{self.in_a_row} calls failed one after the other, the last with: {e}") from e
+            return {"ok": False, "items": [], "error": f"{type(e).__name__}: {e}"}
+        self.in_a_row = 0
+        if self.file:
+            self.file.add(case["id"], repeat, answer)
+        return answer
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--real-calls", action="store_true", help="really ask Claude (one call per case and repeat)")
+    parser.add_argument("--prep", action="store_true", help="the check of interview preparations instead of letters")
     parser.add_argument("--repeats", type=int, default=1, help="how often to run the whole set (default 1)")
     parser.add_argument("--out", help="write the result (JSON) to this file; by default nothing is written")
     args = parser.parse_args(argv)
     if args.repeats < 1:
         parser.error("--repeats must be 1 or more")
-    people, cases = load_cases()
+    people, cases = load_cases(PREP_FIXTURE if args.prep else FIXTURE)
     calls = len(cases) * args.repeats
     if not args.real_calls:
         print(f"Refused: this run makes {calls} real Claude calls ({len(cases)} cases x {args.repeats}). "
@@ -371,16 +470,42 @@ def main(argv: list[str] | None = None) -> int:
     sys.path.insert(0, str(ROOT))
     from jobhelper import config, llm
     from jobhelper.letter_facts import LetterFactCheck
+    from jobhelper.prep_facts import PrepFactCheck
+
+    def check_of(case: dict, person: dict):
+        """The check of one case and the text it reads."""
+        if args.prep:
+            return PrepFactCheck(person["cv"], person.get("notes", ""), person.get("details", "")), [tuple(p) for p in case["parts"]]
+        return LetterFactCheck(person["cv"], case.get("notes", person.get("notes", "")), case.get("hint", "")), case["text"]
 
     def ask(case: dict, person: dict) -> dict:
-        check = LetterFactCheck(person["cv"], case.get("notes", person.get("notes", "")), case.get("hint", ""))
-        return check.run(case["text"])
+        check, text = check_of(case, person)
+        return {**check.run(text), "raw": check.answer}
 
-    print(f"This run makes {calls} Claude calls ({len(cases)} cases x {args.repeats} repeats).")
+    system = (PrepFactCheck if args.prep else LetterFactCheck).SYSTEM
+    answers = None
+    if args.out and Path(args.out).is_dir():
+        print(f"Refused: {args.out} is a folder: name a file in it.")
+        return 2
+    if args.out:
+        prompts = []
+        for case in cases:
+            check, text = check_of(case, people[case["person"]])
+            prompts.append([case["id"], check.prompt(text), case["expect"]])
+        answers = AnswerFile(Path(args.out).with_suffix(".answers.jsonl"),
+                             {"sha256": prompt_hash(json.dumps([system, prompts])), "model": config.MODEL})
+        problem = answers.problem()
+        if problem:
+            print("Refused: " + problem)
+            return 2
+        calls -= len(answers.kept)
+    print(f"This run makes {calls} Claude calls ({len(cases)} cases x {args.repeats} repeats"
+          + (f", {len(answers.kept)} answers are already there)." if answers and answers.kept else ")."))
+    asker = Asker(ask, (*(s for s in llm.STOPS_A_RUN if s is not llm.CallTimedOut), llm.PaidApiRefused), answers)
     try:
-        run = run_all(people, cases, args.repeats, ask)
-    except llm.STOPS_A_RUN as stop:
-        print(f"Stopped: {stop}")
+        run = run_all(people, cases, args.repeats, asker, PREP_RECALL if args.prep else MIN_RECALL, args.prep)
+    except (*asker.stops, TooManyFailed) as stop:
+        print(f"Stopped: {stop}" + (" The answers so far are kept: the same command goes on from there." if answers else ""))
         return 1
     for line in run.report_lines():
         print(line)
@@ -392,9 +517,9 @@ def main(argv: list[str] | None = None) -> int:
     for line in failures:
         print("  " + line)
     if args.out:
-        record = {"date": datetime.date.today().isoformat(), "model": config.MODEL,
-                  "prompt_sha256": prompt_hash(LetterFactCheck.SYSTEM), **run.as_dict()}
-        Path(args.out).write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+        record = {"date": datetime.date.today().isoformat(), "model": config.MODEL, "prompt_sha256": prompt_hash(system),
+                  "run_sha256": answers.run["sha256"], **run.as_dict(), "answers": asker.answers}
+        Path(args.out).write_text(json.dumps(record, indent=1), encoding="utf-8")
     return 1 if failures else 0
 
 

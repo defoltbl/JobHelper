@@ -5,6 +5,15 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
+## Unreleased
+
+- **Interview preparation:** Claude now compares the finished preparation with your CV and your notes, as it does for letters. It lists results, methods and work that they do not show, such as "saved my colleagues time every day", at most 12 for one sheet. You see the list first when you open the sheet. This uses one more Claude call for each preparation, and it can miss a detail.
+- **Interview preparation:** notes about the opening pitch, the stories and the projects now show in the window too. Before, they stood only in the Word files.
+- **Interview preparation:** **Edit** now also lets you change the result of a project, and what each tool did in it and why.
+- **Interview preparation:** in **Edit**, text that you typed into a part you had just cleared and saved was not kept, and the window still said "Saved." It is kept now.
+- **Usage:** the calls that compare a letter or a preparation with your CV now have one name, "Comparing texts with your CV".
+- **Letters:** a tool that a colleague used ("The developers there ran PostgreSQL, while I wrote the tests") is no longer noted as your work at that employer.
+
 ## 1.5.5 – 1 January 2027
 
 - **Form assistant:** questions about religion, allergies, criminal record, sexual orientation and trade union membership are now left to you in every language the assistant reads. New are Czech, Slovak, Polish, German, Spanish, French, Ukrainian and Russian. The assistant leaves such a field empty, and Claude does not see what you type there. An unusual wording can still be missed.

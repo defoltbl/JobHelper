@@ -490,7 +490,7 @@ def test_the_newest_batch_with_enough_cases_decides_and_is_named(monkeypatch, ca
     assert "Regression warnings: none." in run.report_lines()
     assert r.EvalRun().fresh() is None
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, [make_case("h171-n1"), *full_cases("h172")]))
+    monkeypatch.setattr(r, "load_cases", lambda *_: ({"p": {"cv": "Ann\nCV"}}, [make_case("h171-n1"), *full_cases("h172")]))
     monkeypatch.setattr(llm, "ask_json", fake_found)
     assert r.main(["--real-calls"]) == 0
     assert "Gate decided by the fresh batch h172; spent, regression only: h171" in capsys.readouterr().out
@@ -614,7 +614,7 @@ def test_a_run_with_no_cases_fails_clearly(monkeypatch, capsys):
     r = runner()
     assert r.EvalRun().gate_failures() == ["no cases: the run has nothing to judge"]
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr(r, "load_cases", lambda: ({}, []))
+    monkeypatch.setattr(r, "load_cases", lambda *_: ({}, []))
     assert r.main(["--real-calls"]) == 1
     assert "Gate: FAILED.\n  no cases: the run has nothing to judge" in capsys.readouterr().out
 
@@ -642,7 +642,7 @@ def test_the_prompt_hash_is_a_sha256_and_the_result_file_holds_no_prompt(tmp_pat
     from jobhelper import letter_facts
     out = tmp_path / "result.json"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
+    monkeypatch.setattr(r, "load_cases", lambda *_: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
     monkeypatch.setattr(llm, "ask_json", fake_found)
     assert r.main(["--real-calls", "--out", str(out)]) == 0
     saved = json.loads(out.read_text(encoding="utf-8"))
@@ -656,7 +656,7 @@ def test_nothing_is_written_without_out(tmp_path, monkeypatch):
     r = runner()
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
+    monkeypatch.setattr(r, "load_cases", lambda *_: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
     monkeypatch.setattr(llm, "ask_json", fake_found)
     assert r.main(["--real-calls"]) == 0 and list(tmp_path.iterdir()) == []
 
@@ -664,7 +664,7 @@ def test_nothing_is_written_without_out(tmp_path, monkeypatch):
 def test_a_failing_gate_exits_one(monkeypatch, capsys):
     r = runner()
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr(r, "load_cases", lambda: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
+    monkeypatch.setattr(r, "load_cases", lambda *_: ({"p": {"cv": "Ann\nCV"}}, full_cases("h173")))
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"items": []})
     assert r.main(["--real-calls"]) == 1
     assert "Gate: FAILED.\n  h173 (fresh): recall method 0/5 (0%) is under 80%" in capsys.readouterr().out
@@ -688,3 +688,142 @@ def test_each_batch_is_counted_apart_so_a_fresh_batch_is_read_on_its_own():
     assert sum(b[0] for b in parts) == sum(run.found.values()) == 2
     assert sum(b[3] for b in parts) == sum(run.negatives_per_run) == 3
     assert sum(b[2] for b in parts) == sum(run.alarms_per_run) == 1
+
+
+# ── a long run keeps what it paid for (#149) ─────────────────────────────────
+@pytest.fixture
+def small(monkeypatch):
+    """The runner on a set of four letters, without a paid key."""
+    r = runner()
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(r, "load_cases", lambda *_: ({"p": {"cv": "Ann\nCV"}}, [found_case(f"h173-{n}") for n in range(4)]))
+    return r
+
+
+class Script:
+    """llm.ask_json that gives its answers in turn: an exception is raised, everything else returned."""
+
+    def __init__(self, monkeypatch, *answers):
+        self.answers, self.calls = list(answers), 0
+        monkeypatch.setattr(llm, "ask_json", self)
+
+    def __call__(self, *args, **kwargs):
+        self.calls += 1
+        answer = self.answers.pop(0) if self.answers else fake_found()
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+
+@pytest.mark.parametrize("stop", [llm.LimitReached("limit"), llm.SignedOut(), llm.CallCapReached(3), llm.PaidApiRefused("key")])
+def test_a_stopped_run_goes_on_where_it_stopped(small, monkeypatch, tmp_path, capsys, stop):
+    out = tmp_path / "result.json"
+    first = Script(monkeypatch, fake_found(), fake_found(), stop)
+    assert small.main(["--real-calls", "--out", str(out)]) == 1 and first.calls == 3
+    assert "goes on from there" in capsys.readouterr().out and not out.exists()
+    second = Script(monkeypatch)
+    small.main(["--real-calls", "--out", str(out)])
+    assert second.calls == 2 and "2 answers are already there" in capsys.readouterr().out
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert [(a["id"], a["ok"], a["raw"]) for a in saved["answers"]] == [(f"h173-{n}", True, fake_found()) for n in range(4)]
+    third = Script(monkeypatch)
+    small.main(["--real-calls", "--out", str(out)])
+    assert third.calls == 0
+
+
+def test_every_repeat_has_its_own_answer(small, monkeypatch, tmp_path):
+    script = Script(monkeypatch)
+    small.main(["--real-calls", "--repeats", "3", "--out", str(tmp_path / "r.json")])
+    assert script.calls == 12
+    small.main(["--real-calls", "--repeats", "3", "--out", str(tmp_path / "r.json")])
+    assert script.calls == 12
+
+
+def test_an_unusable_answer_is_kept_and_never_asked_for_again(small, monkeypatch, tmp_path):
+    """Asking again until the answer suits would flatter the check."""
+    Script(monkeypatch, {"wrong": "shape"})
+    small.main(["--real-calls", "--out", str(tmp_path / "r.json")])
+    again = Script(monkeypatch)
+    small.main(["--real-calls", "--out", str(tmp_path / "r.json")])
+    saved = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert again.calls == 0 and [a["ok"] for a in saved["answers"]] == [False, True, True, True]
+    assert saved["answers"][0]["raw"] == {"wrong": "shape"}
+
+
+@pytest.mark.parametrize("fault", [llm.CallTimedOut(), OSError("no program")])
+def test_one_failed_call_is_an_unusable_answer_and_three_in_a_row_end_the_run(small, monkeypatch, tmp_path, capsys, fault):
+    out = tmp_path / "r.json"
+    script = Script(monkeypatch, fault)
+    small.main(["--real-calls", "--out", str(out)])
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert script.calls == 4 and [a["ok"] for a in saved["answers"]] == [False, True, True, True]
+    assert type(fault).__name__ in saved["answers"][0]["error"]
+    broken = Script(monkeypatch, fault, fault, fault)
+    assert small.main(["--real-calls", "--out", str(tmp_path / "other.json")]) == 1 and broken.calls == 3
+    assert "3 calls failed one after the other" in capsys.readouterr().out
+
+
+def test_answers_of_another_prompt_or_model_are_refused_before_a_call(small, monkeypatch, tmp_path, capsys):
+    from jobhelper import config
+    out = str(tmp_path / "r.json")
+    Script(monkeypatch)
+    small.main(["--real-calls", "--out", out])
+    script = Script(monkeypatch)
+    with monkeypatch.context() as other:
+        other.setattr(config, "MODEL", "another-model")
+        assert small.main(["--real-calls", "--out", out]) == 2
+    with monkeypatch.context() as other:
+        other.setattr(facts().LetterFactCheck, "SYSTEM", facts().LetterFactCheck.SYSTEM + " Be strict.")
+        assert small.main(["--real-calls", "--out", out]) == 2
+    assert script.calls == 0 and capsys.readouterr().out.count("the answers of another run") == 2
+
+
+def test_a_folder_that_is_not_there_is_refused_before_a_call(small, monkeypatch, tmp_path, capsys):
+    script = Script(monkeypatch)
+    assert small.main(["--real-calls", "--out", str(tmp_path / "gone" / "r.json")]) == 2
+    assert script.calls == 0 and "cannot be written" in capsys.readouterr().out
+
+
+def test_an_answer_cut_in_the_middle_is_asked_for_again(small, monkeypatch, tmp_path):
+    out = tmp_path / "r.json"
+    Script(monkeypatch)
+    small.main(["--real-calls", "--out", str(out)])
+    kept = tmp_path / "r.answers.jsonl"
+    kept.write_text(kept.read_text(encoding="utf-8").rstrip()[:-20], encoding="utf-8")
+    script = Script(monkeypatch)
+    small.main(["--real-calls", "--out", str(out)])
+    assert script.calls == 1
+    small.main(["--real-calls", "--out", str(out)])
+    assert script.calls == 1
+
+
+def test_no_sign_in_an_answer_loses_it(small, monkeypatch, tmp_path):
+    """A line separator parted a row (asked twice), and half an emoji stopped the run (lost)."""
+    odd = {"items": [{"quote": FOUND_QUOTE, "kind": "effect", "why": "a\u2028b\x85c\ud800"}]}
+    script = Script(monkeypatch, odd, odd, odd, odd)
+    small.main(["--real-calls", "--out", str(tmp_path / "r.json")])
+    small.main(["--real-calls", "--out", str(tmp_path / "r.json")])
+    saved = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert script.calls == 4 and [a["raw"] for a in saved["answers"]] == [odd] * 4
+
+
+def test_a_folder_as_the_result_file_is_refused_before_a_call(small, monkeypatch, tmp_path, capsys):
+    script = Script(monkeypatch)
+    assert small.main(["--real-calls", "--out", str(tmp_path)]) == 2
+    assert script.calls == 0 and "is a folder" in capsys.readouterr().out and list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("quotes, found", [
+    (["sorted the returns by postcode", "before the van came"], True),          # one detail in two short quotes
+    (["sorted the returns"], False),
+    (["sorted the returns", "sorted the returns"], False),                       # the same words twice are no second half
+    (["sorted the returns", "and my team liked it before the van came"], False),  # not inside the detail
+])
+def test_a_detail_in_two_quotes_counts_only_for_a_preparation(quotes, found):
+    r = runner()
+    case = make_case("p1-1", [("sorted the returns by postcode and by size every morning before the van came", "method")])
+    given = answer(*((q, "method") for q in quotes))
+    for together, expected in ((True, found), (False, False)):
+        run = r.EvalRun(1, r.PREP_RECALL, together)
+        run.add(case, given, 0)
+        assert (run.failed == []) is expected, (together, run.failed)
