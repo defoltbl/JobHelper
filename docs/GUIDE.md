@@ -1901,6 +1901,20 @@ ASD-STE100 Simplified Technical English: short sentences, the active voice and c
 A preparation made before 15 October 2026 has no projects and skills part: select **Make again**
 to add it.
 
+### Check what your CV does not show
+
+Claude compares the finished sheet with your CV, with the notes under **More about your work** and
+with your details. This uses one more Claude call. The card **Check before the interview** at the
+top of the sheet lists what they do not show. An example is a result such as "saved my colleagues
+time every day". Each line names the part of the sheet.
+
+1. Read each line.
+2. If the detail is true, keep it. Add it under **More about your work**, so that the app knows it.
+3. If it is not true, select **Edit** and change the text. The line goes away when you save.
+
+Claude can miss a detail, so read the full sheet before the interview. If Claude cannot make the
+comparison, the card says so, and the preparation stays. An edit does not start a new comparison.
+
 > **Important**
 > The answers are a starting point built from your CV. An answer that touches something your
 > CV does not show is marked **Check this answer**. Rewrite it, so that you never repeat a

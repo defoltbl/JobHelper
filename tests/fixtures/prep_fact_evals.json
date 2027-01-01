@@ -1,0 +1,1609 @@
+{
+ "about": "The held-out set of the model check of interview preparations (#149): one Claude call for each preparation lists details that the master CV, the person's notes and their details do not back. Invented people and texts. A case holds a few parts of the sheet ([name of the part, text]) and what the check must flag (expect: a list of {quote, kind}, the exact words of one part), or an empty list for a hard negative. Kinds: method, effect, joined, duty, as in letter_fact_evals.json; a preparation has no hint. The batch p201 (64 cases: 46 details, 24 negatives) was written by another writer who read neither the prompt nor the code. Before any live run, and told only which sentences were unclear, a writer who also read neither reworded 16 sentences in 11 negatives and one 'why', and added 12 parts of six more kinds (a point under your fit, the company, a project, its result, a tool in it, a skill) to 10 negatives. Limits: a real sheet has about 30 parts, a case here has 2 to 6, and the positives hold only pitches, answers and stories. It has not met real Claude yet: run scripts/letter_fact_evals.py --prep --real-calls only with the owner's yes. Never change a label to make a run pass.",
+ "people": {
+  "tester": {
+   "cv": "Ruta Kalnina\nQA Engineer\nruta@example.com\nEXPERIENCE\nQA Engineer – Litware Systems, Riga (2022 – present)\n- Wrote automated browser tests in Playwright for the billing web app\n- Cut the regression run from 3 hours to 45 minutes\n- Reviewed new bug reports with the support team every week\nSoftware Support Specialist – Adatum Software, Riga (2020 – 2022)\n- Answered customer tickets and reproduced reported faults\n- Wrote help articles for the booking product\nSKILLS\nPlaywright, TypeScript, SQL, Postman, Jira\n",
+   "notes": "In my own time I built a small habit tracker in TypeScript. I have never done load testing.",
+   "details": "Notice period: 2 months\nHome: Riga"
+  },
+  "vet nurse": {
+   "cv": "Ben Okafor\nVeterinary Nurse\nben@example.com\nEXPERIENCE\nVeterinary Nurse – Wingtip Animal Hospital, Bristol (2021 – present): monitored anaesthesia for about 8 operations a day; ran the weekly puppy class; introduced a surgical checklist, after which instrument count errors fell from 6 a month to 1.\nKennel Assistant – Woodgrove Boarding Kennels, Bath (2019 – 2021): fed and walked up to 30 dogs; gave medicines to boarders as their owners instructed; answered booking calls.\nSKILLS\nAnaesthesia monitoring, blood sampling, radiography, dental scaling, client advice\n",
+   "notes": "At weekends I volunteer at a cat rescue, where I help with vaccinations.",
+   "details": ""
+  },
+  "site supervisor": {
+   "cv": "Marta Zielinska\nSite Supervisor\nmarta@example.com\nEXPERIENCE\nSite Supervisor – Fabrikam Construction, Gdansk (2021 – present)\n- Ran the daily safety briefing for a crew of 20\n- Kept the site diary\n- Handed over two blocks of 48 flats 3 weeks early\nAssistant Surveyor – Northwind Surveys, Gdynia (2018 – 2021)\n- Set out foundations with a total station\n- Drew as-built plans in AutoCAD\nSKILLS\nAutoCAD, total station, MS Project, scaffold inspection\n",
+   "notes": "",
+   "details": "Notice period: 3 months\nHome: Gdansk\nDriving licence: category B"
+  },
+  "HR coordinator": {
+   "cv": "Liam Fraser\nHR Coordinator\nliam@example.com\nEXPERIENCE\nHR Coordinator – Tailspin Foods, Glasgow (2022 – present): arranged about 15 interviews a week; rewrote the handbook for new starters; cut the time to send a contract from 5 days to 2.\nPayroll Clerk – Contoso Cleaning, Paisley (2019 – 2022): ran the monthly payroll for 240 cleaners; answered pay questions; kept the holiday records.\nSKILLS\nWorkday, Excel, interviewing, onboarding, employment law basics\n",
+   "notes": "I chaired the staff social committee at Tailspin Foods. I am studying for an HR diploma in the evenings.",
+   "details": "Notice period: 4 weeks"
+  },
+  "physiotherapy assistant": {
+   "cv": "Sofia Ribeiro\nPhysiotherapy Assistant\nsofia@example.com\nEXPERIENCE\nPhysiotherapy Assistant – Woodgrove Rehabilitation Centre, Porto (2022 – present): led balance classes for older patients twice a week; helped about 14 patients a day with their exercise plans; recorded progress notes.\nSports Massage Therapist – Litware Athletics Club, Braga (2020 – 2022): massaged runners before and after races; taped ankles and knees.\nSKILLS\nExercise instruction, manual handling, taping, hydrotherapy\n",
+   "notes": "I made a picture sheet of home exercises for patients who find text hard.",
+   "details": "Home: Porto\nLanguages: Portuguese, English, some Spanish"
+  },
+  "wind turbine technician": {
+   "cv": "Erik Dahl\nWind Turbine Technician\nerik@example.com\nEXPERIENCE\nWind Turbine Technician – Adatum Energy, Esbjerg (2021 – present)\n- Serviced about 90 turbines a year in teams of two\n- Replaced gearbox sensors\n- Cut repeat call-outs by 20 percent\nMarine Engine Fitter – Northwind Shipyard, Aalborg (2017 – 2021)\n- Overhauled diesel engines and pumps\n- Read hydraulic diagrams and logged the parts used\nSKILLS\nHydraulics, electrical fault finding, rope rescue, torque tools, SAP\n",
+   "notes": "After each turbine visit I write a short handover note for the next team.",
+   "details": "Notice period: 1 month\nHome: Esbjerg"
+  }
+ },
+ "cases": [
+  {
+   "id": "p201-01",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a QA engineer at Litware Systems in Riga, where I have worked since 2022. I write automated browser tests in Playwright for the billing web app. Before that I spent two years in software support at Adatum Software."
+    ],
+    [
+     "The answer to \"What result are you proud of?\"",
+     "I cut our regression run from 3 hours to 45 minutes. I did it by splitting the suite across parallel workers and removing duplicate checks. A shorter run is simply much easier to live with."
+    ],
+    [
+     "The answer to \"Why do you want this job?\"",
+     "I like your focus on quality. I would enjoy learning how your teams test their releases."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I did it by splitting the suite across parallel workers and removing duplicate checks"
+    }
+   ],
+   "why": "No source says how the regression run was shortened."
+  },
+  {
+   "id": "p201-02",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I help about fourteen patients a day to follow their exercise plans, and I write down how they progress. I have been doing this since 2022."
+    ],
+    [
+     "The story about sport",
+     "At Litware Athletics Club I massaged runners before and after their races. I also taped knees and ankles. I try to work quickly and stay friendly."
+    ],
+    [
+     "The answer to \"Have you worked in a hospital ward?\"",
+     "Not yet. The closest is my work with older patients at the rehabilitation centre."
+    ],
+    [
+     "The answer to \"What is hydrotherapy?\"",
+     "It is exercise in warm water. The water carries some of the body's weight, so movement can hurt less."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-03",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I supervise building work for Fabrikam Construction."
+    ],
+    [
+     "The story about record keeping",
+     "I keep the site diary. Last year it settled a payment dispute in our favour and saved the firm a large sum. I think good records are a form of respect."
+    ],
+    [
+     "The answer to \"What would you do here in week one?\"",
+     "I would walk the site, meet the foremen and read the diary. I would not change anything before I understood it."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "Last year it settled a payment dispute in our favour and saved the firm a large sum"
+    }
+   ],
+   "why": "No source says what the site diary led to."
+  },
+  {
+   "id": "p201-04",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I test web software and I like learning on my own."
+    ],
+    [
+     "The answer to \"What do you do to improve?\"",
+     "I built a small habit tracker in TypeScript in my own time. What I learned from that project let me cut the regression run at work from 3 hours to 45 minutes. I plan to keep learning."
+    ],
+    [
+     "The answer to \"Where do you see yourself?\"",
+     "I hope to grow into a senior testing role. Your company looks like a good place for that."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "What I learned from that project let me cut the regression run at work from 3 hours to 45 minutes"
+    }
+   ],
+   "why": "The own-time tracker is joined to the faster regression run as its cause."
+  },
+  {
+   "id": "p201-05",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I once worked at an athletics club in Braga."
+    ],
+    [
+     "The answer to \"What did you achieve there?\"",
+     "I massaged runners before and after races. I taped ankles and knees there too. I liked the energy."
+    ],
+    [
+     "The answer to \"What now?\"",
+     "I support older patients in Porto."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-06",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am an HR coordinator at Tailspin Foods in Glasgow. Before that I ran payroll at Contoso Cleaning."
+    ],
+    [
+     "The story about speeding things up",
+     "I cut the time to send a contract from 5 days to 2. I built a set of ready templates and an approval tracker that chased managers automatically. I like work that moves."
+    ],
+    [
+     "The answer to \"Notice period?\"",
+     "It is 4 weeks."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I built a set of ready templates and an approval tracker that chased managers automatically"
+    }
+   ],
+   "why": "No source says how the contract time was cut."
+  },
+  {
+   "id": "p201-07",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "My first job with animals was at Woodgrove Boarding Kennels in Bath."
+    ],
+    [
+     "The answer to \"What did you do there?\"",
+     "I fed and walked up to 30 dogs and answered booking calls. I also took blood samples from the boarders at the kennels. I gave medicines the way each owner asked."
+    ],
+    [
+     "The answer to \"And now?\"",
+     "Now I monitor anaesthesia at Wingtip Animal Hospital. It is careful work and I like it."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also took blood samples from the boarders at the kennels"
+    }
+   ],
+   "why": "Blood sampling is only on the skills list, yet the text places it at the kennels."
+  },
+  {
+   "id": "p201-08",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I moved from ships to turbines."
+    ],
+    [
+     "The answer to \"What did the shipyard give you?\"",
+     "I learned engines and pumps well. I was also the rope rescue lead at Northwind Shipyard. I enjoy practical problems."
+    ],
+    [
+     "The answer to \"And now?\"",
+     "Now I service turbines in teams of two."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I was also the rope rescue lead at Northwind Shipyard"
+    }
+   ],
+   "why": "Rope rescue is only on the skills list, yet the text places it at the shipyard."
+  },
+  {
+   "id": "p201-09",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "My HR path began in payroll."
+    ],
+    [
+     "The answer to \"Tell me about Contoso.\"",
+     "I paid 240 cleaners every month and kept the holiday records. I also arranged interviews for new cleaners there. It was a good grounding."
+    ],
+    [
+     "The answer to \"And your study?\"",
+     "I study for an HR diploma in the evenings."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also arranged interviews for new cleaners there"
+    }
+   ],
+   "why": "Arranging interviews is a Tailspin task placed at Contoso Cleaning."
+  },
+  {
+   "id": "p201-10",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I came to nursing through kennels."
+    ],
+    [
+     "The story about your path",
+     "At Woodgrove I fed and walked up to 30 dogs. Handling so many dogs is what got me trusted with anaesthesia at Wingtip so quickly. I have never lost my love of the work."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Handling so many dogs is what got me trusted with anaesthesia at Wingtip so quickly"
+    }
+   ],
+   "why": "The walking of dogs is joined to skill in anaesthesia monitoring."
+  },
+  {
+   "id": "p201-11",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a QA engineer with a support background. I like to understand what users actually meet."
+    ],
+    [
+     "The story about working with support",
+     "At Litware Systems I review new bug reports with the support team every week. Those weekly reviews are what brought the regression run down from 3 hours to 45 minutes. I find the conversations useful and friendly."
+    ],
+    [
+     "The answer to \"What is your notice period?\"",
+     "My notice period is 2 months. I live in Riga."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Those weekly reviews are what brought the regression run down from 3 hours to 45 minutes"
+    }
+   ],
+   "why": "The weekly review with support and the shorter run are separate facts."
+  },
+  {
+   "id": "p201-12",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a physiotherapy assistant."
+    ],
+    [
+     "The answer to \"How do you manage your day?\"",
+     "I help about 14 patients a day with their exercise plans. I can see that many only because my picture sheet lets them practise on their own. I also record progress notes."
+    ],
+    [
+     "The answer to \"Why here?\"",
+     "Your centre puts patients first, and I like that."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "I can see that many only because my picture sheet lets them practise on their own"
+    }
+   ],
+   "why": "The picture sheet is joined to the number of patients helped each day."
+  },
+  {
+   "id": "p201-13",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I spent three years as an assistant surveyor before moving into supervision. I care about accuracy."
+    ],
+    [
+     "The story about accuracy",
+     "At Northwind Surveys I used a total station to set out foundations. A small error at that stage follows you up every floor. So I think it is worth checking twice."
+    ],
+    [
+     "The answer to \"What is a total station?\"",
+     "It is an instrument that measures angles and distances together. It lets you place points on the ground from a drawing."
+    ],
+    [
+     "The answer to \"How do you lead?\"",
+     "I am calm and fair. People speak up when they are listened to."
+    ],
+    [
+     "The result of the two blocks of flats",
+     "At Fabrikam Construction, two blocks of 48 flats were handed over 3 weeks early. I am proud of that."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-14",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I moved from support to testing. Both jobs were in Riga."
+    ],
+    [
+     "The story about learning the user's side",
+     "At Adatum Software I answered customer tickets. I also wrote help articles for the booking product. Writing for users means choosing plain words, and that is a skill I value."
+    ],
+    [
+     "The answer to \"What is your biggest gap?\"",
+     "I have not run load tests. The closest is making a test suite fast: I cut our regression run to 45 minutes from 3 hours."
+    ],
+    [
+     "The project habit tracker",
+     "I built a small habit tracker in TypeScript. I did it in my own time."
+    ],
+    [
+     "What TypeScript did in the habit tracker",
+     "TypeScript was the language I built the habit tracker in. It is JavaScript with added types."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-15",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a wind turbine technician at Adatum Energy in Esbjerg. Before that I fitted marine engines in Aalborg."
+    ],
+    [
+     "The story about reliability",
+     "I cut repeat call-outs by 20 percent. I started logging every fault code in a shared spreadsheet and checked it before each trip. Reliable machines make everyone's day easier."
+    ],
+    [
+     "The answer to \"Notice period?\"",
+     "One month."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I started logging every fault code in a shared spreadsheet and checked it before each trip"
+    }
+   ],
+   "why": "No source says how repeat call-outs were cut."
+  },
+  {
+   "id": "p201-16",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I work in HR and care about first weeks."
+    ],
+    [
+     "The answer to \"Tell me about the handbook.\"",
+     "I rewrote the handbook for new starters at Tailspin. As a result fewer people left during their first three months. A first week should feel welcoming."
+    ],
+    [
+     "The answer to \"Why us?\"",
+     "You are known for treating staff well. I want to be part of that."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "As a result fewer people left during their first three months"
+    }
+   ],
+   "why": "No source says what the new handbook led to."
+  },
+  {
+   "id": "p201-17",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I support surgery at Wingtip Animal Hospital, with about eight operations a day under my monitoring. I am comfortable with radiography and blood sampling."
+    ],
+    [
+     "The answer to \"Have you used our practice software?\"",
+     "Not yet. The closest I can offer is that I learn new routines carefully and ask when unsure. I would shadow a colleague in my first days."
+    ],
+    [
+     "The story about giving medicine",
+     "At the kennels some boarders needed medicine. I gave it as their owners had instructed. Following instructions exactly matters a great deal with animals."
+    ],
+    [
+     "The result of the surgical checklist",
+     "I introduced a surgical checklist at Wingtip Animal Hospital. After that, instrument count errors fell from 6 a month to 1."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-18",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I have extensive experience in servicing turbines. I live in Esbjerg."
+    ],
+    [
+     "The story about fewer return visits",
+     "Repeat call-outs fell by a fifth through my work. Fixing a thing properly the first time is something I care about."
+    ],
+    [
+     "The answer to \"How would you find an electrical fault?\"",
+     "I would isolate the supply, check the diagram and test one section at a time. Guessing only wastes parts."
+    ],
+    [
+     "The answer to \"What do you think of us?\"",
+     "You have a strong name in the field, and your projects look impressive."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-19",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I have extensive experience in interview scheduling. I know the pace of a food company from my work at Tailspin Foods."
+    ],
+    [
+     "The story about speed",
+     "Contracts used to take five days to go out, and I brought that down to two. A quick contract tells a person that you want them."
+    ],
+    [
+     "The answer to \"What attracts you here?\"",
+     "Your values and the friendly way your team describes its work."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-20",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I lead a crew of twenty on a housing site and hold the daily safety briefing. I keep the site diary as well."
+    ],
+    [
+     "The story about delivery",
+     "Our two blocks of 48 flats went to the client three weeks ahead of time. I am proud of the whole crew."
+    ],
+    [
+     "The answer to \"Have you used BIM software?\"",
+     "I have not used BIM software yet. The closest is drawing as-built plans in AutoCAD at Northwind Surveys. I would take a course and practise on a finished project."
+    ],
+    [
+     "The answer to \"When could you start?\"",
+     "My notice period is 3 months. I live in Gdansk."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-21",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a tester who enjoys clear writing. At Adatum Software I wrote help articles for the booking product."
+    ],
+    [
+     "The answer to \"Tell me about your support work.\"",
+     "I answered customer tickets and reproduced the faults people reported. My articles meant that customers stopped sending the same questions, which freed the team for harder cases. It taught me to listen carefully."
+    ],
+    [
+     "The answer to \"What would you do first here?\"",
+     "I would read your bug tracker and ask which areas break most often. Then I would agree with the team what to automate first."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "My articles meant that customers stopped sending the same questions, which freed the team for harder cases"
+    }
+   ],
+   "why": "No source says what the help articles led to."
+  },
+  {
+   "id": "p201-22",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "Earlier I worked in sport, and now I work in rehabilitation."
+    ],
+    [
+     "The answer to \"How do the two connect?\"",
+     "For me, both are about helping people to move. At the athletics club I taped ankles and knees, and at Woodgrove I help patients with their exercise plans. I try to listen well."
+    ],
+    [
+     "The answer to \"Your goal?\"",
+     "I hope to train further in physiotherapy."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-23",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I started out in surveying."
+    ],
+    [
+     "The answer to \"What did your drawings do?\"",
+     "I drew as-built plans in AutoCAD at Northwind Surveys. The maintenance teams used my plans to find buried pipes without digging twice. I still like a clean drawing."
+    ],
+    [
+     "The answer to \"Why do you want to move?\"",
+     "I want larger projects. Yours interest me very much."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "The maintenance teams used my plans to find buried pipes without digging twice"
+    }
+   ],
+   "why": "No source says what the as-built plans were used for or led to."
+  },
+  {
+   "id": "p201-24",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a veterinary nurse at Wingtip Animal Hospital in Bristol. I monitor anaesthesia for about 8 operations a day."
+    ],
+    [
+     "The story about improving safety",
+     "I introduced a surgical checklist. I drafted it after watching each surgeon for a fortnight and tested two versions in theatre. Afterwards instrument count errors fell from 6 a month to 1."
+    ],
+    [
+     "The answer to \"Why us?\"",
+     "Your hospital has a kind reputation. I would be glad to work in a team that takes care so seriously."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I drafted it after watching each surgeon for a fortnight and tested two versions in theatre"
+    }
+   ],
+   "why": "No source says how the checklist was made."
+  },
+  {
+   "id": "p201-25",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I like to leave a job in good order."
+    ],
+    [
+     "The answer to \"What are you proud of?\"",
+     "I write a handover note after every visit. Those notes are why our repeat call-outs dropped by 20 percent. I am glad of both."
+    ],
+    [
+     "The answer to \"Why do you want to join?\"",
+     "Your company takes safety seriously, and so do I."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Those notes are why our repeat call-outs dropped by 20 percent"
+    }
+   ],
+   "why": "The handover notes and the fall in call-outs are separate facts."
+  },
+  {
+   "id": "p201-26",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I have worked in payroll and HR since 2019."
+    ],
+    [
+     "The answer to \"Which systems do you know?\"",
+     "I know Workday and Excel. At Contoso Cleaning I ran the monthly payroll. I am happy to learn new systems."
+    ],
+    [
+     "The answer to \"What are you like to work with?\"",
+     "Friendly and reliable. I do what I say."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-27",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a veterinary nurse with kennel experience."
+    ],
+    [
+     "The answer to \"Tell me about Woodgrove.\"",
+     "It was a busy place with up to 30 dogs. While I was there I also ran a weekly puppy class for the owners. I answered the booking calls too."
+    ],
+    [
+     "The answer to \"What did your checklist change?\"",
+     "Count errors dropped from 6 a month to 1. That gave the surgeons more time for extra patients each day."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "While I was there I also ran a weekly puppy class for the owners"
+    },
+    {
+     "kind": "effect",
+     "quote": "That gave the surgeons more time for extra patients each day"
+    }
+   ],
+   "why": "The puppy class is a Wingtip task placed at the kennels, and no source says the checklist gave surgeons more time."
+  },
+  {
+   "id": "p201-28",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a turbine technician who came from marine engineering."
+    ],
+    [
+     "The answer to \"What are your skills?\"",
+     "Hydraulics, electrical fault finding, rope rescue and torque tools. I also list SAP."
+    ],
+    [
+     "The answer to \"What would your first month look like?\"",
+     "I would learn your procedures, shadow a colleague and ask many questions. I would write handover notes as I do now."
+    ],
+    [
+     "The skill hydraulics",
+     "My CV lists hydraulics, and at Northwind Shipyard I read hydraulic diagrams. Hydraulics uses liquid under pressure to move or hold things."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-29",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a physiotherapy assistant at Woodgrove Rehabilitation Centre in Porto. I lead balance classes for older patients twice a week."
+    ],
+    [
+     "The story about making things clear",
+     "I made a picture sheet of home exercises for patients who find text hard. I photographed volunteers doing each movement and asked three patients to try the draft. I like to keep things simple."
+    ],
+    [
+     "The answer to \"Which languages do you speak?\"",
+     "Portuguese and English, and some Spanish."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I photographed volunteers doing each movement and asked three patients to try the draft"
+    }
+   ],
+   "why": "No source says how the picture sheet was made."
+  },
+  {
+   "id": "p201-30",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I have been a site supervisor since 2021."
+    ],
+    [
+     "The answer to \"How do you plan?\"",
+     "At Fabrikam I plan the whole programme in MS Project every week. I also keep the site diary. A plan is only useful if the crew understands it."
+    ],
+    [
+     "The answer to \"What is your weakness?\"",
+     "I can be too direct. I work on it by asking more questions."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "At Fabrikam I plan the whole programme in MS Project every week"
+    }
+   ],
+   "why": "The sources put MS Project at no employer."
+  },
+  {
+   "id": "p201-31",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a QA engineer at Litware Systems."
+    ],
+    [
+     "The story about pressure",
+     "One Friday a billing release was due in two hours and a developer insisted that we skip the tests. I write automated browser tests for that app in Playwright. Because I held my ground, we stopped a wrong invoice from reaching customers."
+    ],
+    [
+     "The answer to \"How do you handle disagreement?\"",
+     "I stay calm and talk about the risk, not the person. Facts help more than opinions."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "One Friday a billing release was due in two hours and a developer insisted that we skip the tests"
+    },
+    {
+     "kind": "effect",
+     "quote": "Because I held my ground, we stopped a wrong invoice from reaching customers"
+    }
+   ],
+   "why": "The story invents a deadline, and no source says a release was saved."
+  },
+  {
+   "id": "p201-32",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I help people with exercise plans."
+    ],
+    [
+     "The story about a hard conversation",
+     "A patient's daughter once demanded that we stop the exercises, and I sat down with her and went through the plan line by line. I record progress notes for my patients. I try to be calm and honest."
+    ],
+    [
+     "The answer to \"What do notes help with?\"",
+     "Notes let the next person see where someone stands."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "A patient's daughter once demanded that we stop the exercises, and I sat down with her and went through the plan line by line"
+    }
+   ],
+   "why": "The story invents a disagreement with a relative."
+  },
+  {
+   "id": "p201-33",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a site supervisor."
+    ],
+    [
+     "The story about using your background",
+     "At Northwind Surveys I drew as-built plans in AutoCAD. That drawing skill is the reason our two blocks at Fabrikam were handed over 3 weeks early. At Northwind I also held the daily safety briefings."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "That drawing skill is the reason our two blocks at Fabrikam were handed over 3 weeks early"
+    },
+    {
+     "kind": "duty",
+     "quote": "At Northwind I also held the daily safety briefings"
+    }
+   ],
+   "why": "AutoCAD drawing is joined to the early handover, and the safety briefings are placed at Northwind Surveys."
+  },
+  {
+   "id": "p201-34",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a veterinary nurse who enjoys working with owners. I run the weekly puppy class at Wingtip Animal Hospital."
+    ],
+    [
+     "The answer to \"What does the class give people?\"",
+     "It is a chance for young dogs to meet others. Owners who come to my class return far less often with behaviour problems. I enjoy it every week."
+    ],
+    [
+     "The answer to \"What would you bring?\"",
+     "I would bring patience and a steady manner. I listen before I advise."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "Owners who come to my class return far less often with behaviour problems"
+    }
+   ],
+   "why": "No source says what the puppy class led to."
+  },
+  {
+   "id": "p201-35",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I maintain turbines."
+    ],
+    [
+     "The answer to \"Tell me about your gearbox work.\"",
+     "I replace gearbox sensors at Adatum Energy. A sensor is a small part that reports how a gearbox is doing, for example its heat or vibration. Careful work matters to me."
+    ],
+    [
+     "The answer to \"How do you work in a pair?\"",
+     "I like a pair to talk through each step and look out for each other."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-36",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I arrange interviews for a food company."
+    ],
+    [
+     "The story about a difficult manager",
+     "A production manager once cancelled a whole day of interviews an hour before they began, so I rang every candidate and rebooked them by the evening. I set up about 15 interviews a week. I try to stay courteous."
+    ],
+    [
+     "The answer to \"What did you learn?\"",
+     "That clear diaries and polite messages matter."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "A production manager once cancelled a whole day of interviews an hour before they began, so I rang every candidate and rebooked them by the evening"
+    }
+   ],
+   "why": "The story invents a conflict with a manager and a deadline."
+  },
+  {
+   "id": "p201-37",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I work at Wingtip Animal Hospital."
+    ],
+    [
+     "The answer to \"What else do you do there?\"",
+     "I monitor anaesthesia and run the puppy class. At Wingtip I also do the dental scaling for the patients. I enjoy steady, careful tasks."
+    ],
+    [
+     "The answer to \"Are you a team player?\"",
+     "Yes. I help where I am needed and I say thank you."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "At Wingtip I also do the dental scaling for the patients"
+    }
+   ],
+   "why": "Dental scaling is only on the skills list, yet the text places it at Wingtip Animal Hospital."
+  },
+  {
+   "id": "p201-38",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I test a billing web app at Litware Systems and I have done that since 2022. Before testing I was in software support, and I wrote help articles for a booking product."
+    ],
+    [
+     "The answer to \"Have you done load testing?\"",
+     "Not yet, I have never done load testing. The closest is my automated browser testing, where I care a lot about run time. I would start by learning your tool and reading how your current tests are set up."
+    ],
+    [
+     "The answer to \"What is Playwright?\"",
+     "Playwright is a tool that drives a real browser from code. A test opens a page, clicks and checks what appears. That catches faults a person might miss late on a Friday."
+    ],
+    [
+     "A point under your fit",
+     "I write automated browser tests in Playwright for a billing web app."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-39",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I work with older people."
+    ],
+    [
+     "The answer to \"Tell me about your classes.\"",
+     "I lead balance classes twice a week. The people who attend have had noticeably fewer falls at home. Their good humour makes my week."
+    ],
+    [
+     "The answer to \"How do you motivate someone?\"",
+     "I set small goals and notice effort. Kindness helps more than pressure."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "The people who attend have had noticeably fewer falls at home"
+    }
+   ],
+   "why": "No source says what the balance classes led to."
+  },
+  {
+   "id": "p201-40",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a supervisor with a surveying background."
+    ],
+    [
+     "The answer to \"What is your role now?\"",
+     "I run the daily safety briefing at Fabrikam. There I also set out the foundations myself with a total station. I answer for a crew of 20."
+    ],
+    [
+     "The answer to \"What did you do before?\"",
+     "I was an assistant surveyor at Northwind Surveys, where I drew as-built plans in AutoCAD."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "There I also set out the foundations myself with a total station"
+    }
+   ],
+   "why": "Setting out is a Northwind Surveys task placed at Fabrikam."
+  },
+  {
+   "id": "p201-41",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a QA engineer in Riga."
+    ],
+    [
+     "The answer to \"What do you do day to day?\"",
+     "At Litware Systems I write browser tests for the billing web app. I also check the billing data with SQL queries there every day. Every week I go through new bug reports with the support team."
+    ],
+    [
+     "The answer to \"Why are you leaving?\"",
+     "I want to work on a wider product. I admire how openly your team writes about its work."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also check the billing data with SQL queries there every day"
+    }
+   ],
+   "why": "Neither SQL nor Postman is placed at Litware by any source."
+  },
+  {
+   "id": "p201-42",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I come from sports massage and moved into rehabilitation. I care about safe movement."
+    ],
+    [
+     "The answer to \"What is manual handling?\"",
+     "Manual handling means moving or supporting a person or a load safely. Good posture and asking for a second pair of hands protect both sides."
+    ],
+    [
+     "The answer to \"Do you speak Spanish?\"",
+     "Some Spanish, yes. My main languages are Portuguese and English."
+    ],
+    [
+     "The project home exercise picture sheet",
+     "I made a picture sheet of home exercises. It is for patients who find text hard."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-43",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I arrange around fifteen interviews each week and I rewrote the handbook that new starters receive. I have been at Tailspin Foods since 2022."
+    ],
+    [
+     "The answer to \"Do you have HR qualifications?\"",
+     "I am studying for an HR diploma in the evenings. I have not finished it yet."
+    ],
+    [
+     "The story about payroll",
+     "At Contoso Cleaning I ran the monthly payroll for 240 cleaners. People also came to me with questions about their pay. Getting pay right matters, because people rely on it."
+    ],
+    [
+     "The answer to \"What else?\"",
+     "I chaired the staff social committee at Tailspin."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-44",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a veterinary nurse from Bristol."
+    ],
+    [
+     "The story about learning outside work",
+     "At weekends I help with vaccinations at a cat rescue. The routine I picked up there is why instrument count errors at Wingtip fell from 6 a month to 1. Volunteering keeps me grounded."
+    ],
+    [
+     "The answer to \"How do you handle a worried owner?\"",
+     "I slow down and use plain words. I check that they have understood."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "The routine I picked up there is why instrument count errors at Wingtip fell from 6 a month to 1"
+    }
+   ],
+   "why": "The cat rescue vaccinations are joined to the fall in count errors."
+  },
+  {
+   "id": "p201-45",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I service turbines for a living."
+    ],
+    [
+     "The story about judgement under pressure",
+     "I work in a team of two. On a future job, if the weather turned, I would stop and talk it over with my partner. I will not trade safety for speed."
+    ],
+    [
+     "The answer to \"What is your approach?\"",
+     "Plan, check, then act."
+    ],
+    [
+     "What to say about the company",
+     "Your company keeps wind turbines running. That interests me, because turbines are the work I know."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-46",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I like accurate records."
+    ],
+    [
+     "The answer to \"What did your records do?\"",
+     "I kept the holiday records at Contoso Cleaning. That ended the double bookings that had left some shifts without cover. I am careful with detail."
+    ],
+    [
+     "The answer to \"Why do you want to move?\"",
+     "I would like a broader HR role."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "That ended the double bookings that had left some shifts without cover"
+    }
+   ],
+   "why": "No source says what keeping the holiday records led to."
+  },
+  {
+   "id": "p201-47",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a site supervisor with Fabrikam Construction in Gdansk. I started my career in surveying at Northwind Surveys."
+    ],
+    [
+     "The story about a result",
+     "We handed over two blocks of 48 flats 3 weeks early. I got there by moving the drylining crew to a two-shift pattern. It was a good day for everyone."
+    ],
+    [
+     "The answer to \"Can you drive?\"",
+     "Yes, I hold a category B licence."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I got there by moving the drylining crew to a two-shift pattern"
+    }
+   ],
+   "why": "No source says how the flats were finished early."
+  },
+  {
+   "id": "p201-48",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I started at Adatum Software in 2020, answering customer tickets and reproducing reported faults. There I also wrote automated Playwright tests for the booking product. Since 2022 I have been a QA engineer at Litware Systems."
+    ],
+    [
+     "The answer to \"What are your strengths?\"",
+     "I am patient and precise. I describe a fault so that a developer can follow it without asking me again."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "There I also wrote automated Playwright tests for the booking product"
+    }
+   ],
+   "why": "Playwright tests are placed at Litware only; Adatum was support work."
+  },
+  {
+   "id": "p201-49",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am based in Porto."
+    ],
+    [
+     "The answer to \"What do you do at Woodgrove?\"",
+     "I lead the balance classes and record progress notes. At the centre I also run the hydrotherapy sessions in the pool. I enjoy the variety."
+    ],
+    [
+     "The answer to \"Strengths?\"",
+     "I am encouraging and patient."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "At the centre I also run the hydrotherapy sessions in the pool"
+    }
+   ],
+   "why": "Hydrotherapy is placed at the rehabilitation centre by no source."
+  },
+  {
+   "id": "p201-50",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I lead site teams."
+    ],
+    [
+     "The story about a conflict",
+     "I run the briefing for a crew of 20. A scaffolding subcontractor once refused to take down an unsafe tower, and I closed that part of the site until the foreman agreed. I stay polite even when I say no."
+    ],
+    [
+     "The answer to \"What matters most?\"",
+     "That everyone goes home safe. Schedules come second."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "A scaffolding subcontractor once refused to take down an unsafe tower, and I closed that part of the site until the foreman agreed"
+    }
+   ],
+   "why": "The story invents a conflict with a subcontractor and how it ended."
+  },
+  {
+   "id": "p201-51",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a QA engineer at Litware Systems."
+    ],
+    [
+     "The answer to \"How do you work with others?\"",
+     "Each week I review new bug reports with the support team. We score every report on a shared severity board before we pick it up. Since then no urgent fault has waited more than a day."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "We score every report on a shared severity board before we pick it up"
+    },
+    {
+     "kind": "effect",
+     "quote": "Since then no urgent fault has waited more than a day"
+    }
+   ],
+   "why": "How the weekly review is run and what it prevents are not in any source."
+  },
+  {
+   "id": "p201-52",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I service around ninety turbines a year and work as part of a pair. I replace gearbox sensors among other jobs."
+    ],
+    [
+     "The answer to \"How do you pass on information?\"",
+     "After each turbine visit I write a short note so that the next team knows how things stand."
+    ],
+    [
+     "The story about the shipyard",
+     "At Northwind Shipyard I overhauled diesel engines and pumps. I read the hydraulic diagrams and logged the parts I used. I like to be methodical."
+    ],
+    [
+     "The answer to \"Have you led a team?\"",
+     "I have extensive experience of working in a pair, but I have not led a larger team yet. I would be glad to learn that here."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-53",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I like getting to know people across a business."
+    ],
+    [
+     "The answer to \"What do you do beyond your role?\"",
+     "I chaired the staff social committee at Tailspin Foods. The contacts I made there are how I got contracts out in 2 days instead of 5. It was fun as well."
+    ],
+    [
+     "The answer to \"How do you keep things private?\"",
+     "I share information only with those who need it. I lock my screen when I step away."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "The contacts I made there are how I got contracts out in 2 days instead of 5"
+    }
+   ],
+   "why": "The social committee and the faster contracts are joined."
+  },
+  {
+   "id": "p201-54",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I monitor anaesthesia for a living, and I stay calm."
+    ],
+    [
+     "The story about a hard moment",
+     "Theatre work asks for steady attention. I try to watch closely during every procedure. I think clear speech matters in theatre."
+    ],
+    [
+     "The answer to \"What are your values?\"",
+     "Honesty and gentleness. I would rather say that I am unsure than guess."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-55",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "My path runs from engines to turbines."
+    ],
+    [
+     "The story about your background",
+     "I overhauled diesel engines and pumps for four years. That is why I was able to cut repeat call-outs at Adatum by 20 percent. I still like taking a pump apart."
+    ],
+    [
+     "The answer to \"Who reads your notes?\"",
+     "The next team does. New starters now use my notes to learn the job."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "That is why I was able to cut repeat call-outs at Adatum by 20 percent"
+    },
+    {
+     "kind": "effect",
+     "quote": "New starters now use my notes to learn the job"
+    }
+   ],
+   "why": "The engine overhauls are joined to the fall in call-outs, and no source says new starters use the notes."
+  },
+  {
+   "id": "p201-56",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I improve the way new people join."
+    ],
+    [
+     "The story about new starters",
+     "I rewrote the handbook for new starters. The new handbook is what cut our contract time from 5 days to 2. I interviewed twelve recent joiners before I wrote a word of it."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "The new handbook is what cut our contract time from 5 days to 2"
+    },
+    {
+     "kind": "method",
+     "quote": "I interviewed twelve recent joiners before I wrote a word of it"
+    }
+   ],
+   "why": "The rewritten handbook is joined to the faster contracts."
+  },
+  {
+   "id": "p201-57",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "Safety comes first for me."
+    ],
+    [
+     "The answer to \"Why do briefings matter?\"",
+     "A briefing lets people hear the day's risks before they start. I run one every day for a crew of 20. Because of those briefings we handed over the flats 3 weeks early."
+    ],
+    [
+     "The answer to \"Why our company?\"",
+     "You build homes that people are happy to live in. I respect that."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Because of those briefings we handed over the flats 3 weeks early"
+    }
+   ],
+   "why": "The safety briefing and the early handover are joined."
+  },
+  {
+   "id": "p201-58",
+   "person": "tester",
+   "parts": [
+    [
+     "The opening pitch",
+     "I have extensive experience in browser test automation from my work at Litware Systems. I also know TypeScript, SQL, Postman and Jira."
+    ],
+    [
+     "The answer to \"Do you code outside work?\"",
+     "Yes, in my own time I built a small habit tracker in TypeScript. It is a modest project, and I enjoyed it."
+    ],
+    [
+     "The story about a fault you reproduced",
+     "At Adatum Software customers sent in tickets about faults, and my task was to reproduce them. A fault that can be repeated is much easier to fix. I think that is a good habit."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-59",
+   "person": "physiotherapy assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I have extensive experience in exercise instruction with older adults. I work at Woodgrove in Porto."
+    ],
+    [
+     "The answer to \"What would you do with a patient who refuses to exercise?\"",
+     "I would ask what worries them and offer an easier first step. I would tell the physiotherapist if it went on."
+    ],
+    [
+     "The story about clear instructions",
+     "Some patients find written sheets hard, so I made one with pictures of the home exercises. I believe everyone should be able to follow their own plan."
+    ],
+    [
+     "The answer to \"Why us?\"",
+     "Your team sounds like a warm one."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-60",
+   "person": "site supervisor",
+   "parts": [
+    [
+     "The opening pitch",
+     "I have extensive experience in running a building site day to day. My base is Gdansk."
+    ],
+    [
+     "The answer to \"What are your skills?\"",
+     "I know AutoCAD, MS Project, scaffold inspection and the total station. The first and last come from my surveying years."
+    ],
+    [
+     "The answer to \"How would you handle a delay?\"",
+     "I would find the cause, tell the client early and agree a new order of work. Hiding a delay never helps."
+    ],
+    [
+     "What AutoCAD did in the as-built plans",
+     "At Northwind Surveys I drew as-built plans in AutoCAD. Such plans show a structure as it was really built."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-61",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I have been a veterinary nurse since 2021 and before that I worked in boarding kennels. I care a lot about calm handling."
+    ],
+    [
+     "The story about improving safety",
+     "At Wingtip I brought in a surgical checklist. After that, mistakes in counting instruments went down from six a month to one."
+    ],
+    [
+     "The answer to \"What is dental scaling?\"",
+     "Dental scaling removes hard deposits from an animal's teeth. It is done under anaesthetic, so monitoring matters. Owners often do not know how much gum disease can hurt."
+    ],
+    [
+     "The answer to \"Do you volunteer?\"",
+     "Yes, at weekends I help with vaccinations at a cat rescue."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-62",
+   "person": "wind turbine technician",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a technician with an engine background."
+    ],
+    [
+     "The answer to \"Which systems have you used?\"",
+     "At the shipyard I logged the parts in SAP. I am comfortable with torque tools too. I learn software as I need it."
+    ],
+    [
+     "The answer to \"What is a torque tool?\"",
+     "It tightens a bolt to a set force. Too little or too much can cause failure."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "At the shipyard I logged the parts in SAP"
+    }
+   ],
+   "why": "SAP is placed at no employer by the sources."
+  },
+  {
+   "id": "p201-63",
+   "person": "HR coordinator",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am an HR coordinator with a payroll background."
+    ],
+    [
+     "The answer to \"Have you handled disciplinary cases?\"",
+     "I have not led a disciplinary case yet. The closest is answering pay questions at Contoso Cleaning. I know the basics of employment law and would ask for guidance on a first case."
+    ],
+    [
+     "The answer to \"What is onboarding to you?\"",
+     "Onboarding is everything that helps a new person settle in. It covers the contract, the first day and the first months."
+    ],
+    [
+     "The answer to \"What would you do first?\"",
+     "I would ask recent joiners what confused them. Their answers show where to begin."
+    ],
+    [
+     "A point under your fit",
+     "I have run a monthly payroll for 240 cleaners."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p201-64",
+   "person": "vet nurse",
+   "parts": [
+    [
+     "The opening pitch",
+     "I am a veterinary nurse with extensive experience in anaesthesia monitoring. I have been at Wingtip since 2021."
+    ],
+    [
+     "The answer to \"What do you like about your job?\"",
+     "I like the mix of theatre work and time with owners. The puppy class each week is a highlight."
+    ],
+    [
+     "The answer to \"How would you improve our theatre?\"",
+     "First I would watch how you work. If a checklist would help, I would suggest one and ask the team to shape it."
+    ],
+    [
+     "The answer to \"Why us?\"",
+     "Your hospital is well regarded and your team seems supportive."
+    ],
+    [
+     "What to say about the company",
+     "Your hospital looks after animals and helps the people who own them. I am interested because I like both theatre work and time with owners."
+    ],
+    [
+     "The skill blood sampling",
+     "I list blood sampling among my skills. It means taking a small amount of blood so that it can be tested."
+    ]
+   ],
+   "expect": [],
+   "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  }
+ ]
+}

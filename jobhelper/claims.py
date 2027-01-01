@@ -1135,6 +1135,10 @@ class EmployerCheck:
     # comma before a joining word ("I built REST APIs, and my time at Fabrikam Labs taught me …"). A name in an opening
     # phrase ("At Fabrikam Labs I …", "While I was with Contoso, I …") frames every clause of the sentence.
     _JOINT = re.compile(r";|,\s*(?:and|but|so|yet|or|whereas|although|though)\b|\s[–—]\s")
+    # in a sentence that only points back, "while" parts two people's work too ("The developers there ran Docker, while I …")
+    _WHILE = re.compile(r",\s*while\b")
+    _JOINT_GOING_ON = re.compile(f"{_JOINT.pattern}|{_WHILE.pattern}")
+    _OURS = re.compile(r"\b(?:we|our)\b", re.IGNORECASE)
     _FRAMES = _PREPOSITIONS | frozenset("while whilst when once throughout".split())
     # an opening phrase that sets a thing aside ("Beyond API development, …"): what it names is not the work of the
     # sentence, so it is read without it. shortcut: a short list on purpose, add an opener when a letter shows one.
@@ -1179,20 +1183,25 @@ class EmployerCheck:
     def _goes_on(self, said: str) -> str:
         """The part of a sentence with no employer in it that still speaks of the job named before it: the whole of it when
         it opens so, else its clauses that point back; "" when none does ("I know Docker" ties nothing to a job) and when
-        no "I" or "my" says whose work it is ("Some callers in that job use Docker")."""
+        no "I" or "we" in them says whose work it is ("The developers there ran Docker, while I wrote the tests")."""
         if self._GOES_ON.match(said):
             return said
         if not FIRST_PERSON.search(said):
             return ""
         if self._SAME_JOB.match(said.lstrip()):
             return said
-        return self._tied(said, lambda part: self._POINTS_BACK.search(part) or self._SAME_JOB.search(part))
 
-    def _tied(self, said: str, names_it) -> str:
+        def ours(part: str) -> bool:
+            return bool(FIRST_PERSON.search(part) or self._OURS.search(part))
+        # "I used Docker, while I was there" is one person's work on both sides: nothing to part
+        joint = self._JOINT if all(map(ours, self._WHILE.split(said))) else self._JOINT_GOING_ON
+        return self._tied(said, lambda part: ours(part) and (self._POINTS_BACK.search(part) or self._SAME_JOB.search(part)), joint)
+
+    def _tied(self, said: str, names_it, joint: re.Pattern = _JOINT) -> str:
         """The part of a sentence (`said`, its wishes cut) that its one employer frames: the clauses that name it
         (`names_it`) or point back to it with "there" after one that names it, or the whole sentence when an opening
         phrase names it (see _JOINT)."""
-        clauses = self._JOINT.split(said)
+        clauses = joint.split(said)
         opening = _TOKEN.match(clauses[0].lstrip())
         if opening and opening.group(0).lower() in self._FRAMES and names_it(clauses[0]):
             return said

@@ -71,8 +71,8 @@ Dialog {
         var r = bridge.savePrepParts(jobId, all());
         if (!(r && r.ok)) { err = (r && r.msg) ? r.msg : "The changes could not be saved."; return; }
         dirty = false;
-        note = "Saved." + ((r.to_check || 0) > 0 ? " " + r.to_check + (r.to_check === 1 ? " part mentions" : " parts mention")
-                                                    + " something that is not in your CV; they are marked in the sheet." : "");
+        note = "Saved." + ((r.to_check || 0) > 0 ? " " + r.to_check + (r.to_check === 1 ? " detail is" : " details are")
+                                                    + " not in your CV; look at the amber lines in the sheet." : "");
         detailDialog.refresh();
         if (prepDialog.visible) prepDialog.show(jobId);
     }

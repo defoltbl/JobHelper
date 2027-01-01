@@ -51,6 +51,12 @@ Dialog {
             ColumnLayout {
                 id: prepCol
                 x: 16; y: 14; width: prepFlick.width - 32; spacing: 12
+                // what the back end found that your CV does not show (interview_prep.check_lines), before anything you would say
+                DetailCard { heading: "Check before the interview"; objectName: "prepChecks"; visible: (prepDialog.prep.check_lines || []).length > 0
+                    border.color: theme.warn
+                    Repeater { model: prepDialog.prep.check_lines || []
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12; lineHeight: 1.2
+                            textFormat: Text.PlainText; text: modelData } } }
                 DetailCard { heading: "What to expect"; visible: !!prepDialog.prep.summary
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                         text: prepDialog.prep.summary || "" } }

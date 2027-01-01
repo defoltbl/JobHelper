@@ -217,7 +217,7 @@ def build(job: dict[str, Any], prep: dict[str, Any], out_path: Path, contact: st
 
     heading("Before the call")
     bullets(list(prep.get("reminders") or []) + FIXED_REMINDERS)
-    for check in prep.get("checks") or []:
+    for check in interview_prep.check_lines(prep):
         para(f"Check: {check}", size=9.5, italic=True)
     para(f"JobHelper made this sheet on {prep.get('made') or date.today().isoformat()} from your CV and the posting. "
          "Read it carefully. It is a start, not a script.", size=9, italic=True, before=10)

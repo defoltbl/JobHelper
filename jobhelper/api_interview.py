@@ -141,27 +141,36 @@ class InterviewService:
     def interview_prep(self, job_id):
         j = store.find(store.load_jobs(), job_id) or {}
         prep = j.get("interview_prep") or {}
-        return dict(prep, id=j.get("id", ""), company=j.get("company", ""), title=j.get("title", "")) if prep else {}
+        return dict(prep, id=j.get("id", ""), company=j.get("company", ""), title=j.get("title", ""),
+                    check_lines=interview_prep.check_lines(prep)) if prep else {}
 
     def make_interview_prep(self, job_id):
-        """Ask Claude for likely questions and CV-based answers (one or two calls) and keep them with the job."""
+        """Ask Claude for likely questions and CV-based answers (one or two calls), keep them with the job, then
+        compare them with the CV (one call more)."""
         jobs = store.load_jobs()
         j = store.find(jobs, job_id)
         if not j:
             return {"ok": False, "msg": "That job is not in the list any more."}
         if j["status"] not in store.APPLICATION_STATUSES:
             return {"ok": False, "msg": "Interview preparation is for jobs you have applied to."}
-        cv_text = self._cv.text()
+        cv_text, notes = self._cv.text(), config.experience_notes()
         if not cv_text.strip():
             return {"ok": False, "msg": "Your master CV could not be read, so answers cannot be built from it."}
         emails = [r for r in db.all_responses() if r.get("job_id") == job_id]
         try:
-            prep = interview_prep.generate(j, cv_text, emails, config.experience_notes())
+            prep = interview_prep.generate(j, cv_text, emails, notes)
         except Exception as e:  # noqa: BLE001 - shown to the user as the reason
             return {"ok": False, "msg": trouble.said(e)}
-        # saved through _change: the call took a while, so re-read instead of writing an old copy back
-        return {"ok": bool(self._editor.change(job_id, lambda jobs, job: job.__setitem__("interview_prep", prep),
-                                        render=False).get("ok"))}
+        # saved through _change: the call took a while, so re-read instead of writing an old copy back. Saved before the
+        # check too: the preparation is paid for and must not be lost if the app is closed in between
+        interview_prep.keep_facts(prep, interview_prep.PrepFacts.NOT_RUN)
+        if not self._editor.change(job_id, lambda jobs, job: job.__setitem__("interview_prep", prep), render=False).get("ok"):
+            return {"ok": False}
+        facts = interview_prep.check_facts(prep, cv_text, notes)
+        # the preparation is there whatever this save says (a run can hold the list by now): it then reads "not compared"
+        self._editor.change(job_id, lambda jobs, job: interview_prep.keep_facts(job["interview_prep"], facts)
+                            if job.get("interview_prep") else None, render=False)
+        return {"ok": True}
 
     @_guarded(dict)
     def prep_parts(self, job_id):
@@ -188,7 +197,7 @@ class InterviewService:
             if problem:
                 return {"ok": False, "msg": problem}
             j["interview_prep"] = new
-            outcome["to_check"] = len(new.get("checks") or []) + sum(1 for q in new["questions"] if q.get("check"))
+            outcome["to_check"] = interview_prep.to_check(new)
         result = self._editor.change(job_id, go, render=False)
         return {"ok": True, **outcome} if result.get("ok") else {"ok": False, "msg": result.get("msg") or "The changes could not be saved."}
 

@@ -1068,6 +1068,39 @@ def test_the_preparation_can_be_edited_and_wrong_steps_are_explained(ui, monkeyp
     assert ui.warnings == []
 
 
+def test_the_sheet_shows_first_what_your_cv_does_not_back(ui, monkeypatch):
+    """#149: the general notes stood only in the Word files, and nothing compared the sheet with the CV."""
+    monkeypatch.setattr(api_core.CvSource, "text", lambda self: "Alex Novak\nPython, Docker.")
+    found = {"quote": "saved my colleagues time every day", "why": "The CV states no such result.", "kind": "effect", "where": ""}
+    prep = {"made": "2026-10-08", "summary": "They will ask about Python.", "pitch": "My scripts saved my colleagues time every day.",
+            "questions": [{"audience": "hr", "kind": "about you", "question": "Tell me about yourself.", "why": "", "answer": "I am a developer.", "check": ""}],
+            "ask_hr": ["What are the next steps?"], "ask_technical": [], "ask_them": [],
+            "checks": ["The opening pitch mentions Kafka as experience, which is not in your CV."], "facts": {"ok": True, "items": [found]}}
+    ui.bridge._api.editor.change("app", lambda jobs, j: j.update(interview_prep=dict(prep)), render=False)
+    ui.js('prepDialog.show("app")')
+    _until_open(ui, "prepDialog")
+    card = ui.find("prepChecks")
+    _until_true(ui, lambda: card.property("visible") is True and card.property("height") > 60)
+    lines = ui.js("prepDialog.prep.check_lines.join('|')")
+    assert lines.startswith("The opening pitch mentions Kafka") and "“saved my colleagues time every day”" in lines
+    # the editor counts what is left to look at, and says where
+    ui.js('prepEditDialog.show("app")')
+    _until_open(ui, "prepEditDialog")
+    ui.js("prepEditDialog.save()")
+    assert ui.find("peNote").property("text") == "Saved. 1 detail is not in your CV; look at the amber lines in the sheet."
+    ui.js("prepEditDialog.tryClose()")
+    _until_closed(ui, "prepEditDialog")
+    # the sentence is changed in the editor: its line goes, and a sheet with nothing to check shows no card
+    saved = ui.bridge.savePrepParts("app", [{"key": "pitch", "text": "I am a junior developer."}])
+    assert saved["ok"] is True and saved["to_check"] == 0
+    ui.js('prepDialog.show("app")')
+    _until_true(ui, lambda: card.property("visible") is False)
+    ui.js("prepDialog.close()")
+    _until_closed(ui, "prepDialog")
+    ui.bridge._api.editor.change("app", lambda jobs, j: j.update(interview_prep={}), render=False)
+    assert ui.warnings == []
+
+
 # ── every text field says when it is full or too long ───────────────────────
 def test_text_fields_in_the_job_window_explain_their_limits(ui):
     _open_job(ui, "app")
