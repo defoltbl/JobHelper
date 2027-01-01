@@ -6,6 +6,7 @@ import time
 import pytest
 
 from jobhelper import details, form_fill
+from tests.conftest import at_once
 
 SPLIT_CONSENT = ["Ich stimme der Datenverarbeitung zu", "Ich stimme den AGB zu", "Ich stimme hiermit der Verarbeitung meiner Daten zu",
                  "Stimmen Sie der Datenschutzerklärung zu?", "Ich willige in die Verarbeitung meiner Daten ein",
@@ -60,7 +61,7 @@ def test_a_padded_label_is_read_fast(text):
     rule = re.compile(form_fill.CONSENT_WORDS, re.IGNORECASE)
     started = time.perf_counter()
     rule.search(text)
-    assert time.perf_counter() - started < 0.5
+    assert at_once(started, 0.5)
 
 
 def test_the_consent_words_read_alike_in_the_page_script():

@@ -12,7 +12,7 @@ import pytest
 import run
 from jobhelper import (agent1_cv, bridge_runs, agent3_letters, agent4_tracker, agent5_responses, config, db, email_client,
                        letters, llm, qt_bridge, store, ui_api, usage, weekly)
-from tests.conftest import LINEAR_SECONDS
+from tests.conftest import at_once
 
 pytest.importorskip("PySide6")
 
@@ -812,7 +812,7 @@ def test_an_error_that_only_sounds_like_the_notice_is_no_limit(isolate_data, mon
 def test_a_long_hostile_error_is_searched_for_the_limit_notice_in_linear_time(hostile):
     start = time.perf_counter()
     assert llm._LIMIT_TEXT.search(hostile) is None
-    assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+    assert at_once(start), hostile[:40]
     assert llm._LIMIT_TEXT.search(hostile + "hit your session limit"), "a real notice after it is still found"
 
 

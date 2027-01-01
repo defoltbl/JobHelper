@@ -3,7 +3,8 @@ import re
 
 import pytest
 
-from tests.conftest import ROOT
+from tests import conftest
+from tests.conftest import ROOT, at_once
 
 
 def test_the_tests_run_on_every_core_and_the_window_tests_stay_together():
@@ -51,3 +52,21 @@ def test_the_run_does_not_start_on_your_own_data_folder(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "test-home" / "data")
     conftest.pytest_sessionstart(Session)
     assert exits == []
+
+
+@pytest.mark.parametrize("took, slower, fine", [(3.9, 1, True), (4.6, 1, False), (5.9, 3.5, True), (15, 3.5, False),
+                                                (19, 50, True), (60, 50, False)])
+def test_a_slow_machine_gets_more_time_but_a_slow_check_is_still_caught(monkeypatch, took, slower, fine):
+    """A game beside the tests made good code red at 4.0 seconds."""
+    monkeypatch.setattr(conftest, "_loop", lambda: conftest.LOOP_SECONDS * slower)
+    monkeypatch.setattr(conftest.time, "perf_counter", lambda: 100.0 + took)
+    assert at_once(100.0) is fine
+
+
+def test_every_speed_test_asks_the_one_rule():
+    """No test compares the clock with a limit of its own: that is `at_once`. The ones named here time a wait, not work."""
+    waits = {"test_jobs_threads.py", "test_limit.py", "test_scrapers.py", "test_weekly_script.py"}
+    for f in sorted((ROOT / "tests").glob("test_*.py")):
+        if f.name != "test_test_setup.py":
+            clocks = "perf_counter" if f.name in waits else "perf_counter|monotonic"
+            assert not re.search(rf"(?:{clocks})\(\) - \w+ <", f.read_text(encoding="utf-8")), f.name

@@ -7,6 +7,7 @@ import sys
 os.environ["JOBHELPER_VAULT_BACKEND"] = "memory"
 # ... nor use your own data folder: a test that forgets isolate_data writes into a throwaway one.
 import tempfile  # noqa: E402
+import time  # noqa: E402
 
 if not os.environ.get("JOBHELPER_TEST_HOME"):          # once, also when a test imports this file again
     os.environ["JOBHELPER_TEST_HOME"] = tempfile.mkdtemp(prefix="jobhelper-test-home-")
@@ -21,9 +22,25 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-# The most one check of long hostile text may take. A linear check takes about 0.1 s here; a quadratic one takes minutes,
-# so this still catches it, with room for CI (about 3x slower) and a full parallel suite on a busy Mac.
+# The most one check of long hostile text may take. A linear check takes 0.1 to 2 s here; a pattern that tries every split
+# from every start takes minutes. One plain square (3 s for 50,000 spaces) still fits: this limit does not catch it.
 LINEAR_SECONDS = 4.0
+LOOP_SECONDS = 0.15         # what `_loop` takes here when nothing else runs
+MOST_SLOWER = 5.0           # a full-screen game or a small GitHub machine is 3 to 5 times slower; more is no excuse
+
+
+def _loop() -> float:
+    """How long a plain piece of work takes on this machine at this moment."""
+    start = time.perf_counter()
+    sum(i * i for i in range(5_000_000))
+    return time.perf_counter() - start
+
+
+def at_once(since: float, seconds: float = LINEAR_SECONDS) -> bool:
+    """Is it no longer than this since `since` (time.perf_counter())? A slow machine gets more time, by as much as it is
+    slower now: with a fixed limit a game beside the tests turned good code red."""
+    took = time.perf_counter() - since
+    return took < seconds or took < seconds * min(MOST_SLOWER, _loop() / LOOP_SECONDS)
 
 
 TEST_KEY = base64.urlsafe_b64encode(bytes(range(32))).decode("ascii")

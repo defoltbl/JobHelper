@@ -3,7 +3,7 @@ import pytest
 
 from jobhelper import claims, cover_letter, cv_tailor, interview_prep
 from jobhelper.claims import ClaimCheck
-from tests.conftest import LINEAR_SECONDS
+from tests.conftest import at_once
 
 
 def test_a_claim_is_hands_on_wording_about_a_technology_the_cv_lacks():
@@ -269,7 +269,7 @@ def test_a_long_hostile_wish_and_team_clause_are_read_in_linear_time():
                     "I would love " + "where we " * 5000 + "use Kafka."):
         start = time.perf_counter()
         check.claimed_in(hostile)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
 
 
 
@@ -369,7 +369,7 @@ def test_a_long_hostile_text_is_read_for_employers_in_linear_time():
                     "".join(f"I worked at Contoso{n}. " for n in range(20000))):
         start = time.perf_counter()
         check.invented(hostile, "Acme", "We run Linux servers. " * 500)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
 
 
 @pytest.mark.parametrize("sentence, term", _CLAIMS)
@@ -603,7 +603,7 @@ def test_a_long_hostile_text_is_read_for_the_131_forms_in_linear_time():
         start = time.perf_counter()
         check.claimed_in(hostile)
         check.unbacked(hostile)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
 
 
 def test_a_wish_and_an_honest_bridge_still_hide_a_second_verb_and_a_fragment():
@@ -635,13 +635,13 @@ def test_a_long_hostile_text_is_read_for_work_done_in_linear_time():
         start = time.perf_counter()
         check.claimed_in(hostile)
         check.unbacked(hostile)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
     for hostile in ("Python3" + ".1" * 25000, "Python " + "3.1 " * 12500, "Q4 " * 17000, "1" + " " * 50_000 + "+ years",
                     "I used Java " + "1.8 " * 12000 + "years", "v" + "2.1." * 12500 + "x"):
         assert len(hostile) > 40_000
         start = time.perf_counter()
         claims.unbacked_figures(hostile, ("a CV",))
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
 
 
 # ── #113: more ways a letter places the candidate at an employer ──
@@ -706,7 +706,7 @@ def test_a_long_hostile_text_is_read_for_the_new_employer_forms_in_linear_time()
         assert len(hostile) > 40_000
         start = time.perf_counter()
         check.invented(hostile, "Acme", "We run Linux servers. " * 500)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
 
 
 def test_a_digit_inside_a_name_is_no_figure():
@@ -771,7 +771,7 @@ def test_a_long_run_after_a_figure_is_read_at_once():
     for hostile in ("5" + " " * 40_000 + "x", "5 -" * 15_000, ("5 " + "+" * 10) * 4000, "5 % " * 12_000, "5-year " * 8000):
         start = time.perf_counter()
         claims.unbacked_figures(hostile, (hostile,), (hostile,))
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:20]
+        assert at_once(start), hostile[:20]
 
 
 LOWER_CV = "Support Agent – Fabrikam Desk, Brno (2022 – present): moved clients to a lower price tier; did lower-level ticket triage."
@@ -941,9 +941,9 @@ def test_the_tag_filter_stays_fast_on_a_long_steered_text():
     from jobhelper import llm
     nested = "<po" * 6_000 + "<posting>" + "sting>" * 6_000
     for steered in ("<" + " " * 100_000 + "<posting" * 2_000 + " text", nested, "<" + " " * 50_000 + "<posting " + "a" * 50_000):
-        started = time.monotonic()
+        started = time.perf_counter()
         llm.unfence(steered), llm.untrusted("posting", steered)
-        assert time.monotonic() - started < 1.0, steered[:20]
+        assert at_once(started, 1.0), steered[:20]
     assert "<" not in llm.unfence(nested) and "posting>" not in llm.unfence(nested), "past the passes, every bracket goes"
     # the speed may cost no form of the tag (review of #120): long spaces, long attributes, a "<" inside
     for form in ("<" + " " * 20 + "/posting>", "<posting " + "a" * 300 + ">", "<posting a<b>", "< / talk >"):
@@ -1038,7 +1038,7 @@ def test_a_long_hostile_text_is_read_for_the_142_forms_in_linear_time():
         start = time.perf_counter()
         check.claimed_in(hostile)
         check.unbacked(hostile)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
 
 
 def test_an_opening_ing_phrase_before_a_verb_in_s_claims_nothing():
@@ -1105,7 +1105,7 @@ def test_a_long_run_of_words_in_s_after_an_ing_word_is_read_in_linear_time():
         assert len(hostile) > 40_000
         start = time.perf_counter()
         check.claimed_in(hostile)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
 
 
 SKILLS_CV = """Lena Example
@@ -1212,7 +1212,7 @@ def test_a_long_text_after_an_employer_is_read_at_once():
     for hostile in ("this " * 40_000, "these a " * 20_000 + "there " * 20_000, "in that a " * 20_000):
         started = time.perf_counter()
         check.misplaced(first + hostile)
-        assert time.perf_counter() - started < LINEAR_SECONDS
+        assert at_once(started)
 
 
 def test_a_skill_named_under_that_employer_learned_there_or_wished_for_is_no_misplaced_work():
@@ -1310,7 +1310,7 @@ def test_the_result_check_stays_linear_on_a_long_sentence():
     hostile = "I fixed it and the tool greatly simplified " * 4000 + "the work."
     start = time.perf_counter()
     assert check.unbacked(hostile) == ["greatly simplified"]
-    assert time.perf_counter() - start < LINEAR_SECONDS
+    assert at_once(start)
 
 
 QUALITIES_CV = """Tomas Example
@@ -1405,7 +1405,7 @@ def test_a_long_hostile_aside_and_clause_run_is_read_in_linear_time():
     for hostile in ("Beyond " + "REST API " * 20000 + "at Fabrikam Labs.", "At Fabrikam Labs " + "I built REST, and " * 5000 + "."):
         start = time.perf_counter()
         check.misplaced(hostile)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]
 
 
 def _skills_under(heading: str, items: str = "Terraform, Grafana") -> claims.EmployerCheck:
@@ -1508,4 +1508,4 @@ def test_work_taken_over_or_on_stays_linear():
                     "I took over " + "a " * 40000):
         start = time.perf_counter()
         check.claimed_terms(hostile)
-        assert time.perf_counter() - start < LINEAR_SECONDS, hostile[:40]
+        assert at_once(start), hostile[:40]

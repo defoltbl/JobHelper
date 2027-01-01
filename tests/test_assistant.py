@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from jobhelper import api_core, answer_memory, assistant, assistant_brain, chrome, config, details, form_answers, form_choices, form_fill, form_run, llm, store, ui_api, vault
-from tests.conftest import FIXTURES
+from tests.conftest import FIXTURES, at_once
 
 MINE = {**details.empty(), "first_name": "Alex", "last_name": "Novak", "email": "alex@example.com", "phone": "+420 123 456 789", "street": "",
         "city": "Brno", "postcode": "602 00", "country": "Czechia", "linkedin": "https://linkedin.com/in/alexnovak",
@@ -2894,7 +2894,7 @@ def test_a_long_run_of_spaces_in_a_label_is_read_at_once():
     start = time.perf_counter()
     for words in (form_fill.CURRENT_BOX_WORDS, form_fill.FLUENT_WORDS):
         re.search(words, "i currently work here" + " " * 5000 + "x", re.IGNORECASE)
-    assert time.perf_counter() - start < 1, "the end of the tick words must not try every way to split the spaces"
+    assert at_once(start, 1), "the end of the tick words must not try every way to split the spaces"
     assert "replace(/\\s+/g, ' ').trim().slice(0, 120)" in form_fill.CHOOSE, "CHOOSE reads a label as READ does"
 
 
