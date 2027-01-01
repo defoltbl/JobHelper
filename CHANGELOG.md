@@ -5,7 +5,7 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
-## Unreleased
+## 1.5.5 – 1 January 2027
 
 - **Form assistant:** questions about religion, allergies, criminal record, sexual orientation and trade union membership are now left to you in every language the assistant reads. New are Czech, Slovak, Polish, German, Spanish, French, Ukrainian and Russian. The assistant leaves such a field empty, and Claude does not see what you type there. An unusual wording can still be missed.
 - **Form assistant:** a field with a plain name, such as "Details", is left to you when it stands under a heading such as "Criminal record" or "Religion". Radio buttons with no frame around them are now known by the words next to them. A hint in the same box as the choices can still hide the question.
