@@ -55,3 +55,10 @@ def test_inline_bullets_and_empty_input():
 
 def test_a_text_cut_with_an_ellipsis_gets_no_extra_stop():
     assert [textfmt.sentence(t) for t in ("Loading…", "Loading… ", "Loading...", "Loading")] == ["Loading…", "Loading…", "Loading...", "Loading."]
+
+
+def test_a_text_is_shortened_at_a_word():
+    assert textfmt.shorten("one two three", 13) == "one two three" and textfmt.shorten("", 5) == ""
+    assert textfmt.shorten("one two, three", 10) == "one two…", "no comma before the dots"
+    assert textfmt.shorten("one two three", 9) == "one two…"
+    assert textfmt.shorten("x" * 20, 10) == "x" * 9 + "…", "one long word has no better place"

@@ -37,7 +37,7 @@ Dialog {
         DialogHeader {
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { text: "Interview preparation" }
-                Text { objectName: "prepFor"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12
+                Text { textFormat: Text.PlainText; objectName: "prepFor"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12
                     text: (prepDialog.prep.company || "") + "  ·  " + (prepDialog.prep.title || "") } }
             CloseButton { Layout.alignment: Qt.AlignTop; onClicked: prepDialog.close() }
         }
@@ -58,13 +58,13 @@ Dialog {
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12; lineHeight: 1.2
                             textFormat: Text.PlainText; text: modelData } } }
                 DetailCard { heading: "What to expect"; visible: !!prepDialog.prep.summary
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                         text: prepDialog.prep.summary || "" } }
                 // your projects and skills, as the technical document tells them
                 DetailCard { heading: "Your projects"; objectName: "prepProjects"; visible: (prepDialog.prep.projects || []).length > 0
                     Repeater { model: prepDialog.prep.projects || []
                         ColumnLayout { Layout.fillWidth: true; spacing: 4
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 14; font.bold: true; text: modelData.name
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 14; font.bold: true; text: modelData.name
                                 Layout.topMargin: index === 0 ? 0 : 8 }
                             TextEdit { Layout.fillWidth: true; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
                                 text: modelData.what || ""; color: theme.ink; font.pixelSize: 13; selectionColor: theme.accent }
@@ -75,7 +75,7 @@ Dialog {
                                           + (modelData.about ? " <i>What it is:</i> " + win.escapeHtml(modelData.about) : "")
                                           + (modelData.use ? " <i>In this project:</i> " + win.escapeHtml(modelData.use) : "")
                                           + (modelData.why ? " <i>Why:</i> " + win.escapeHtml(modelData.why) : "") } }
-                            Text { visible: !!modelData.result; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                            Text { textFormat: Text.PlainText; visible: !!modelData.result; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                                 text: "Result: " + (modelData.result || "") } } } }
                 DetailCard { heading: "Your skills for this role"; objectName: "prepSkills"; visible: (prepDialog.prep.skills || []).length > 0
                     Repeater { model: prepDialog.prep.skills || []
@@ -83,19 +83,19 @@ Dialog {
                             textFormat: Text.StyledText
                             text: "•  <b>" + win.escapeHtml(modelData.skill) + ":</b> " + win.escapeHtml(modelData.proof || "")
                                   + (modelData.detail ? " " + win.escapeHtml(modelData.detail) : "") } } }
-                Text { objectName: "prepNoProjects"; visible: (prepDialog.prep.projects || []).length === 0 && (prepDialog.prep.skills || []).length === 0
+                Text { textFormat: Text.PlainText; objectName: "prepNoProjects"; visible: (prepDialog.prep.projects || []).length === 0 && (prepDialog.prep.skills || []).length === 0
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 12
                     text: "This preparation has no part about your projects and skills. Select Make again in the application window to add it." }
                 Repeater {
                     model: prepDialog.prep.questions || []
                     ColumnLayout { Layout.fillWidth: true; spacing: 6
                         // the questions come in two groups: what HR asks, and what someone who does the work asks
-                        Text { visible: index === 0 || (prepDialog.who(prepDialog.prep.questions[index - 1]) !== prepDialog.who(modelData))
+                        Text { textFormat: Text.PlainText; visible: index === 0 || (prepDialog.who(prepDialog.prep.questions[index - 1]) !== prepDialog.who(modelData))
                             Layout.fillWidth: true; wrapMode: Text.WordWrap; Layout.topMargin: index === 0 ? 0 : 10
                             text: prepDialog.who(modelData) === "hr" ? "If you speak with HR or a recruiter: plain words, no jargon"
                                                                      : "If you speak with someone who does this work or the hiring manager: precise answers"
                             color: theme.ink; font.pixelSize: 14; font.bold: true }
-                        Text { visible: index === 0 || (prepDialog.prep.questions[index - 1].kind !== modelData.kind)
+                        Text { textFormat: Text.PlainText; visible: index === 0 || (prepDialog.prep.questions[index - 1].kind !== modelData.kind)
                                         || (prepDialog.who(prepDialog.prep.questions[index - 1]) !== prepDialog.who(modelData))
                             text: modelData.kind; color: theme.accent; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.4
                             font.capitalization: Font.AllUppercase; Layout.topMargin: index === 0 ? 0 : 6 }
@@ -103,13 +103,13 @@ Dialog {
                             border.color: modelData.check ? theme.warn : theme.line
                             implicitHeight: qaCol.implicitHeight + 24
                             ColumnLayout { id: qaCol; x: 14; y: 12; width: parent.width - 28; spacing: 6
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 14; font.bold: true
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 14; font.bold: true
                                     text: (index + 1) + ".  " + modelData.question }
-                                Text { visible: !!modelData.why; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                                Text { textFormat: Text.PlainText; visible: !!modelData.why; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                     text: "Why they ask: " + (modelData.why || "") }
                                 TextEdit { Layout.fillWidth: true; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
                                     text: modelData.answer; color: theme.ink; font.pixelSize: 13; selectionColor: theme.accent }
-                                Text { visible: !!modelData.check; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                                Text { textFormat: Text.PlainText; visible: !!modelData.check; Layout.fillWidth: true; wrapMode: Text.WordWrap
                                     color: theme.warn; font.pixelSize: 11; font.bold: true
                                     text: "Check this answer: it talks about " + (modelData.check || "") + ", which is not in your CV. Say only what is true." }
                             }
@@ -119,26 +119,26 @@ Dialog {
                 DetailCard { heading: "What you can ask HR or the recruiter"; objectName: "askHr"
                     visible: (prepDialog.prep.ask_hr || []).length > 0
                     Repeater { model: prepDialog.prep.ask_hr || []
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                             text: "•  " + modelData } } }
                 DetailCard { heading: "What you can ask the people you would work with or the hiring manager"; objectName: "askTech"
                     visible: (prepDialog.prep.ask_technical || []).length > 0
                     Repeater { model: prepDialog.prep.ask_technical || []
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                             text: "•  " + modelData } } }
                 DetailCard { heading: "Questions to ask them"
                     visible: (prepDialog.prep.ask_them || []).length > 0 && (prepDialog.prep.ask_hr || []).length === 0
                              && (prepDialog.prep.ask_technical || []).length === 0
                     Repeater { model: prepDialog.prep.ask_them || []
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; text: "•  " + modelData } } }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; text: "•  " + modelData } } }
                 DetailCard { heading: "Revise before the interview"; visible: (prepDialog.prep.revise || []).length > 0
                     Repeater { model: prepDialog.prep.revise || []
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; text: "•  " + modelData } } }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; text: "•  " + modelData } } }
             }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         DialogFooter {
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                 color: prepDialog.note !== "" ? theme.good : theme.faint
                 text: prepDialog.note !== "" ? prepDialog.note
                     : "Answers are a starting point built from your CV. Say them in your own words." }

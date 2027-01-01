@@ -157,6 +157,21 @@ def test_the_part_names_reach_the_check_with_their_employer():
     assert f"[The story about {job}]" in PrepFactCheck.sheet(voice)
 
 
+def test_a_long_name_of_a_part_ends_at_a_whole_word():
+    """A tool was cut at 30 and a skill at 40 characters, in the middle of a word; a question or a project at 120."""
+    tool, skill = "Amazon Relational Database Service", "Planning the medication rounds of a large ward"
+    long = "the care of patients after an operation " * 5
+    prep = ip.Preparation.from_reply({**REPLY, "projects": [{"name": long, "what": "A plan.", "tech": [{"tool": tool, "use": "It kept the plan."}]}],
+                                      "skills": [{"skill": skill, "proof": "I planned them."}],
+                                      "questions": [{"question": long, "answer": "I did.", "audience": "hr"}]})
+    names = [where for where, _ in prep.voice()]
+    short = ("the care of patients after an operation " * 3).rstrip()[:119].rsplit(" ", 1)[0] + "…"
+    assert f"The skill {skill}" in names and f"What {tool} did in {short}" in names
+    assert f"The project {short}" in names and f'The answer to "{short}"' in names and f"The result of {short}" in names
+    refused = ip.apply_parts(prep.as_dict(), [{"key": "questions.0.answer", "text": ""}])[1]
+    assert refused.startswith("“HR asks: the care of patients") and "operation the care of patients after an…” is empty" in refused
+
+
 def test_a_control_character_in_a_reason_never_stops_the_save_or_the_word_file(api, monkeypatch, tmp_path):
     _claude(monkeypatch, _items((SAVED_TIME, "No\x0b source\ud800 for\x00 this.", "effect")))
     assert api.make_interview_prep("a") == {"ok": True}

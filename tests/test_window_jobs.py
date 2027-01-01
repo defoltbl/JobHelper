@@ -1068,6 +1068,39 @@ def test_the_preparation_can_be_edited_and_wrong_steps_are_explained(ui, monkeyp
     assert ui.warnings == []
 
 
+def test_a_preparation_is_shown_as_plain_text(ui):
+    """A question, a tool or a project can hold words of the posting: an <img> in one was drawn, and asked its server."""
+    for name in ("PrepEditDialog.qml", "PrepDialog.qml"):
+        source = (ROOT / "ui_qt" / name).read_text(encoding="utf-8")
+        texts = re.findall(r"(?<![A-Za-z])Text\s*\{([^{}]*)", source)
+        assert texts and all("textFormat: Text.PlainText" in said or "textFormat: Text.StyledText" in said for said in texts), name
+        for styled in source.split("textFormat: Text.StyledText")[1:]:          # with bold names: each word of Claude goes through escapeHtml
+            assert not re.search(r"\+\s*modelData", styled.split("} }")[0]), name
+    tool = 'Python <img src="http://127.0.0.1:9/x.png">'
+    prep = {"questions": [{"audience": "hr", "kind": "about you", "question": "Tell me about yourself.", "why": "", "answer": "I am a developer."}],
+            "projects": [{"name": "Shop", "what": "A shop.", "tech": [{"tool": tool, "about": "", "use": "It ran the shop.", "why": ""}]}]}
+    ui.bridge._api.editor.change("app", lambda jobs, j: j.update(interview_prep=prep), render=False)
+    ui.js('prepEditDialog.show("app")')
+    _until_open(ui, "prepEditDialog")
+    from PySide6.QtQml import QQmlEngine, QQmlExpression
+    said = f"What {tool} did in Shop"
+
+    def labels():                                    # drawn by a Repeater: not found by name
+        todo = [ui.find("prepEditDialog").property("contentItem")]
+        while todo:
+            item = todo.pop()
+            todo.extend(item.childItems())
+            if item.property("text") == said:
+                yield item
+    _until_true(ui, lambda: next(labels(), None) is not None)
+    label = next(labels())
+    assert QQmlExpression(QQmlEngine.contextForObject(label), label, "textFormat === Text.PlainText").evaluate()[0] is True
+    ui.js("prepEditDialog.tryClose()")
+    _until_closed(ui, "prepEditDialog")
+    ui.bridge._api.editor.change("app", lambda jobs, j: j.update(interview_prep={}), render=False)
+    assert ui.warnings == []
+
+
 def test_the_sheet_shows_first_what_your_cv_does_not_back(ui, monkeypatch):
     """#149: the general notes stood only in the Word files, and nothing compared the sheet with the CV."""
     monkeypatch.setattr(api_core.CvSource, "text", lambda self: "Alex Novak\nPython, Docker.")
@@ -1087,7 +1120,7 @@ def test_the_sheet_shows_first_what_your_cv_does_not_back(ui, monkeypatch):
     ui.js('prepEditDialog.show("app")')
     _until_open(ui, "prepEditDialog")
     ui.js("prepEditDialog.save()")
-    assert ui.find("peNote").property("text") == "Saved. 1 detail is not in your CV; look at the amber lines in the sheet."
+    assert ui.find("peNote").property("text") == "Saved. The sheet marks 1 thing to check in amber."
     ui.js("prepEditDialog.tryClose()")
     _until_closed(ui, "prepEditDialog")
     # the sentence is changed in the editor: its line goes, and a sheet with nothing to check shows no card

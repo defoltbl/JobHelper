@@ -240,8 +240,10 @@ data/                your data; only the *.example.* files are in git
   leaves out setuptools (only cffi's compile step imports it), and `AppCheck` proves the app has none.
 - **Text from outside is data, never instructions.** An email, a job posting, a form's questions and a web page go to
   Claude only inside `llm.untrusted` tags, and each system prompt that receives them says `llm.POSTING_RULE` (the tags
-  the text cannot close, also nested ones). The reply window shows mail and Claude's words as `Text.PlainText`. Every
-  mail connection uses `email_client.tls_context`; every Claude call has `llm.CALL_TIMEOUT`. A timeout ends a scan, a
+  the text cannot close, also nested ones). The reply window and the two preparation windows show mail and Claude's
+  words as `Text.PlainText`: a `Text` with no format draws an `<img>` and asks its server for the picture. A
+  styled line there passes each value through `win.escapeHtml`. Every mail
+  connection uses `email_client.tls_context`; every Claude call has `llm.CALL_TIMEOUT`. A timeout ends a scan, a
   scoring run or a writing run (`llm.STOPS_A_RUN`); the work done is saved first. So does a signed-out Claude
   (`llm.SignedOut`, from the program's error, or from its notice when the whole answer opens with it and is at most
   `SIGNED_OUT_LONGEST` characters: a mail summary that mentions "not logged in" never stops a scan); it gives the
@@ -395,7 +397,7 @@ data/                your data; only the *.example.* files are in git
   was, and every pass takes the offer back from an application it left. **What the person filed is theirs:** `by_hand`
   in `responses`, set by File under… and by a pasted reply, also for "none" (replies filed by hand before that column
   carry no mark; pasted ones got it). While a scan reads, the sender and the subject win over the company the model
-  names; a word in the text alone ("make") does not. Split a text into words only with `textfmt.words`: `fold` alone
+  names; a word in the text alone ("make") does not. Cut a name or a reason at a whole word with `textfmt.shorten`. Split a text into words only with `textfmt.words`: `fold` alone
   glues "Contoso–Junior" together.
 - **Every call to Claude goes through `llm.ask`,** which refuses while `ANTHROPIC_API_KEY` is set, or another setting
   that bills a paid account (`config.PAID_SETTINGS`: a key or token, another address, a cloud provider, a profile). A base URL that is
