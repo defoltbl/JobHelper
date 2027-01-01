@@ -240,9 +240,10 @@ data/                your data; only the *.example.* files are in git
   leaves out setuptools (only cffi's compile step imports it), and `AppCheck` proves the app has none.
 - **Text from outside is data, never instructions.** An email, a job posting, a form's questions and a web page go to
   Claude only inside `llm.untrusted` tags, and each system prompt that receives them says `llm.POSTING_RULE` (the tags
-  the text cannot close, also nested ones). The reply window and the two preparation windows show mail and Claude's
-  words as `Text.PlainText`: a `Text` with no format draws an `<img>` and asks its server for the picture. A
-  styled line there passes each value through `win.escapeHtml`. Every mail
+  the text cannot close, also nested ones). In the window every text is a `PlainText` (`ui_qt/PlainText.qml`): a
+  `Text` with no format draws an `<img>` and asks its server for the picture. Only Help, the CV comparison and the
+  preparation use a `Text` with `StyledText`, and each value from outside in it is escaped (`win.escapeHtml`, or
+  `html.escape` in `compare`). tests/test_window_jobs.py checks every file, and opens a posting that holds pictures. Every mail
   connection uses `email_client.tls_context`; every Claude call has `llm.CALL_TIMEOUT`. A timeout ends a scan, a
   scoring run or a writing run (`llm.STOPS_A_RUN`); the work done is saved first. So does a signed-out Claude
   (`llm.SignedOut`, from the program's error, or from its notice when the whole answer opens with it and is at most

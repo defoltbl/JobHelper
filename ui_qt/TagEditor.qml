@@ -42,7 +42,7 @@ ColumnLayout {
                 onTextEdited: te.err = ""
                 onAccepted: if (te.add(text)) text = "" }
             SmallButton { text: "+ Add"; primaryStyle: true; onClicked: { if (te.add(teField.text)) teField.text = ""; } } } }
-    Text { visible: te.err !== ""; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.topMargin: 2
+    PlainText { visible: te.err !== ""; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.topMargin: 2
         wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true; text: te.err }
     Flow { id: teFlow
         Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.bottomMargin: 12

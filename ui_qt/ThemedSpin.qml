@@ -31,7 +31,7 @@ SpinBox {
         visible: sp.note !== ""; z: 50
         x: sp.width - width; y: sp.height + 4; width: noteText.implicitWidth + 16; height: noteText.implicitHeight + 10
         radius: 7; color: sp.noteBad ? theme.critbg : theme.surface2; border.width: 1; border.color: sp.noteBad ? theme.crit : theme.steel
-        Text { id: noteText; objectName: "spinNote"; anchors.centerIn: parent; text: sp.note; color: theme.ink; font.pixelSize: 11; font.bold: sp.noteBad }
+        PlainText { id: noteText; objectName: "spinNote"; anchors.centerIn: parent; text: sp.note; color: theme.ink; font.pixelSize: 11; font.bold: sp.noteBad }
     }
     contentItem: TextInput {
         id: spIn
@@ -66,13 +66,13 @@ SpinBox {
     down.indicator: Rectangle {
         x: 1; y: 1; width: 34; height: sp.height - 2
         radius: 7; color: sp.down.pressed ? theme.inset : (sp.down.hovered ? theme.surface2 : "transparent")
-        Text { anchors.centerIn: parent; text: "−"; color: theme.ink; font.pixelSize: 16 }
+        PlainText { anchors.centerIn: parent; text: "−"; color: theme.ink; font.pixelSize: 16 }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
     up.indicator: Rectangle {
         x: sp.width - 35; y: 1; width: 34; height: sp.height - 2
         radius: 7; color: sp.up.pressed ? theme.inset : (sp.up.hovered ? theme.surface2 : "transparent")
-        Text { anchors.centerIn: parent; text: "+"; color: theme.ink; font.pixelSize: 15 }
+        PlainText { anchors.centerIn: parent; text: "+"; color: theme.ink; font.pixelSize: 15 }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
 }

@@ -348,7 +348,7 @@ Dialog {
                                 background: Rectangle { radius: 7; color: theme.surface; border.width: 1
                                     border.color: optDialog.cityErr !== "" ? theme.crit : (cityCombo.activeFocus ? theme.accent : theme.line) } } }
                         // one red line per fault: this one goes while the footer says the same
-                        Text { objectName: "cityErrLine"; visible: optDialog.cityErr !== "" && optDialog.optErr !== optDialog.cityErr
+                        PlainText { objectName: "cityErrLine"; visible: optDialog.cityErr !== "" && optDialog.optErr !== optDialog.cityErr
                             text: optDialog.cityErr; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11
                             Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12 }
                         Sep {}
@@ -380,14 +380,14 @@ Dialog {
                                         border.width: 1; border.color: picked ? win.clearOf(theme.line) : theme.line
                                         Behavior on color { ColorAnimation { duration: 140 } }
                                         // "In my country" names the country when the window knows it
-                                        Text { id: rwT; anchors.centerIn: parent
+                                        PlainText { id: rwT; anchors.centerIn: parent
                                             text: (parent.picked ? "✓ " : "") + (modelData.key === "country" && optDialog.homeName !== ""
                                                                                   ? "In " + optDialog.homeName : modelData.name)
                                             font.pixelSize: 12; font.bold: parent.picked; color: parent.picked ? theme.accentInk : theme.soft }
                                         MouseArea { id: rwMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: optDialog.remoteWhere = modelData.key } } } }
                             // a job tied to one country is kept, in both choices, only for yours and the ones added here
-                            Text { objectName: "remoteNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                            PlainText { objectName: "remoteNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                 text: (optDialog.remoteWhere === "world"
                                        ? "Kept: remote jobs open to anyone, or to any part of the world (APAC, Americas). "
                                        : "Kept: remote jobs open to anyone, to your country, or to a part of the world it is in. ")
@@ -399,9 +399,9 @@ Dialog {
                                     Rectangle { objectName: "remoteCountry_" + modelData
                                         height: 26; radius: 13; width: rcT.implicitWidth + rcX.implicitWidth + 28
                                         color: theme.inset; border.width: 1; border.color: theme.line
-                                        Text { id: rcT; anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                        PlainText { id: rcT; anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
                                             text: optDialog.countryName(modelData); color: theme.ink; font.pixelSize: 12 }
-                                        Text { id: rcX; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                        PlainText { id: rcX; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                             text: "✕"; color: rcMa.containsMouse ? theme.crit : theme.faint; font.pixelSize: 10
                                             MouseArea { id: rcMa; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor; onClicked: optDialog.dropRemote(modelData) } } } }
@@ -420,11 +420,11 @@ Dialog {
                                         color: picked ? theme.accent : (scMa.containsMouse ? theme.surface2 : theme.inset)
                                         border.width: 1; border.color: picked ? win.clearOf(theme.line) : theme.line
                                         Behavior on color { ColorAnimation { duration: 140 } }
-                                        Text { id: scT; anchors.centerIn: parent; text: (parent.picked ? "✓ " : "") + modelData.name
+                                        PlainText { id: scT; anchors.centerIn: parent; text: (parent.picked ? "✓ " : "") + modelData.name
                                             font.pixelSize: 12; font.bold: parent.picked; color: parent.picked ? theme.accentInk : theme.soft }
                                         MouseArea { id: scMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: { optDialog.toggleSource(modelData.key); optDialog.recheck(); } } } } }
-                            Text { id: sourcesErr; objectName: "sourcesErr"; visible: optDialog.pickedSources.length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                            PlainText { id: sourcesErr; objectName: "sourcesErr"; visible: optDialog.pickedSources.length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap
                                 color: theme.crit; font.pixelSize: 11; font.bold: true; text: "Choose at least one job source." } }
                         Sep {}
                         // search roles: autocomplete field + add, chips below
@@ -436,7 +436,7 @@ Dialog {
                                     onAdd: function (v) { if (optDialog.addRole(v)) roleField.text = ""; } }
                                 SmallButton { text: "+ Add"; primaryStyle: true
                                     onClicked: { if (optDialog.addRole(roleField.text)) roleField.text = ""; } } } }
-                        Text { visible: optDialog.roleErr !== ""; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.topMargin: 2
+                        PlainText { visible: optDialog.roleErr !== ""; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.topMargin: 2
                             wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true; text: optDialog.roleErr }
                         // chips
                         Flow { id: rolesFlow
@@ -464,7 +464,7 @@ Dialog {
                         ColumnLayout { id: fieldsBox; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.bottomMargin: 12; spacing: 8
                             property var read: { var n = wantedTags.tagCount; return optDialog.visible && bridge ? bridge.professionFields(wantedTags.all()) : ({ fields: [], all: [] }); }
                             readonly property bool byHand: optDialog.pickedFields.length > 0
-                            Text { objectName: "fieldsNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                            PlainText { objectName: "fieldsNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                 text: { var f = fieldsBox.read;
                                         var tail = " A title that is plainly another profession is skipped before scoring, at no cost to your Claude limit; you can still send it to scoring from the list.";
                                         if (fieldsBox.byHand) return "Your profession, as you picked it: " + optDialog.pickedFields.join(", ") + "." + tail;
@@ -481,7 +481,7 @@ Dialog {
                                         color: picked ? theme.accent : (fcMa.containsMouse ? theme.surface2 : theme.inset)
                                         border.width: 1; border.color: picked ? win.clearOf(theme.line) : readOn ? theme.accent : theme.line
                                         Behavior on color { ColorAnimation { duration: 140 } }
-                                        Text { id: fcT; anchors.centerIn: parent; text: modelData; font.pixelSize: 11; font.bold: parent.picked || parent.readOn
+                                        PlainText { id: fcT; anchors.centerIn: parent; text: modelData; font.pixelSize: 11; font.bold: parent.picked || parent.readOn
                                             color: parent.picked ? theme.accentInk : parent.readOn ? theme.accent : theme.soft }
                                         MouseArea { id: fcMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: optDialog.toggleField(modelData, fieldsBox.read.all) } } }
@@ -523,8 +523,8 @@ Dialog {
                         // header
                         Item { Layout.fillWidth: true; implicitHeight: 42
                             ColumnLayout { anchors.left: parent.left; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 1
-                                Text { text: "Pull roles straight from companies' career sites"; color: theme.ink; font.pixelSize: 13 }
-                                Text { text: "token = the slug in the career URL (e.g. boards.greenhouse.io/gitlab → gitlab)"; color: theme.faint; font.pixelSize: 11 } } }
+                                PlainText { text: "Pull roles straight from companies' career sites"; color: theme.ink; font.pixelSize: 13 }
+                                PlainText { text: "token = the slug in the career URL (e.g. boards.greenhouse.io/gitlab → gitlab)"; color: theme.faint; font.pixelSize: 11 } } }
                         Sep {}
                         // existing companies
                         Repeater { model: companiesModel
@@ -534,21 +534,21 @@ Dialog {
                                     RowLayout { id: coLine; objectName: "companyLine"; spacing: 8
                                         anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: parent.right; anchors.rightMargin: 40
                                         anchors.verticalCenter: parent.verticalCenter
-                                        Text { objectName: "companyName"; text: model.name; color: theme.ink; font.pixelSize: 13; font.bold: true
+                                        PlainText { objectName: "companyName"; text: model.name; color: theme.ink; font.pixelSize: 13; font.bold: true
                                             Layout.fillWidth: true; wrapMode: Text.Wrap }
                                         Rectangle { radius: 9; color: theme.inset; implicitHeight: Math.max(18, atp.implicitHeight + 6)
                                             implicitWidth: Math.min(atpWide.implicitWidth + 14, 220)
-                                            Text { id: atpWide; visible: false; text: atp.text; font.pixelSize: 10 }      // how wide it would be on one line
-                                            Text { id: atp; anchors.centerIn: parent; width: parent.width - 14; horizontalAlignment: Text.AlignHCenter
+                                            PlainText { id: atpWide; visible: false; text: atp.text; font.pixelSize: 10 }      // how wide it would be on one line
+                                            PlainText { id: atp; anchors.centerIn: parent; width: parent.width - 14; horizontalAlignment: Text.AlignHCenter
                                                 wrapMode: Text.WrapAnywhere; text: model.ats + " / " + model.token; color: theme.soft; font.pixelSize: 10 } } }
-                                    Text { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                                    PlainText { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                                         text: "✕"; color: theme.faint; font.pixelSize: 13
                                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                                         MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: companiesModel.remove(index) } } }
                                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.leftMargin: 14; color: theme.line; opacity: 0.6 }
                             }
                         }
-                        Text { visible: companiesModel.count === 0; Layout.fillWidth: true; Layout.margins: 12
+                        PlainText { visible: companiesModel.count === 0; Layout.fillWidth: true; Layout.margins: 12
                             text: "No companies yet. Add one below."; color: theme.faint; font.pixelSize: 12 }
                         // add form
                         RowLayout { Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.topMargin: 12; spacing: 6
@@ -571,7 +571,7 @@ Dialog {
                             SmallButton { text: "+ Add"; primaryStyle: true
                                 onClicked: { if (optDialog.addCompany(coName.text, coAts.currentText, coToken.text)) { coName.text = ""; coToken.text = ""; } } }
                         }
-                        Text { visible: optDialog.coErr !== ""; Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.bottomMargin: 10
+                        PlainText { visible: optDialog.coErr !== ""; Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.bottomMargin: 10
                             wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true; text: optDialog.coErr }
                         Item { visible: optDialog.coErr === ""; Layout.preferredHeight: 10 }
                     }
@@ -626,14 +626,14 @@ Dialog {
                                     onClicked: { var r = bridge.testNotification(); optDialog.notifyNote = (r && r.msg) || "";
                                                  optDialog.notifyBad = !(r && r.ok); optDialog.notifyPermission = bridge.notificationPermission(); } }
                                 ThemedSwitch { id: notifySw; objectName: "notifySw" } } }
-                        Text { objectName: "notifyNote"; visible: optDialog.notifyNote !== "" && !(notifySw.checked && optDialog.notifyPermission === "off")
+                        PlainText { objectName: "notifyNote"; visible: optDialog.notifyNote !== "" && !(notifySw.checked && optDialog.notifyPermission === "off")
                             Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.bottomMargin: 8; wrapMode: Text.WordWrap
                             font.pixelSize: 11; font.bold: optDialog.notifyBad; color: optDialog.notifyBad ? theme.crit : theme.good
                             text: optDialog.notifyNote }
                         // macOS decides whether they are shown: say so in red when it has them turned off
                         RowLayout { objectName: "notifyOffRow"; visible: notifySw.checked && optDialog.notifyPermission === "off"
                             Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.bottomMargin: 10; spacing: 8
-                            Text { objectName: "notifyOff"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit
+                            PlainText { objectName: "notifyOff"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit
                                 font.pixelSize: 11; font.bold: true
                                 text: "macOS does not show JobHelper's notifications. Turn them on in System Settings → Notifications → JobHelper." }
                             SmallButton { objectName: "notifySettings"; text: "Open System Settings"
@@ -654,7 +654,7 @@ Dialog {
                                     onClicked: optDialog.tidyShelf() }
                                 SmallButton { objectName: "tidyCancel"; visible: optDialog.confirmTidy; text: "Cancel"
                                     onClicked: { optDialog.confirmTidy = false; optDialog.shelfNote = ""; } } } }
-                        Text { objectName: "shelfNote"; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.bottomMargin: 12
+                        PlainText { objectName: "shelfNote"; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.bottomMargin: 12
                             wrapMode: Text.WordWrap; font.pixelSize: 11; font.bold: optDialog.shelfBad
                             color: optDialog.shelfBad ? theme.crit : optDialog.confirmTidy ? theme.warn : optDialog.shelfDone ? theme.good : theme.faint
                             text: optDialog.shelfNote !== "" ? optDialog.shelfNote : optDialog.shelfSummary() }
@@ -669,7 +669,7 @@ Dialog {
                                     text: optDialog.storageBusy === "check" ? "Checking…" : "Check backups"; onClicked: optDialog.storage("check", "") }
                                 SmallButton { objectName: "backupExport"; enabled: optDialog.storageBusy === ""
                                     text: optDialog.storageBusy === "export" ? "Copying…" : "Save a readable copy…"; onClicked: exportDialog.open() } } }
-                        Text { objectName: "storageNote"; visible: text !== ""
+                        PlainText { objectName: "storageNote"; visible: text !== ""
                             Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.bottomMargin: 12
                             wrapMode: Text.WordWrap; font.pixelSize: 11; font.bold: optDialog.storageBad
                             color: optDialog.storageBad ? theme.crit : theme.good; text: optDialog.storageNote }
@@ -692,7 +692,7 @@ Dialog {
                                 ThemedSpin { id: backSpin; objectName: "backSpin"; from: win.limits.look_back[0]; to: win.limits.look_back[1]; value: 90
                                     onValueChanged: optDialog.backNote = "" }
                                 SmallButton { objectName: "backScan"; text: "Scan now"; onClicked: optDialog.scanBack() } } }
-                        Text { objectName: "backNote"; visible: text !== ""
+                        PlainText { objectName: "backNote"; visible: text !== ""
                             Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12; Layout.bottomMargin: 12
                             wrapMode: Text.WordWrap; font.pixelSize: 11; font.bold: optDialog.backBad
                             color: optDialog.backBad ? theme.crit : theme.good; text: optDialog.backNote }
@@ -714,7 +714,7 @@ Dialog {
 
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         DialogFooter {
-            Text { Layout.fillWidth: true; visible: optDialog.optErr !== ""; wrapMode: Text.WordWrap
+            PlainText { Layout.fillWidth: true; visible: optDialog.optErr !== ""; wrapMode: Text.WordWrap
                 color: theme.crit; font.pixelSize: 12; font.bold: true; text: optDialog.optErr }
             Item { Layout.fillWidth: optDialog.optErr === "" }
             SmallButton { id: optCancelBtn; objectName: "optCancel"; text: optDialog.confirmClose ? "Discard changes" : "Cancel"; onClicked: optDialog.tryClose() }

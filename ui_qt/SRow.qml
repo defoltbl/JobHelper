@@ -16,8 +16,8 @@ Item {
         id: words
         anchors.left: parent.left; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter
         anchors.right: slot.left; anchors.rightMargin: 10; spacing: 1
-        Text { text: label; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
-        Text { visible: hint !== ""; text: hint; color: theme.faint; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        PlainText { text: label; color: theme.ink; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        PlainText { visible: hint !== ""; text: hint; color: theme.faint; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     }
     Item { id: slot; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
         width: childrenRect.width; height: childrenRect.height }

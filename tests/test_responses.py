@@ -55,14 +55,6 @@ def test_claudes_words_are_kept_short():
     assert (len(result["summary"]), len(result["company"]), len(result["next_step"])) == (most["summary"], most["company"], most["next_step"])
 
 
-def test_the_reply_window_shows_a_mail_and_claudes_words_as_plain_text():
-    """A mail and Claude's words about it are never read as markup: an <img> could load from a sender's server and tell
-    them the mailbox was read. (The job window is a later step.)"""
-    reply = (Path(__file__).resolve().parent.parent / "ui_qt" / "ResponseDialog.qml").read_text(encoding="utf-8")
-    shown = re.findall(r"\b(Text|TextEdit|Label)\s*\{(\s*textFormat:\s*\w+\.PlainText;)?", reply)
-    assert shown and all(plain for _, plain in shown), "every text in the reply window"
-
-
 def test_db_upsert_and_dedupe(isolate_data):
     rec = {"msg_id": "<a@x>", "company": "Acme", "stage": "rejection",
            "rejection_category": "experience_insufficient"}

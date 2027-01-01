@@ -486,7 +486,7 @@ def test_jobs_that_could_not_be_put_back_are_listed_one_by_one(ui, monkeypatch):
         ui.js("tableDialog.putBack()")
         assert ui.js("tableDialog.staleFailed.length") == 0 and failed.property("visible") is False and (config.LETTERS_DIR / "L_one.docx").read_bytes() == b"x"
         source = qml_source().split('objectName: "staleFailed"')[1][:260]
-        assert "textFormat: Text.PlainText" in qml_source().split('objectName: "staleFailed"')[0][-120:] + source and "wrapMode: Text.WordWrap" in source
+        assert "PlainText {" in qml_source().split('objectName: "staleFailed"')[0][-60:] and "wrapMode: Text.WordWrap" in source
         ui.js("tableDialog.close()")
         _until_closed(ui, "tableDialog")
         assert ui.js("tableDialog.staleFailed.length") == 0

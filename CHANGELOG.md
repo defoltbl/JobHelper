@@ -5,6 +5,10 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
+## Unreleased
+
+- **Every window:** the words of a posting, a reply or Claude are shown as plain text. Before, a hidden picture in a posting was loaded from the internet when you opened the job or its list, and that could tell the sender that you read it.
+
 ## 1.6.1 – 1 January 2027
 
 - **Form assistant:** a page with two forms can use one internal name for the radio buttons of both. The assistant read them as one question, the one of the first form. So a private choice in the second form could go to Claude when you asked to check the form. Each form is now read on its own. When the first question is private, the second is left to you too.

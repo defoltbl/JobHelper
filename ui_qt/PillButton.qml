@@ -51,7 +51,7 @@ Button {
                 visible: pb.glyph === "help"; width: 16; height: 16; radius: 8
                 anchors.verticalCenter: parent.verticalCenter
                 color: "transparent"; border.color: pb.fg; border.width: 1.6
-                Text { anchors.centerIn: parent; text: "?"; color: pb.fg; font.pixelSize: 11; font.bold: true }
+                PlainText { anchors.centerIn: parent; text: "?"; color: pb.fg; font.pixelSize: 11; font.bold: true }
             }
             Item {                           // gear icon: a ring with eight teeth
                 visible: pb.glyph === "gear"; width: 16; height: 16
@@ -73,7 +73,7 @@ Button {
                         startX: 1.5; startY: 15.2
                         PathQuad { x: 14.5; y: 15.2; controlX: 8; controlY: 5.5 } } }
             }
-            Text { text: pb.text; font: pb.font; color: pb.fg; anchors.verticalCenter: parent.verticalCenter }
+            PlainText { text: pb.text; font: pb.font; color: pb.fg; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 }

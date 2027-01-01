@@ -31,9 +31,9 @@ Rectangle {
             implicitHeight: hbRow.implicitHeight + 16
             RowLayout { id: hbRow; x: 12; y: 8; width: parent.width - 24; spacing: 10
                 ColumnLayout { Layout.fillWidth: true; spacing: 4
-                    Text { objectName: "healthText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12
+                    PlainText { objectName: "healthText"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 12
                         text: healthBanner.fixed ? win.healthNote : (win.healthData.message || "") }
-                    Text { objectName: "healthNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.healthNoteOk ? theme.good : theme.crit
+                    PlainText { objectName: "healthNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.healthNoteOk ? theme.good : theme.crit
                         font.pixelSize: 12; visible: !healthBanner.fixed && win.healthNote !== ""; text: win.healthNote }
                 }
                 SmallButton { objectName: "healthFix"; visible: !healthBanner.fixed && (win.healthData.action_label || "") !== ""
@@ -44,11 +44,11 @@ Rectangle {
         }
         RowLayout {
             Layout.fillWidth: true; spacing: 10
-            Text { text: "Assembly line"; color: theme.ink; font.pixelSize: 17; font.bold: true }
+            PlainText { text: "Assembly line"; color: theme.ink; font.pixelSize: 17; font.bold: true }
             Rectangle {
                 visible: connData.paid_api === true
                 radius: 999; color: theme.critbg; implicitHeight: 24; implicitWidth: paidTxt.width + 18
-                Text { id: paidTxt; anchors.centerIn: parent; text: "Paid API key set"; color: theme.crit; font.pixelSize: 11; font.bold: true }
+                PlainText { id: paidTxt; anchors.centerIn: parent; text: "Paid API key set"; color: theme.crit; font.pixelSize: 11; font.bold: true }
             }
             Item { Layout.fillWidth: true }
             // paused on Claude's limit: Resume replaces Stop. Grey (with the reason on
@@ -72,7 +72,7 @@ Rectangle {
                 Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 readonly property string text: "▶ Resume"
                 Row { id: resumeRow; anchors.centerIn: parent; spacing: 6
-                    Text { text: resumeBtn.text; font.pixelSize: 13; font.bold: true
+                    PlainText { text: resumeBtn.text; font.pixelSize: 13; font.bold: true
                         color: win.canResume ? "#ffffff" : theme.faint } }
                 MouseArea { id: resumeMa; anchors.fill: parent; hoverEnabled: true
                     cursorShape: win.canResume ? Qt.PointingHandCursor : Qt.ForbiddenCursor
@@ -82,7 +82,7 @@ Rectangle {
                     visible: resumeMa.containsMouse; delay: 120; timeout: -1
                     y: resumeBtn.height + 8; x: Math.round((resumeBtn.width - width) / 2)
                     text: win.limitWhy
-                    contentItem: Text { text: resumeTip.text; color: theme.ink; font.pixelSize: 12; wrapMode: Text.WordWrap
+                    contentItem: PlainText { text: resumeTip.text; color: theme.ink; font.pixelSize: 12; wrapMode: Text.WordWrap
                         width: Math.min(300, implicitWidth) }
                     background: Rectangle { radius: 9; color: theme.surface2
                         border.width: 1; border.color: win.canResume ? theme.a1 : theme.warn }
@@ -97,7 +97,7 @@ Rectangle {
             PillButton { text: "Scan email"; glyph: "mail"; tint: theme.a1; enabled: !win.appRunning; onClicked: win.startScan() }
             Rectangle {
                 implicitWidth: 34; implicitHeight: 34; radius: 9; color: theme.surface2; border.color: theme.line; border.width: 1
-                Text { anchors.centerIn: parent; text: win.dark ? "☀" : "☾"; color: theme.soft; font.pixelSize: 15 }
+                PlainText { anchors.centerIn: parent; text: win.dark ? "☀" : "☾"; color: theme.soft; font.pixelSize: 15 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.dark = !win.dark }
             }
         }
@@ -226,7 +226,7 @@ Rectangle {
                             SequentialAnimation on opacity { running: statusBar.busy; loops: Animation.Infinite
                                 NumberAnimation { to: 0.3; duration: 600 } NumberAnimation { to: 1; duration: 600 }
                                 onStopped: pillDot.opacity = 1 } }
-                        Text { color: statusBar.tone; font.pixelSize: 11; font.bold: true
+                        PlainText { color: statusBar.tone; font.pixelSize: 11; font.bold: true
                             text: win.runResult === "ok" ? "Done" : win.runResult === "error" ? "Stopped"
                                 : win.paused ? (win.canResume ? "Paused · ready to resume" : "Paused · limit reached")
                                 : !statusBar.busy ? "Idle"
@@ -237,13 +237,13 @@ Rectangle {
                                     : win.agentInfo[win.stageKey].name }
                     }
                 }
-                Text { id: tickerText; text: "Line idle. Press Run search to start the pipeline."
+                PlainText { id: tickerText; text: "Line idle. Press Run search to start the pipeline."
                     color: theme.soft; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                Text { visible: statusBar.showBar && (win.runMode === "search" || win.runProgress > 0)
+                PlainText { visible: statusBar.showBar && (win.runMode === "search" || win.runProgress > 0)
                     text: Math.round(win.runProgress * 100) + "%"
                     color: statusBar.tone; font.pixelSize: 12; font.bold: true
                     horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 34 }
-                Text { id: clock; color: theme.faint; font.pixelSize: 11
+                PlainText { id: clock; color: theme.faint; font.pixelSize: 11
                     property string now: ""
                     text: statusBar.showBar ? win.fmtElapsed(win.elapsed) : now
                     Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true

@@ -2,7 +2,7 @@
 // (#70). The limit is the field's own maximumLength, which comes from the back end (win.limits).
 import QtQuick
 
-Text {
+PlainText {
     property var field: null
     property string name: ""
     readonly property int most: field ? field.maximumLength : 0

@@ -115,7 +115,7 @@ Item {
         readonly property real dim: root.active ? 1 : 0.45
 
         // done: check mark
-        Text { anchors.centerIn: parent; visible: root.done && !root.active
+        PlainText { anchors.centerIn: parent; visible: root.done && !root.active
             text: "✓"; color: root.goodC; font.pixelSize: 16; font.bold: true }
 
         Item {
@@ -336,15 +336,15 @@ Item {
         Column {
             id: tcol
             anchors.centerIn: parent; spacing: 2
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.title
+            PlainText { anchors.horizontalCenter: parent.horizontalCenter; text: root.title
                 color: root.theme.ink; font.bold: true; font.pixelSize: 15 }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.role
+            PlainText { anchors.horizontalCenter: parent.horizontalCenter; text: root.role
                 color: root.theme.soft; font.pixelSize: 13 }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.agent
+            PlainText { anchors.horizontalCenter: parent.horizontalCenter; text: root.agent
                 color: root.theme.faint; font.pixelSize: 10; font.letterSpacing: 1.2 }
             Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 5; topPadding: 2
                 Rectangle { width: 7; height: 7; radius: 3.5; color: root.stateColor; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: root.stateText + (root.count !== "" ? " · " + root.count : "")
+                PlainText { text: root.stateText + (root.count !== "" ? " · " + root.count : "")
                     color: root.stateColor; font.pixelSize: 13; font.bold: true }
             }
         }

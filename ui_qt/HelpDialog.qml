@@ -104,7 +104,7 @@ Dialog {
                         height: 26; radius: 13; width: htT.implicitWidth + 22
                         color: on ? theme.accent : (htMa.containsMouse ? theme.inset : "transparent")
                         border.width: 1; border.color: on ? "transparent" : theme.line
-                        Text { id: htT; anchors.centerIn: parent; text: modelData[1]; font.pixelSize: 12; font.bold: parent.on
+                        PlainText { id: htT; anchors.centerIn: parent; text: modelData[1]; font.pixelSize: 12; font.bold: parent.on
                             color: parent.on ? theme.accentInk : theme.soft }
                         MouseArea { id: htMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: helpDialog.tab = modelData[0] } } } }
@@ -120,7 +120,7 @@ Dialog {
             ColumnLayout {
                 id: helpCol
                 x: 16; y: 14; width: helpFlick.width - 32; spacing: 12
-                Text { visible: helpDialog.tab === "new" && helpDialog.changes.length === 0; Layout.fillWidth: true
+                PlainText { visible: helpDialog.tab === "new" && helpDialog.changes.length === 0; Layout.fillWidth: true
                     wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 13
                     text: "The list of changes (CHANGELOG.md in the app's folder) could not be read." }
                 Repeater {
@@ -128,30 +128,30 @@ Dialog {
                     DetailCard { heading: modelData.date
                         Repeater { model: modelData.items
                             RowLayout { Layout.fillWidth: true; spacing: 8
-                                Text { text: "•"; color: theme.accent; font.pixelSize: 13; Layout.alignment: Qt.AlignTop }
+                                PlainText { text: "•"; color: theme.accent; font.pixelSize: 13; Layout.alignment: Qt.AlignTop }
                                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.3
                                     textFormat: Text.StyledText; text: modelData } } } }
                 }
                 DetailCard { heading: "What the app has asked Claude so far"; objectName: "usageCard"; visible: helpDialog.tab === "use"
-                    Text { objectName: "usageTotal"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.3
+                    PlainText { objectName: "usageTotal"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.3
                         text: (helpDialog.used.calls || 0) === 0 ? "Nothing yet. The numbers appear after the first search."
                               : (helpDialog.used.calls + " questions in all. Through the paid API the same work would have cost about $"
                                  + Number(helpDialog.used.cost || 0).toFixed(2) + ". You paid for your subscription only.") }
                     Repeater { model: helpDialog.used.kinds || []
                         RowLayout { Layout.fillWidth: true; spacing: 8
-                            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; text: modelData.name }
-                            Text { color: theme.soft; font.pixelSize: 12; text: modelData.calls + (modelData.calls === 1 ? " question" : " questions") }
-                            Text { color: theme.ink; font.pixelSize: 12; font.bold: true; horizontalAlignment: Text.AlignRight
+                            PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; text: modelData.name }
+                            PlainText { color: theme.soft; font.pixelSize: 12; text: modelData.calls + (modelData.calls === 1 ? " question" : " questions") }
+                            PlainText { color: theme.ink; font.pixelSize: 12; font.bold: true; horizontalAlignment: Text.AlignRight
                                 Layout.preferredWidth: 64; text: "≈ $" + Number(modelData.cost).toFixed(2) } } } }
                 DetailCard { heading: "Problems the app carried on after"; objectName: "logCard"; visible: helpDialog.tab === "use"
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12; lineHeight: 1.3
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12; lineHeight: 1.3
                         text: (helpDialog.log.total || 0) === 0 ? "Nothing has gone wrong so far."
                               : "When something small fails (a sound, a folder that does not open, one posting that cannot be read), the app notes it here and carries on. "
                                 + "The newest are first" + (helpDialog.log.total > (helpDialog.log.lines || []).length ? ", " + helpDialog.log.lines.length + " of " + helpDialog.log.total + " shown." : ".") }
                     Repeater { model: helpDialog.log.lines || []
-                        Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 11; font.family: "Menlo"; text: modelData } }
+                        PlainText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 11; font.family: "Menlo"; text: modelData } }
                     RowLayout { Layout.fillWidth: true; spacing: 8; visible: (helpDialog.log.total || 0) > 0
-                        Text { objectName: "logNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true; text: helpDialog.logNote }
+                        PlainText { objectName: "logNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true; text: helpDialog.logNote }
                         SmallButton { objectName: "logShow"; text: "Show the file in Finder"
                             onClicked: { var r = bridge.showTroubleLog(); helpDialog.logNote = (r && r.ok) ? "" : ((r && r.msg) || "The file could not be shown."); } } } }
                 Repeater {

@@ -1070,12 +1070,6 @@ def test_the_preparation_can_be_edited_and_wrong_steps_are_explained(ui, monkeyp
 
 def test_a_preparation_is_shown_as_plain_text(ui):
     """A question, a tool or a project can hold words of the posting: an <img> in one was drawn, and asked its server."""
-    for name in ("PrepEditDialog.qml", "PrepDialog.qml"):
-        source = (ROOT / "ui_qt" / name).read_text(encoding="utf-8")
-        texts = re.findall(r"(?<![A-Za-z])Text\s*\{([^{}]*)", source)
-        assert texts and all("textFormat: Text.PlainText" in said or "textFormat: Text.StyledText" in said for said in texts), name
-        for styled in source.split("textFormat: Text.StyledText")[1:]:          # with bold names: each word of Claude goes through escapeHtml
-            assert not re.search(r"\+\s*modelData", styled.split("} }")[0]), name
     tool = 'Python <img src="http://127.0.0.1:9/x.png">'
     prep = {"questions": [{"audience": "hr", "kind": "about you", "question": "Tell me about yourself.", "why": "", "answer": "I am a developer."}],
             "projects": [{"name": "Shop", "what": "A shop.", "tech": [{"tool": tool, "about": "", "use": "It ran the shop.", "why": ""}]}]}
@@ -1098,6 +1092,92 @@ def test_a_preparation_is_shown_as_plain_text(ui):
     ui.js("prepEditDialog.tryClose()")
     _until_closed(ui, "prepEditDialog")
     ui.bridge._api.editor.change("app", lambda jobs, j: j.update(interview_prep={}), render=False)
+    assert ui.warnings == []
+
+
+def _own_block(rest: str) -> str:
+    """What stands in a QML part, from after its "{" to its own "}"."""
+    depth = 1
+    for at, sign in enumerate(rest):
+        depth += (sign == "{") - (sign == "}")
+        if depth == 0:
+            return rest[:at]
+    return rest
+
+
+def test_every_text_of_the_window_is_plain():
+    """Words of a posting, a mail or Claude are never read as formatting. Only three windows format text: their own words
+    (Help), or words that are escaped one by one (the preparation) or in `compare` (the CV comparison)."""
+    styled = {}
+    for path in sorted((ROOT / "ui_qt").glob("*.qml")):
+        source = re.sub(r"^\s*//.*$", "", path.read_text(encoding="utf-8"), flags=re.MULTILINE)
+        assert not re.search(r"\bLabel\s*\{|RichText|MarkdownText|AutoText", source), path.name
+        found = re.split(r"(?<![A-Za-z.])Text\s*\{", source)[1:]
+        if path.name == "PlainText.qml":
+            assert [part.strip() for part in found] == ["textFormat: Text.PlainText }"]
+        elif found:
+            assert all("textFormat: Text.StyledText" in part for part in found), path.name
+            styled[path.name] = len(found)
+        # a button or a menu line of Qt draws its words in a text of its own, which guesses the format
+        for control in re.split(r"\b(?:Button|ItemDelegate|ToolTip|CheckBox|RadioButton|MenuItem)\s*\{", source)[1:]:
+            assert "contentItem: " in _own_block(control), path.name
+        assert "ToolTip.text" not in source, f"{path.name}: use a ToolTip with a text of its own"
+        assert path.name == "ThemedCombo.qml" or not re.search(r"\bComboBox\s*\{", source), f"{path.name}: use ThemedCombo"
+    assert styled == {"CompareDialog.qml": 2, "HelpDialog.qml": 2, "PrepDialog.qml": 2}
+    for part in (ROOT / "ui_qt" / "PrepDialog.qml").read_text(encoding="utf-8").split("textFormat: Text.StyledText")[1:]:
+        assert not re.search(r"\+\s*modelData", part.split("} }")[0]), "each word of Claude goes through escapeHtml"
+
+
+def test_a_picture_in_a_posting_is_never_fetched(ui):
+    """Showing a posting asked the server of an <img> in its words, which told the sender that it was opened."""
+    import base64
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    asked = []
+    dot = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+
+    class Server(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Type", "image/gif")
+            self.send_header("Content-Length", str(len(dot)))
+            self.end_headers()
+            self.wfile.write(dot)
+
+        def log_message(self, *args):
+            pass
+    server = HTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def picture(name):
+        return f'{name} <img src="http://127.0.0.1:{server.server_port}/{name}">'
+    job = store.new_job(id="img", status="letter_ready", match_score=70, match_tier="strong",
+                        **{key: picture(key) for key in ("title", "company", "location", "salary", "description", "match_reason", "notes")})
+    try:
+        ui.bridge._api.editor.change("app", lambda jobs, j: jobs.append(job), render=False)
+        ui.js('openView("new")')
+        _until_open(ui, "tableDialog")
+        assert ui.js("tableDialog.allRows.some(function (row) { return row.primary.indexOf('/title') > 0; })") is True      # it is in the list
+        ui.js("tableDialog.close()")
+        _until_closed(ui, "tableDialog")
+        _open_job(ui, "img")
+        assert picture("title") in ui.js("detailDialog.job.title")
+        # a text with no format, in the same window: once its picture is asked for, those drawn before it would be too
+        ui.js("""Qt.createQmlObject('import QtQuick; Text { objectName: "guess" }', win.contentItem)""")
+        ui.win.findChild(QObject, "guess").setProperty("text", picture("control"))
+        _until_true(ui, lambda: "/control" in asked)
+        assert asked == ["/control"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        guess = ui.win.findChild(QObject, "guess")
+        if guess is not None:
+            guess.deleteLater()
+        ui.js("detailDialog.close()")
+        _until_closed(ui, "detailDialog")
+        ui.bridge._api.editor.change("app", lambda jobs, j: jobs.__setitem__(slice(None), [one for one in jobs if one["id"] != "img"]), render=False)
+        ui.js("win.reloadAll()")
     assert ui.warnings == []
 
 

@@ -15,7 +15,7 @@ Rectangle {
     Rectangle { anchors.right: parent.right; height: parent.height; width: 1; color: theme.line }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 16; spacing: 6
-        Text { text: "VIEWS"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
+        PlainText { text: "VIEWS"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
         Repeater {
             model: [
                 { k: "new", label: "New Jobs", dot: theme.a2 },
@@ -33,13 +33,13 @@ Rectangle {
                     anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 11; spacing: 10
                     Rectangle { implicitWidth: 9; implicitHeight: 9; radius: 3; color: modelData.dot }
                     ColumnLayout { id: navCol; Layout.fillWidth: true; spacing: 0
-                        Text { text: modelData.label; color: theme.ink; font.pixelSize: 14
+                        PlainText { text: modelData.label; color: theme.ink; font.pixelSize: 14
                             Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Text { visible: modelData.k === "app" && (countsData.duplicates || 0) > 0
+                        PlainText { visible: modelData.k === "app" && (countsData.duplicates || 0) > 0
                             text: (countsData.duplicates || 0) + ((countsData.duplicates || 0) === 1 ? " possible duplicate" : " possible duplicates")
                             color: theme.steel; font.pixelSize: 10; font.bold: true
                             Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Text { visible: modelData.k === "app" && (countsData.followups || 0) > 0
+                        PlainText { visible: modelData.k === "app" && (countsData.followups || 0) > 0
                             text: (countsData.followups || 0) + " to follow up"
                             color: theme.warn; font.pixelSize: 10; font.bold: true
                             Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -48,7 +48,7 @@ Rectangle {
                     Rectangle {
                         visible: modelData.k !== "ana" && modelData.k !== "ins"; anchors.centerIn: parent
                         radius: 999; color: theme.inset; height: 20; width: Math.max(30, ctTxt.width + 16)
-                        Text { id: ctTxt; anchors.centerIn: parent; font.pixelSize: 12; font.bold: true; color: theme.soft
+                        PlainText { id: ctTxt; anchors.centerIn: parent; font.pixelSize: 12; font.bold: true; color: theme.soft
                             text: modelData.k === "new" ? (countsData.leads !== undefined ? countsData.leads : theme.noValue)
                                 : modelData.k === "app" ? (countsData.applications !== undefined ? countsData.applications : theme.noValue)
                                 : (countsData.responses !== undefined ? countsData.responses : theme.noValue) }
@@ -72,7 +72,7 @@ Rectangle {
             }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line; Layout.topMargin: 8; Layout.bottomMargin: 8 }
-        Text { text: "ACCOUNT"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
+        PlainText { text: "ACCOUNT"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
         Rectangle {
             id: chip; objectName: "accountChip"
             readonly property bool allOk: connData.claude === true && (connData.cv || "") !== "" && connData.paid_api !== true
@@ -93,18 +93,18 @@ Rectangle {
                     Rectangle { anchors.fill: parent; radius: 17
                         gradient: Gradient { GradientStop { position: 0; color: theme.accent }
                                              GradientStop { position: 1; color: Qt.darker(theme.accent, 1.35) } }
-                        Text { anchors.centerIn: parent; color: theme.accentInk; font.pixelSize: 15; font.bold: true
+                        PlainText { anchors.centerIn: parent; color: theme.accentInk; font.pixelSize: 15; font.bold: true
                             text: connData.claude === true && connData.claude_email ? connData.claude_email.charAt(0).toUpperCase() : "?" } }
                     Rectangle { objectName: "accountDot"; width: 12; height: 12; radius: 6; x: 24; y: 24
                         color: !win.connChecked ? theme.steel : (chip.allOk ? theme.good : chip.unsureOnly ? theme.warn : theme.crit)
                         border.color: theme.surface; border.width: 2 }
                 }
                 ColumnLayout { id: chipCol; Layout.fillWidth: true; spacing: 0
-                    Text { objectName: "accountName"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true
+                    PlainText { objectName: "accountName"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 12; font.bold: true
                         text: !win.connChecked ? "Checking…"
                             : connData.claude === true ? (connData.claude_email || "Claude account")
                             : connData.claude_unsure === true ? "Sign-in not checked" : "Not signed in" }
-                    Text { objectName: "accountNote"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11
+                    PlainText { objectName: "accountNote"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11
                         color: !win.connChecked || chip.allOk ? theme.faint : (chip.unsureOnly ? theme.warn : theme.crit)
                         text: !win.connChecked ? "connections"
                             : connData.paid_api === true ? "Paid API key is set"
@@ -117,7 +117,7 @@ Rectangle {
                             : ((connData.plan ? connData.plan.charAt(0).toUpperCase() + connData.plan.slice(1) + " plan" : "Subscription")
                                + (connData.email === true ? " · email on" : " · email off")) }
                 }
-                Text { text: "›"; color: theme.soft; font.pixelSize: 18 }
+                PlainText { text: "›"; color: theme.soft; font.pixelSize: 18 }
             }
             MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: welcome.openCard() }
@@ -130,11 +130,11 @@ Rectangle {
                 Row { spacing: 5
                     Rectangle { width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
                         color: !win.connChecked ? theme.steel : (modelData.ok ? theme.good : theme.crit) }
-                    Text { text: modelData.label; color: theme.soft; font.pixelSize: 11 } }
+                    PlainText { text: modelData.label; color: theme.soft; font.pixelSize: 11 } }
             }
         }
         Item { Layout.fillHeight: true }
-        Text { text: "SEARCH"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
+        PlainText { text: "SEARCH"; color: theme.faint; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
         Flow {
             Layout.fillWidth: true; spacing: 6
             Repeater {
@@ -151,7 +151,7 @@ Rectangle {
                     color: chipHover.hovered ? theme.surface2 : theme.inset
                     border.color: chipHover.hovered ? theme.steel : theme.line; border.width: 1
                     Behavior on color { ColorAnimation { duration: 140 } }
-                    Text { id: chipTxt; anchors.centerIn: parent; text: modelData; color: theme.soft; font.pixelSize: 11 }
+                    PlainText { id: chipTxt; anchors.centerIn: parent; text: modelData; color: theme.soft; font.pixelSize: 11 }
                     HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: optDialog.open() }
                 }

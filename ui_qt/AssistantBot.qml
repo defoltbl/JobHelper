@@ -135,7 +135,7 @@ Item {
         // beside it and never higher than its own head: the line and the robots above stay in view
         x: -width - 2; y: Math.max(16, Math.min(40, root.height - height - 2)); radius: 10; z: 5
         color: root.theme.surface2; border.color: root.ag; border.width: 1
-        Text { id: bubbleText; x: 12; y: 8; width: (root.note !== "" && root.greeting ? 420 : 250) - 24; wrapMode: Text.WordWrap; text: root.shown
+        PlainText { id: bubbleText; x: 12; y: 8; width: (root.note !== "" && root.greeting ? 420 : 250) - 24; wrapMode: Text.WordWrap; text: root.shown
             color: root.theme.ink; font.pixelSize: 13; font.bold: true }
         Rectangle { width: 9; height: 9; rotation: 45; color: parent.color; border.color: root.ag; border.width: 1; x: parent.width - 5; y: parent.height / 2 - 4.5 }
         Rectangle { width: 6; height: 14; color: parent.color; x: parent.width - 7; y: parent.height / 2 - 7 }

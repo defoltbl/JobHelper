@@ -225,7 +225,7 @@ Dialog {
         DialogHeader {
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { text: "About you" }
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                     text: "The only facts about you the app states besides your CV: in letters, form answers and interview preparation." } }
             CloseButton { Layout.alignment: Qt.AlignTop; onClicked: aboutDialog.tryClose() } }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
@@ -248,7 +248,7 @@ Dialog {
                 // ── SALARY ──
                 ColumnLayout { Layout.fillWidth: true; Layout.leftMargin: 16; Layout.rightMargin: 16; spacing: 6
                     GroupTitle { text: "Salary" }
-                    Text { objectName: "usesSalary"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                    PlainText { objectName: "usesSalary"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                         text: (aboutDialog.info.uses || {}).salary || "" }
                     Card {
                         SRow { label: "Salary you ask for"; hint: "gross per month · 0 = none given"
@@ -259,19 +259,19 @@ Dialog {
                         // with 0: what forms give instead, the app's own estimate for your kinds of role (or why there is none)
                         ColumnLayout { objectName: "salaryEstimates"; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12
                             Layout.bottomMargin: 10; spacing: 4
-                            Text { objectName: "salaryNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11; color: theme.faint
+                            PlainText { objectName: "salaryNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11; color: theme.faint
                                 text: salarySpin.value > 0
                                       ? "Form answers give this as your expectation, and Insights compares what postings pay with it."
                                       : ((aboutDialog.info.estimates || {}).note || "") }
                             Repeater { model: salarySpin.value > 0 ? [] : ((aboutDialog.info.estimates || {}).rows || [])
                                 RowLayout { Layout.fillWidth: true; spacing: 8
                                     readonly property bool yours: aboutDialog.payTick >= 0 && aboutDialog.hasPay(modelData.role)   // follows every edit
-                                    Text { text: modelData.role; color: theme.soft; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                    Text { objectName: "estimate_" + index; text: parent.yours ? "your figure below" : "about " + modelData.text
+                                    PlainText { text: modelData.role; color: theme.soft; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                    PlainText { objectName: "estimate_" + index; text: parent.yours ? "your figure below" : "about " + modelData.text
                                         color: parent.yours ? theme.faint : theme.ink; font.pixelSize: 12; font.bold: !parent.yours }
                                     SmallButton { objectName: "estimateChange_" + index; visible: !parent.yours; text: "Change"
                                         onClicked: aboutDialog.changeEstimate(modelData.role, modelData.amount) } } }
-                            Text { objectName: "estimateErr"; visible: salarySpin.value === 0 && aboutDialog.estimateErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                            PlainText { objectName: "estimateErr"; visible: salarySpin.value === 0 && aboutDialog.estimateErr !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                                 color: theme.crit; font.pixelSize: 11; font.bold: true; text: aboutDialog.estimateErr }
                         }
                         Sep {}
@@ -286,7 +286,7 @@ Dialog {
                                 ThemedSpin { id: payAmount; objectName: "payAmount"; from: 0; to: win.limits.salary_max; stepSize: 1000; value: 0
                                     onEdited: { if (aboutDialog.payBox === "amount") { aboutDialog.payErr = ""; aboutDialog.payBox = ""; } aboutDialog.recheckNumbers(); } }
                                 SmallButton { objectName: "payAdd"; text: "+ Add"; onClicked: aboutDialog.addPay() } } }
-                        Text { objectName: "payErr"; visible: aboutDialog.payErr !== ""; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12
+                        PlainText { objectName: "payErr"; visible: aboutDialog.payErr !== ""; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12
                             wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true; text: aboutDialog.payErr }
                         AtLimit { id: payRoleFull; objectName: "payRoleFull"; field: payRole; name: "A kind of role"
                             Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 12 }
@@ -306,17 +306,17 @@ Dialog {
                                         onTextEdited: payModel.setProperty(index, "role", text) }
                                     ThemedSpin { objectName: "payRowAmount_" + index; from: 0; to: win.limits.salary_max; stepSize: 1000; value: model.amount
                                         onValueChanged: if (value !== model.amount) payModel.setProperty(index, "amount", value) }
-                                    Text { text: currencyCombo.currentText; color: theme.faint; font.pixelSize: 11 }
+                                    PlainText { text: currencyCombo.currentText; color: theme.faint; font.pixelSize: 11 }
                                     SmallButton { objectName: "payRowRemove_" + index; text: "Remove"; onClicked: payModel.remove(index) } } }
                             RowLayout { Layout.fillWidth: true; spacing: 8
-                                Text { objectName: "payNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                                PlainText { objectName: "payNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                                     color: aboutDialog.payNote !== "" ? theme.good : theme.faint
                                     text: aboutDialog.payNote !== "" ? aboutDialog.payNote
                                           : (aboutDialog.payChanged ? "Not saved yet: save these figures here, or with Save below." : "") }
                                 PillButton { objectName: "paySave"; visible: aboutDialog.payChanged; primaryStyle: true; text: "Save figures"
                                     onClicked: aboutDialog.savePay() } }
                             Repeater { model: payModel      // each refused line says why, under the list
-                                Text { objectName: "payRowErr_" + index; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit
+                                PlainText { objectName: "payRowErr_" + index; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit
                                     font.pixelSize: 11; font.bold: true; text: { aboutDialog.payTick; var f = model.role === undefined ? ""
                                         : bridge.payProblem(String(model.role).trim(), model.amount, aboutDialog.payRoles(index));
                                         return f === "" ? "" : "“" + model.role + "”: " + f; } visible: text !== "" } }
@@ -329,15 +329,15 @@ Dialog {
                     GroupTitle { text: "Right to work and start" }
                     Card {
                         ColumnLayout { Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14; Layout.topMargin: 10; Layout.bottomMargin: 10; spacing: 6
-                            Text { text: "Right to work"; color: theme.ink; font.pixelSize: 13 }
-                            Text { objectName: "usesRight"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                            PlainText { text: "Right to work"; color: theme.ink; font.pixelSize: 13 }
+                            PlainText { objectName: "usesRight"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                 text: ((aboutDialog.info.uses || {}).right || "") + " Choose a usual answer, then change it if you need to." }
                             Flow { objectName: "rightChoices"; Layout.fillWidth: true; spacing: 6
                                 Repeater { model: aboutDialog.info.right_choices || []
                                     Rectangle { objectName: "rightChoice_" + index; radius: 999; implicitHeight: 26; implicitWidth: choiceText.implicitWidth + 20
                                         color: rightField.text === modelData ? theme.accent : (choiceMa.containsMouse ? theme.surface2 : theme.inset)
                                         border.width: 1; border.color: rightField.text === modelData ? theme.accent : theme.line
-                                        Text { id: choiceText; anchors.centerIn: parent; text: modelData; font.pixelSize: 11
+                                        PlainText { id: choiceText; anchors.centerIn: parent; text: modelData; font.pixelSize: 11
                                             color: rightField.text === modelData ? theme.accentInk : theme.ink }
                                         MouseArea { id: choiceMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: { rightField.text = modelData; aboutDialog.err = ""; } } } } }
@@ -351,8 +351,8 @@ Dialog {
                         }
                         Sep {}
                         ColumnLayout { Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14; Layout.topMargin: 10; Layout.bottomMargin: 10; spacing: 6
-                            Text { text: "You can start"; color: theme.ink; font.pixelSize: 13 }
-                            Text { objectName: "usesStart"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                            PlainText { text: "You can start"; color: theme.ink; font.pixelSize: 13 }
+                            PlainText { objectName: "usesStart"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                 text: (aboutDialog.info.date_example ? "A date (" + aboutDialog.info.date_example + ")" : "A date") + " or a time from now (two weeks, one month). " + ((aboutDialog.info.uses || {}).start || "") }
                             TextField { id: startField; objectName: "startField"; Layout.fillWidth: true; implicitHeight: 30
                                 placeholderText: "e.g. within two weeks"; placeholderTextColor: theme.faint
@@ -364,7 +364,7 @@ Dialog {
                                 background: Rectangle { radius: 8; color: theme.surface; border.width: 1
                                     border.color: aboutDialog.start.ok === false || startField.wrong ? theme.crit : (startField.activeFocus ? theme.accent : theme.line) }
                                 readonly property bool wrong: aboutBlame.box === "start" || (aboutBlame.box === "latin" && win.hasNonLatin(text)) }
-                            Text { objectName: "startPreview"; visible: (aboutDialog.start.text || "") !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                            PlainText { objectName: "startPreview"; visible: (aboutDialog.start.text || "") !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                                 font.pixelSize: 11; font.bold: aboutDialog.start.ok === false
                                 color: aboutDialog.start.ok === false ? theme.crit : theme.good; text: aboutDialog.start.text || "" }
                         }
@@ -374,20 +374,20 @@ Dialog {
                 // ── YOUR WORK ──
                 ColumnLayout { Layout.fillWidth: true; Layout.leftMargin: 16; Layout.rightMargin: 16; spacing: 6
                     GroupTitle { text: "More about your work" }
-                    Text { objectName: "usesWork"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                    PlainText { objectName: "usesWork"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                         text: "What you really did in each job beyond what the CV says: tasks, tools, team, results. " + ((aboutDialog.info.uses || {}).work || "") }
-                    Text { objectName: "jobsFrom"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                    PlainText { objectName: "jobsFrom"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                         visible: text !== ""
                         text: (aboutDialog.info.jobs_from_text || {})[aboutDialog.info.jobs_from || ""] || "" }
                     Card {
-                        Text { objectName: "noJobs"; visible: boxModel.count === 0; Layout.fillWidth: true; Layout.margins: 14; wrapMode: Text.WordWrap
+                        PlainText { objectName: "noJobs"; visible: boxModel.count === 0; Layout.fillWidth: true; Layout.margins: 14; wrapMode: Text.WordWrap
                             color: theme.soft; font.pixelSize: 12
                             text: "Neither your master CV nor My details names a job the app can read. Write about your work under Other work." }
                         Repeater { model: boxModel
                             ColumnLayout { Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14; Layout.topMargin: 10; spacing: 5
                                 // a removed job: one line, and a way back
                                 RowLayout { visible: model.removed; Layout.fillWidth: true; spacing: 8
-                                    Text { objectName: "boxRemovedName_" + index; text: model.job + " · removed, no notes"; color: theme.faint; font.pixelSize: 12
+                                    PlainText { objectName: "boxRemovedName_" + index; text: model.job + " · removed, no notes"; color: theme.faint; font.pixelSize: 12
                                         Layout.fillWidth: true; wrapMode: Text.Wrap }
                                     SmallButton { objectName: "boxBack_" + index; text: "Bring back"; onClicked: { boxModel.setProperty(index, "removed", false); aboutDialog.notesTick++; } } }
                                 RowLayout { visible: !model.removed; Layout.fillWidth: true; spacing: 8
@@ -397,7 +397,7 @@ Dialog {
                                             border.color: boxName.text.trim() === "" ? theme.crit : (boxName.activeFocus ? theme.accent : "transparent") }
                                         onTextEdited: { boxModel.setProperty(index, "job", text); aboutDialog.removeAsked = -1; aboutDialog.notesTick++;
                                                         aboutDialog.jobNameSaid(text, model.from); } }
-                                    Text { visible: model.earlier; text: aboutDialog.info.jobs_from === "cv" ? "no longer in your CV" : "no longer in My details"
+                                    PlainText { visible: model.earlier; text: aboutDialog.info.jobs_from === "cv" ? "no longer in your CV" : "no longer in My details"
                                         color: theme.warn; font.pixelSize: 10; font.bold: true }
                                     SmallButton { objectName: "boxRemove_" + index; text: "Remove"; onClicked: aboutDialog.removeBox(index) } }
                                 Rectangle { visible: !model.removed; Layout.fillWidth: true; radius: 8; color: theme.surface; border.width: 1
@@ -408,12 +408,12 @@ Dialog {
                                     BoxEdit { id: boxEdit; objectName: "boxNotes_" + index
                                         color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent; text: model.notes
                                         onTextChanged: if (text !== model.notes) { boxModel.setProperty(index, "notes", text); aboutDialog.err = ""; aboutDialog.removeAsked = -1; aboutDialog.notesTick++; }
-                                        Text { visible: boxEdit.text === ""; width: parent.width; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 12
+                                        PlainText { visible: boxEdit.text === ""; width: parent.width; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 12
                                             text: "e.g. I was in a team of four. I wrote the import service in Python, added its tests, and fixed about thirty tickets." } } }
                             } }
                         ColumnLayout { Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14; Layout.topMargin: 10; Layout.bottomMargin: 10; spacing: 5
-                            Text { text: "Other work"; color: theme.ink; font.pixelSize: 13; font.bold: true }
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
+                            PlainText { text: "Other work"; color: theme.ink; font.pixelSize: 13; font.bold: true }
+                            PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
                                 text: "Projects, volunteering, anything that belongs to no job above." }
                             Rectangle { Layout.fillWidth: true; radius: 8; color: theme.surface; border.width: 1
                                 // the notes over their size together: the box turns red with the count under it
@@ -423,7 +423,7 @@ Dialog {
                                 BoxEdit { id: generalField; objectName: "generalField"
                                     color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent
                                     onTextChanged: { if (activeFocus) aboutDialog.err = ""; aboutDialog.notesTick++; } } }
-                            Text { objectName: "notesCount"; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; font.pixelSize: 11
+                            PlainText { objectName: "notesCount"; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; font.pixelSize: 11
                                 color: aboutDialog.notesSize > aboutDialog.notesMax ? theme.crit : theme.faint
                                 font.bold: aboutDialog.notesSize > aboutDialog.notesMax
                                 text: aboutDialog.notesSize > aboutDialog.notesMax
@@ -453,7 +453,7 @@ Dialog {
 
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         DialogFooter {
-            Text { objectName: "aboutErr"; Layout.fillWidth: true; visible: aboutDialog.err !== ""; wrapMode: Text.WordWrap
+            PlainText { objectName: "aboutErr"; Layout.fillWidth: true; visible: aboutDialog.err !== ""; wrapMode: Text.WordWrap
                 color: theme.crit; font.pixelSize: 12; font.bold: true; text: aboutDialog.err }
             Item { Layout.fillWidth: aboutDialog.err === "" }
             SmallButton { id: aboutCancelBtn; objectName: "aboutCancel"; text: aboutDialog.confirmClose ? "Discard changes" : "Cancel"; onClicked: aboutDialog.tryClose() }

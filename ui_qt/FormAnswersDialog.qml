@@ -136,7 +136,7 @@ Dialog {
         DialogHeader {
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { text: "Answers for this form" }
-                Text { objectName: "formFor"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                PlainText { objectName: "formFor"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                     text: (formDialog.info.company || "") + "  ·  " + (formDialog.info.title || "") } }
             CloseButton { Layout.alignment: Qt.AlignTop; onClicked: formDialog.tryClose() }
         }
@@ -151,7 +151,7 @@ Dialog {
                 id: fmCol
                 x: 16; y: 14; width: fmFlick.width - 32; spacing: 12
                 DetailCard { heading: "The form's questions"
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                    PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
                         text: "Every form asks something different. Paste this form's questions here, one per line." }
                     Rectangle { Layout.fillWidth: true; radius: 8; color: theme.inset; border.width: 1
                         border.color: (formDialog.err !== "" && fmQuestions.text.trim() === "") || (fmQuestions.text.trim() !== "" && formDialog.checked.problem !== "")
@@ -161,10 +161,10 @@ Dialog {
                             color: theme.ink; font.pixelSize: 12; selectionColor: theme.accent
                             readOnly: formDialog.busy
                             onTextChanged: { formDialog.recheck(); if (activeFocus) { formDialog.err = ""; formDialog.note = ""; } }
-                            Text { visible: fmQuestions.text === ""; color: theme.faint; font.pixelSize: 12
+                            PlainText { visible: fmQuestions.text === ""; color: theme.faint; font.pixelSize: 12
                                 text: "What are your salary expectations?\nWhy do you want to work with us?" } } }
                     RowLayout { Layout.fillWidth: true; spacing: 6
-                        Text { objectName: "fmHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
+                        PlainText { objectName: "fmHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                             // what the text holds, as you type: a problem in red, otherwise the count
                             color: fmQuestions.text.trim() !== "" && formDialog.checked.problem !== "" ? theme.crit : theme.faint
                             font.bold: fmQuestions.text.trim() !== "" && formDialog.checked.problem !== ""
@@ -193,11 +193,11 @@ Dialog {
                         implicitHeight: fmItem.implicitHeight + 24
                         ColumnLayout { id: fmItem; x: 12; y: 12; width: parent.width - 24; spacing: 6
                             RowLayout { Layout.fillWidth: true; spacing: 8
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; font.bold: true
+                                PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; font.bold: true
                                     text: model.question }
                                 SmallButton { text: "Copy"; onClicked: formDialog.copy(index) }
                             }
-                            Text { visible: model.check !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                            PlainText { visible: model.check !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap
                                 color: theme.warn; font.pixelSize: 11; font.bold: true; text: "Check: " + model.check }
                             Rectangle { Layout.fillWidth: true; radius: 8; color: theme.inset; border.width: 1
                                 border.color: fmAns.text.length > formDialog.maxAnswer ? theme.crit : (fmAns.activeFocus ? theme.accent : theme.line)
@@ -207,8 +207,8 @@ Dialog {
                                     Component.onCompleted: text = model.answer
                                     onTextChanged: if (activeFocus) { fmModel.setProperty(index, "answer", text); formDialog.dirty = true
                                                                       formDialog.note = ""; formDialog.err = ""; formDialog.confirmClose = false; }
-                                    Text { visible: fmAns.text === ""; text: "Write this answer yourself"; color: theme.faint; font.pixelSize: 12 } } }
-                            Text { visible: fmAns.text.length > formDialog.maxAnswer; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
+                                    PlainText { visible: fmAns.text === ""; text: "Write this answer yourself"; color: theme.faint; font.pixelSize: 12 } } }
+                            PlainText { visible: fmAns.text.length > formDialog.maxAnswer; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
                                 text: (fmAns.text.length - formDialog.maxAnswer) + " characters too long (the limit is " + formDialog.maxAnswer + ")" }
                         }
                     }
@@ -218,7 +218,7 @@ Dialog {
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         DialogFooter {
             // always in view, wherever the list is scrolled: what went wrong (red) or what was done (green)
-            Text { objectName: "fmNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap
+            PlainText { objectName: "fmNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap
                 font.pixelSize: formDialog.err !== "" ? 12 : 11; font.bold: formDialog.err !== ""
                 color: formDialog.err !== "" ? theme.crit : (formDialog.note !== "" ? theme.good : theme.faint)
                 text: formDialog.err !== "" ? formDialog.err
