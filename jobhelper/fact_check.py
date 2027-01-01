@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from . import config, llm
+from . import config, llm, textfmt
 
 # The same span in a text and in a quote of it: curly quotes and apostrophes as straight ones.
 _STRAIGHT = str.maketrans({"‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'", "“": '"', "”": '"', "„": '"', "‟": '"', "″": '"'})
@@ -39,16 +39,6 @@ def span_of(text: str, quote: str) -> str:
     found = re.search((r"(?<!\w)" if wanted[0].isalnum() else "") + re.escape(wanted)
                       + (r"(?!\w)" if wanted[-1].isalnum() else ""), plain)
     return text[where[found.start()]:where[found.end() - 1] + 1] if found else ""
-
-
-def _cut(text: str, most: int) -> str:
-    """At most `most` characters, cut at a word boundary and ended with "…" when it was longer."""
-    if len(text) <= most:
-        return text
-    head = text[:most - 1]
-    if " " in head:
-        head = head.rsplit(" ", 1)[0]
-    return head.rstrip(" ,;:.") + "…"
 
 
 STOPS = (*llm.STOPS_A_RUN, llm.PaidApiRefused)     # what a check never turns into "could not run": it goes up
@@ -97,7 +87,7 @@ class FactCheck:
             seen.add(key)
             why = llm.unfence(item.get("why") if isinstance(item.get("why"), str) else "")
             why = " ".join("".join(ch if ch.isprintable() else " " for ch in why).split())   # Word refuses a control character
-            items.append({**placed, "why": _cut(why, self.MOST_WHY), "kind": kind})
+            items.append({**placed, "why": textfmt.shorten(why, self.MOST_WHY), "kind": kind})
         return items
 
     def run(self, text: Any) -> dict[str, Any]:

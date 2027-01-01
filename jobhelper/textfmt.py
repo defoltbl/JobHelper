@@ -117,6 +117,16 @@ def sentence(text) -> str:
     return text if not text or text.endswith((".", "!", "?", "…")) else text + "."
 
 
+def shorten(text: str, most: int) -> str:
+    """At most `most` characters, cut at a word boundary and ended with "…" when it was longer."""
+    if len(text) <= most:
+        return text
+    head = text[:most - 1]
+    if " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip(" ,;:.") + "…"
+
+
 def has_non_latin(text) -> bool:
     """Whether a text has letters of another script than Latin (punctuation such as ’ or – is fine)."""
     return bool(_NON_LATIN.search(str(text or "")))

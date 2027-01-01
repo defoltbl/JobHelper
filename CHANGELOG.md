@@ -9,6 +9,9 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 
 - **Form assistant:** a page with two forms can use one internal name for the radio buttons of both. The assistant read them as one question, the one of the first form. So a private choice in the second form could go to Claude when you asked to check the form. Each form is now read on its own. When the first question is private, the second is left to you too.
 - **Form assistant:** a form was not read at all when its radio buttons had certain internal names, such as "constructor". It is read now.
+- **Interview preparation:** the sheet and its **Edit** window show every text as plain text. Before, a tool or a question with formatting in its name could load a picture from the internet.
+- **Interview preparation:** after you save in **Edit**, the window says how many things the sheet marks in amber. Before, it called all of them "not in your CV", also work that stood only under the wrong employer.
+- **Interview preparation:** a long name of a question, a project, a tool or a skill is no longer cut in the middle of a word.
 
 ## 1.6.0 – 1 January 2027
 

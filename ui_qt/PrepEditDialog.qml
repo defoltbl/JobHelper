@@ -65,14 +65,13 @@ Dialog {
     function save() {
         err = ""; note = ""; confirmClose = false;
         var long = tooLong();
-        if (long !== "") { err = "“" + long.substring(0, 60) + "” is longer than " + maxPart + " characters. Shorten it, then save."; return; }
+        if (long !== "") { err = "“" + long + "” is longer than " + maxPart + " characters. Shorten it, then save."; return; }
         var list = badList();
         if (list !== "") { err = list; return; }
         var r = bridge.savePrepParts(jobId, all());
         if (!(r && r.ok)) { err = (r && r.msg) ? r.msg : "The changes could not be saved."; return; }
         dirty = false;
-        note = "Saved." + ((r.to_check || 0) > 0 ? " " + r.to_check + (r.to_check === 1 ? " detail is" : " details are")
-                                                    + " not in your CV; look at the amber lines in the sheet." : "");
+        note = "Saved." + ((r.to_check || 0) > 0 ? " The sheet marks " + r.to_check + (r.to_check === 1 ? " thing" : " things") + " to check in amber." : "");
         detailDialog.refresh();
         if (prepDialog.visible) prepDialog.show(jobId);
     }
@@ -91,7 +90,7 @@ Dialog {
         DialogHeader {
             ColumnLayout { Layout.fillWidth: true; spacing: 2
                 DialogTitle { text: "Edit the preparation" }
-                Text { objectName: "peFor"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.soft; font.pixelSize: 12
+                Text { textFormat: Text.PlainText; objectName: "peFor"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.soft; font.pixelSize: 12
                     text: (prepEditDialog.info.company || "") + "  ·  " + (prepEditDialog.info.title || "")
                           + "  ·  your changes stay until you press Make again" } }
             CloseButton { Layout.alignment: Qt.AlignTop; onClicked: prepEditDialog.tryClose() }
@@ -111,8 +110,8 @@ Dialog {
                     ColumnLayout { Layout.fillWidth: true; spacing: 4
                         readonly property bool over: model.kind !== "list" && peText.text.length > prepEditDialog.maxPart
                         readonly property string listSays: model.kind === "list" ? prepEditDialog.listProblem(peText.text) : ""
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; font.bold: true; text: model.label }
-                        Text { visible: model.kind === "list"; color: theme.faint; font.pixelSize: 11; text: "One per line. Delete a line to remove it." }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.ink; font.pixelSize: 13; font.bold: true; text: model.label }
+                        Text { textFormat: Text.PlainText; visible: model.kind === "list"; color: theme.faint; font.pixelSize: 11; text: "One per line. Delete a line to remove it." }
                         Rectangle { Layout.fillWidth: true; radius: 8; color: theme.inset; border.width: 1
                             border.color: parent.over || parent.listSays !== "" ? theme.crit : (peText.activeFocus ? theme.accent : theme.line)
                             implicitHeight: Math.max(44, peText.implicitHeight + 16)
@@ -121,9 +120,9 @@ Dialog {
                                 Component.onCompleted: text = model.text
                                 onTextChanged: if (activeFocus) { peModel.setProperty(index, "text", text); prepEditDialog.dirty = true
                                                                   prepEditDialog.err = ""; prepEditDialog.note = ""; prepEditDialog.confirmClose = false; } } }
-                        Text { visible: parent.listSays !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit
+                        Text { textFormat: Text.PlainText; visible: parent.listSays !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.crit
                             font.pixelSize: 11; font.bold: true; text: parent.listSays }
-                        Text { visible: parent.over; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.crit; font.pixelSize: 11; font.bold: true
+                        Text { textFormat: Text.PlainText; visible: parent.over; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.crit; font.pixelSize: 11; font.bold: true
                             text: (peText.text.length - prepEditDialog.maxPart) + " characters too long (the limit is " + prepEditDialog.maxPart + ")" }
                     }
                 }
@@ -131,7 +130,7 @@ Dialog {
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
         DialogFooter {
-            Text { objectName: "peNote"; Layout.fillWidth: true; wrapMode: Text.WordWrap
+            Text { textFormat: Text.PlainText; objectName: "peNote"; Layout.fillWidth: true; wrapMode: Text.Wrap
                 font.pixelSize: prepEditDialog.err !== "" ? 12 : 11; font.bold: prepEditDialog.err !== ""
                 color: prepEditDialog.err !== "" ? theme.crit : (prepEditDialog.note !== "" ? theme.good : theme.faint)
                 text: prepEditDialog.err !== "" ? prepEditDialog.err

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from . import claims, config, cover_letter, llm
+from . import claims, config, cover_letter, llm, textfmt
 from .claims import ClaimCheck
 from .prep_facts import PrepFacts
 
@@ -411,7 +411,12 @@ class Skill:
         return {"skill": self.skill, "proof": self.proof, "detail": self.detail}
 
 
-MAX_NAME = 120        # characters of a question, job or project in a part's name: a shorter cut lost the employer
+MAX_NAME = 120        # characters of a question, job, project, tool or skill in a part's name: a shorter cut lost the employer
+
+
+def _named(name: str) -> str:
+    """A name inside the name of a part: whole words, never cut in the middle of one."""
+    return textfmt.shorten(name, MAX_NAME)
 
 
 class Preparation:
@@ -460,19 +465,19 @@ class Preparation:
         return [("The opening pitch", d.get("pitch", "")), ("The answer to the key question", (d.get("key_question") or {}).get("answer", "")),
                 ("What to say about the company", d.get("company_say", ""))] \
             + [("A point under your fit", point) for point in self._parts("fit")] \
-            + [(f"The story about {e['job'][:MAX_NAME]}", e.get("story", "")) for e in self._parts("experience")] \
-            + [(f"The plain story about {e['job'][:MAX_NAME]}", e.get("plain", "")) for e in self._parts("experience")] \
-            + [(f"The project {pr['name'][:MAX_NAME]}", pr.get("what", "")) for pr in self._parts("projects")] \
-            + [(f"The project {pr['name'][:MAX_NAME]} for HR", pr.get("plain", "")) for pr in self._parts("projects")] \
-            + [(f"The result of {pr['name'][:MAX_NAME]}", pr.get("result", "")) for pr in self._parts("projects")] \
-            + [(f"What {t['tool'][:30]} did in {pr['name'][:MAX_NAME]}", t.get("use", "") + " " + t.get("why", ""))
+            + [(f"The story about {_named(e['job'])}", e.get("story", "")) for e in self._parts("experience")] \
+            + [(f"The plain story about {_named(e['job'])}", e.get("plain", "")) for e in self._parts("experience")] \
+            + [(f"The project {_named(pr['name'])}", pr.get("what", "")) for pr in self._parts("projects")] \
+            + [(f"The project {_named(pr['name'])} for HR", pr.get("plain", "")) for pr in self._parts("projects")] \
+            + [(f"The result of {_named(pr['name'])}", pr.get("result", "")) for pr in self._parts("projects")] \
+            + [(f"What {_named(t['tool'])} did in {_named(pr['name'])}", t.get("use", "") + " " + t.get("why", ""))
                for pr in self._parts("projects") for t in pr.get("tech") or []] \
-            + [(f"The skill {sk['skill'][:40]}", sk.get("proof", "") + " " + sk.get("detail", "")) for sk in self._parts("skills")]
+            + [(f"The skill {_named(sk['skill'])}", sk.get("proof", "") + " " + sk.get("detail", "")) for sk in self._parts("skills")]
 
     def voice(self) -> list[tuple[str, str]]:
         """(where, text) for everything said in the candidate's own voice: what must not claim more than the CV.
         The same list is sent back to the model and marked for the user, so nothing is checked in one place only."""
-        return [(f'The answer to "{q["question"][:MAX_NAME]}"', q["answer"]) for q in self.questions] + self._sheet_voice()
+        return [(f'The answer to "{_named(q["question"])}"', q["answer"]) for q in self.questions] + self._sheet_voice()
 
     def problems(self, unverified: list[str], first_name: str = "") -> tuple[list[tuple[str, str]], list[str]]:
         """What to send back to the model: (where, a technology claimed without the CV) and where it names the candidate."""
@@ -578,32 +583,32 @@ def parts(prep: dict[str, Any], empty: bool = False) -> list[dict[str, str]]:
             add(name, _LISTS[name], "\n".join(prep.get(name) or []), "list")
         elif name == "experience":
             for i, e in enumerate(prep.get("experience") or []):
-                add(f"experience.{i}.story", f"Your work: {e['job']}", e.get("story", ""))
+                add(f"experience.{i}.story", f"Your work: {_named(e['job'])}", e.get("story", ""))
                 if empty or e.get("plain"):
-                    add(f"experience.{i}.plain", f"The same for HR, in plain words: {e['job']}", e.get("plain", ""))
+                    add(f"experience.{i}.plain", f"The same for HR, in plain words: {_named(e['job'])}", e.get("plain", ""))
         elif name == "projects":
             for i, pr in enumerate(prep.get("projects") or []):
-                add(f"projects.{i}.what", f"Your project: {pr['name']}", pr.get("what", ""))
+                add(f"projects.{i}.what", f"Your project: {_named(pr['name'])}", pr.get("what", ""))
                 if empty or pr.get("plain"):
-                    add(f"projects.{i}.plain", f"The same for HR, in plain words: {pr['name']}", pr.get("plain", ""))
+                    add(f"projects.{i}.plain", f"The same for HR, in plain words: {_named(pr['name'])}", pr.get("plain", ""))
                 for k, tool in enumerate(pr.get("tech") or []):
                     for field, label in (("use", "What {} did in"), ("why", "Why {} in")):
                         if empty or tool.get(field):
-                            add(f"projects.{i}.tech.{k}.{field}", f"{label.format(tool['tool'])} {pr['name']}", tool.get(field, ""))
+                            add(f"projects.{i}.tech.{k}.{field}", f"{label.format(_named(tool['tool']))} {_named(pr['name'])}", tool.get(field, ""))
                 if empty or pr.get("result"):
-                    add(f"projects.{i}.result", f"The result of {pr['name']}", pr.get("result", ""))
+                    add(f"projects.{i}.result", f"The result of {_named(pr['name'])}", pr.get("result", ""))
         elif name == "skills":
             for i, sk in enumerate(prep.get("skills") or []):
-                add(f"skills.{i}.proof", f"Where your CV shows it: {sk['skill']}", sk.get("proof", ""))
+                add(f"skills.{i}.proof", f"Where your CV shows it: {_named(sk['skill'])}", sk.get("proof", ""))
                 if empty or sk.get("detail"):
-                    add(f"skills.{i}.detail", f"More about it, for a specialist: {sk['skill']}", sk.get("detail", ""))
+                    add(f"skills.{i}.detail", f"More about it, for a specialist: {_named(sk['skill'])}", sk.get("detail", ""))
         elif name == "key_question" and (prep.get("key_question") or {}).get("question"):
             add("key_question.question", "The key question", prep["key_question"]["question"])
             add("key_question.answer", "Your answer to the key question", prep["key_question"].get("answer", ""))
         elif name == "questions":
             for i, q in enumerate(prep.get("questions") or []):
                 who = "HR asks" if audience_of(q) == "hr" else "A specialist asks"
-                add(f"questions.{i}.answer", f"{who}: {q['question']}", q.get("answer", ""))
+                add(f"questions.{i}.answer", f"{who}: {_named(q['question'])}", q.get("answer", ""))
     return out
 
 
@@ -630,7 +635,7 @@ def apply_parts(prep: dict[str, Any], edited: list[dict[str, Any]], cv_text: str
             new[key] = lines
             continue
         if len(text) > MAX_PART:
-            return prep, f"“{label[:60]}” is {len(text)} characters long; the most is {MAX_PART}. Shorten it."
+            return prep, f"“{_named(label)}” is {len(text)} characters long; the most is {MAX_PART}. Shorten it."
         if key in _TEXTS:
             new[key] = text
         elif key.startswith("key_question."):
@@ -640,7 +645,7 @@ def apply_parts(prep: dict[str, Any], edited: list[dict[str, Any]], cv_text: str
         else:
             *way, field = key.split(".")
             if not text and field in ("answer", "story", "what", "proof"):
-                return prep, f"“{label[:70]}” is empty. Write it, or leave the draft as it was."
+                return prep, f"“{_named(label)}” is empty. Write it, or leave the draft as it was."
             part: Any = new
             for step in way:                                 # "projects.0.tech.2.use"
                 part = part[int(step) if isinstance(part, list) else step]
