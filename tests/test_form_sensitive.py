@@ -253,6 +253,93 @@ def test_area_what_the_words_around_radio_buttons_keep_private_stays_private(tmp
     assert shown == ["", "", "", "", "", "Aaa"]
 
 
+def _groups(tmp_path, pages: dict[str, str]) -> dict[str, tuple[str, str, str]]:
+    """Each group of radio buttons ([R]) on one page: the question READ gives, its kind, and the choice REVIEW hands on."""
+    body = "".join("<div>" + html.replace("[R]", R.replace('"q"', f'"{name}"')) + "</div>" for name, html in pages.items())
+    read, review = test_assistant._in_page(form_fill.READ, form_fill.REVIEW, page=_page(tmp_path, body))
+    asked = {f["name"]: (f["label"], form_fill.classify(f)[0]) for f in form_fill.read_answer(read)["fields"] if f["type"] == "radio"}
+    chosen = [row["value"] for row in form_fill.review_answer(review)["fields"] if row["kind"] == "radio"]
+    return {name: (*asked[name], value) for name, value in zip(pages, chosen, strict=True)}
+
+
+TOWN = '<input aria-label="Town">'          # ends the words of the group before
+
+
+def test_area_a_hint_in_the_box_of_the_choices_hides_no_private_question(tmp_path):
+    """"Choose one option" stood in one box with the choices and the question above that box: only the hint was read, so a
+    choice about religion could be offered, and went to Claude in the review."""
+    hint = "<div><p>Choose one option</p>[R]</div>"
+    private = {
+        "faith": f"{TOWN}<p>What is your religion?</p>{hint}",
+        "deep": f"{TOWN}<p>Do you have a criminal record?</p>" + "<div>" * 9 + hint + "</div>" * 9,
+        "two hints": f"{TOWN}<p>What is your gender?</p><div><small>1 of 5</small>{hint}</div>",
+        "contents": f'{TOWN}<div style="display:contents"><p>Trade union membership</p></div>{hint}',
+        "bare text": f"{TOWN}Do you have any allergies? {hint}",
+        "q7": f"{TOWN}<p>Do you agree to the processing of your personal data?</p>{hint}",
+        "a long reason": f"{TOWN}<p>What is your religion?</p><p>{'We ask everyone this. ' * 10}</p>{hint}",
+        "after a remark": f"{TOWN}<p>What is your religion?</p><p>Your answer helps us plan.</p>{hint}",
+    }
+    for name, (label, kind, chosen) in _groups(tmp_path, private).items():
+        assert (label, kind, chosen) == ("Choose one option", "", ""), name
+
+
+def test_area_a_hint_in_the_box_of_the_choices_keeps_an_ordinary_question_open(tmp_path):
+    """The words above are judged, never shown, and they end at a field and at the page's title; a long text says nothing."""
+    hint = "<div><p>Choose one option</p>[R]</div>"
+    ordinary = {
+        "move": f"{TOWN}<p>Are you willing to relocate?</p>{hint}",
+        "a remark above": f"{TOWN}<p>We read every application ourselves.</p><p>Can you work at weekends?</p>{hint}",
+        "another field": f"<p>What is your religion?</p>{TOWN}<p>Can you work at weekends?</p>{hint}",
+        "the title": f'{TOWN}<p>Religion</p><h1>Apply as a church administrator</h1><p>Can you work at weekends?</p>{hint}',
+        "a long text": f"{TOWN}<p>What is your religion? {'We ask everyone this. ' * 10}</p><p>Can you work at weekends?</p>{hint}",
+        "a hidden line": f'{TOWN}<p style="display:none">What is your religion?</p><p>Can you work at weekends?</p>{hint}',
+    }
+    for name, (label, kind, chosen) in _groups(tmp_path, ordinary).items():
+        assert (label, kind, chosen) == ("Choose one option", "choice", "Aaa"), name
+
+
+def test_area_a_part_without_a_box_adds_nothing_to_the_question(tmp_path):
+    """The words in a part with display: contents are judged, never joined to the question: a long text there emptied the
+    question, so the review showed the choice, and a script there became part of it."""
+    part = '<div style="display:contents">{}</div>'
+    long, script = part.format(f"<p>{'We ask everyone this. ' * 10}</p>"), part.format("<script>var cookieConsent = 1</script>")
+    pages = {
+        "q1": f"{TOWN}<p>What is your religion?</p>{long}<div>[R]</div>",
+        "q2": f"{TOWN}<p>Do you agree to the processing of your personal data?</p>{long}<div>[R]</div>",
+        "q3": f"{TOWN}<p>Are you willing to relocate?</p>{script}<div>[R]</div>",
+        "q4": f"{TOWN}<p>Are you willing to relocate?</p>{part.format('<span>Optional</span>')}<div>[R]</div>",
+    }
+    move = ("Are you willing to relocate?", "choice", "Aaa")
+    assert _groups(tmp_path, pages) == {"q1": ("", "", ""), "q2": ("", "", ""), "q3": move, "q4": move}
+
+
+def test_area_the_words_above_are_found_past_a_disabled_first_choice(tmp_path):
+    """READ passes by a disabled button, so it met the group at the second one and its look upwards ended at the first."""
+    choices = ('<div><p>Choose one option</p><div><label><input type="radio" name="{0}" disabled> Aaa</label></div>'
+               '<div><label><input type="radio" name="{0}"> Bbb</label></div></div>')
+    body = (f"<div>{TOWN}<p>What is your religion?</p>{choices.format('q1')}</div>"
+            f"<div>{TOWN}<p>Are you willing to relocate?</p>{choices.format('q2')}</div>")
+    read, _ = _on_a_page(tmp_path, body)
+    kinds = {f["name"]: form_fill.classify(f)[0] for f in form_fill.read_answer(json.dumps({"fields": read}))["fields"] if f["type"] == "radio"}
+    assert kinds == {"q1": "", "q2": "choice"}
+
+
+def test_area_the_lines_above_a_group_end_fifteen_parts_out(tmp_path):
+    body = "".join(f"<div>{TOWN}<p>Line</p>" + "<div>" * deep + R.replace('"q"', f'"q{deep}"') + "</div>" * deep + "</div>" for deep in (13, 14))
+    for fields in _on_a_page(tmp_path, body):
+        assert {f["name"]: f["above"] for f in fields if f["name"]} == {"q13": ["Line"], "q14": []}
+
+
+def test_area_the_lines_above_a_group_are_few_and_the_nearest_first(tmp_path):
+    body = TOWN + "".join(f"<p>Line {n}</p>" for n in range(20)) + f"<div>{R}</div>"
+    for fields in _on_a_page(tmp_path, body):
+        above = next(f["above"] for f in fields if f["name"] == "q")
+        assert above == [f"Line {n}" for n in range(19, 19 - form_fill.MAX_LINES, -1)]
+    assert form_fill._over({"above": ["x" * 500] * 99})["above"] == ["x" * form_fill.MAX_QUESTION] * form_fill.MAX_LINES
+    for wrong in (None, 7, "religion", {"0": "religion"}):
+        assert form_fill._over({"above": wrong})["above"] == []
+
+
 def test_area_a_hint_too_far_for_the_words_around_is_no_question(tmp_path):
     """READ gives Claude no group whose wider words it cannot see: "Choose one" may belong to a question about religion."""
     asked = '<p>What is your religion?[more]</p><input aria-label="Details"><p>Choose one</p>'
@@ -271,7 +358,7 @@ def test_the_words_around_a_group_are_never_its_question():
         {"label": "Which one?", "name": "q", "kind": "radio", "value": "A", "around": around} for around in ("City Town", "Your religion", None, 7, ["religion"])]}
     rows = form_fill.review_answer(json.dumps(page))["fields"]
     assert [(row["label"], row["value"]) for row in rows] == [("Which one?", value) for value in ("A", "", "A", "A", "")]
-    assert all("around" not in row for row in rows)
+    assert all("around" not in row and "above" not in row for row in rows)
 
 
 def test_area_a_heading_counts_with_the_higher_ones_over_it(tmp_path):
@@ -287,14 +374,14 @@ def test_area_a_heading_counts_with_the_higher_ones_over_it(tmp_path):
 
 def test_area_a_field_named_like_a_page_function_stops_no_script(tmp_path):
     """A form's field stands in front of the form's own function of that name: `form.matches` was the input."""
-    body = ('<form><input name="matches"><input name="querySelector"></form><div><label for="a">City</label><input id="a" name="city" value="Brno"></div>'
+    body = ('<form><input name="matches"><input name="querySelector"></form><input form="g" name="getClientRects"><p>Which one?</p><form id="g"></form><div><label><input type="radio" name="z"> Aaa</label></div><div><label for="a">City</label><input id="a" name="city" value="Brno"></div>'
             '<form><h2>Religion</h2><input name="matches"><input name="querySelector"><label for="b">Details</label><input id="b" name="d" value="mine"></form>')
     for fields in _on_a_page(tmp_path, body):
         assert [(f["name"], f["under"]) for f in fields if f["name"] in ("city", "d")] == [("city", []), ("d", ["Religion"])]
 
 
 def test_area_the_headings_reported_have_limits(tmp_path):
-    """60 boxes back, 10 parts out, 4 headings of 160 signs: a big page stays quick, and `_under` cuts the same."""
+    """60 boxes back, 10 parts out, 4 headings of 160 signs: a big page stays quick, and `_over` cuts the same."""
     def back(n): return "<div><h2>Religion</h2>" + "<p>x</p>" * (n - 1) + f'<input name="back{n}"></div>'
     def out(n): return "<div><h2>Religion</h2>" + "<div>" * (n - 1) + f'<input name="out{n}">' + "</div>" * n
     deep = "".join(f"<div><h3>Part {n}</h3>" for n in range(6)) + '<input name="deep">' + "</div>" * 6
@@ -304,7 +391,7 @@ def test_area_the_headings_reported_have_limits(tmp_path):
         assert (under["back60"], under["back61"], under["out10"], under["out11"]) == (["Religion"], [], ["Religion"], [])
         assert under["deep"] == ["Part 5", "Part 4", "Part 3", "Part 2"]
         assert len(under["long"]) == 1 and len(under["long"][0]) == form_fill.MAX_HEADING
-    assert form_fill._under({"under": ["x" * 500] * 9}) == ["x" * form_fill.MAX_HEADING] * form_fill.MAX_HEADINGS
+    assert form_fill._over({"under": ["x" * 500] * 9})["under"] == ["x" * form_fill.MAX_HEADING] * form_fill.MAX_HEADINGS
 
 
 def test_area_a_review_reads_the_name_for_screen_readers_too(tmp_path):

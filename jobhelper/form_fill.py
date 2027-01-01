@@ -35,6 +35,8 @@ from . import details, email_client, form_answers, form_sensitive, mailhosts, pl
 
 MAX_FIELDS = 200
 MAX_HEADINGS, MAX_HEADING = 4, 160           # the headings over a field that a page script reports, and their length
+MAX_LINES = 12                               # the lines over a group of radio buttons that a page script reports
+MAX_QUESTION = 200                           # more words than this are no question of a group of radio buttons
 _MARK = re.compile(r"__([A-Z]+)__")          # where a script takes a value
 
 
@@ -353,9 +355,39 @@ _ASKED = r"""
     var said = choices(root, name).map(says);
     for (var node = el.parentElement, up = 0; node && up < 5; node = node.parentElement, up++) {
       var rest = without(text(node), said);
-      if (rest) return rest.length > 200 ? '' : rest;
+      if (rest) return rest.length > __QUESTION__ ? '' : rest;
     }
     return '';
+  }
+  function line(node) { return node.nodeType === 3 ? clean(node.data) : text(node); }
+  // what a person sees between the field before and a group of choices, the nearest first: from `node` up to `parts` parts
+  // out, or (`first_part`) only from the nearest part that has any words
+  function before(node, mine, parts, first_part) {
+    var seen = [];
+    for (var out = 0; node && out < parts && !(first_part && seen.some(line)); out++, node = node.parentElement) {
+      for (var b = node.previousSibling; b; b = b.previousSibling) {
+        if (b.nodeType === 3) { seen.push(b); continue; }
+        if (b.nodeType !== 1 || mine.indexOf(b) >= 0 || mine.indexOf(b.control) >= 0) continue;
+        if (is(b, FIELD) || first(b, FIELD) || b.control) return seen;
+        // not a hidden line ("This field is required"). A part with no box of its own (display: contents) counts by the words
+        // it shows, and never for the question: a script or a long text in it would be joined to it
+        if (Element.prototype.getClientRects.call(b).length || !first_part && getComputedStyle(b).display === 'contents' && clean(b.innerText)) seen.push(b);
+      }
+    }
+    return seen;
+  }
+  // the lines above a group of choices, past a hint in their own box ("Choose one option"): only for the privacy rule too. They
+  // end at the page's own title (h1, often the name of the job); a long text, such as the reason for the question, is passed by
+  function above(el, root, name) {
+    var found = [], mine = choices(root, name), TITLE = 'h1, [role=heading][aria-level="1"]';
+    var start = mine.filter(function (r) { return r.form === el.form; })[0] || el;      // also when READ passes by a disabled first choice
+    before(start, mine, 15).some(function (b) {
+      if (b.nodeType === 1 && (is(b, TITLE) || first(b, TITLE))) return true;
+      var words = line(b);
+      if (words && words.length <= __QUESTION__) found.push(words);
+      return found.length >= __LINES__;
+    });
+    return found;
   }
   // `wide` is `around` where the group may be answered (READ): with no words in its reach the words found further off can be
   // a hint alone, so there is no question and the group is left to the person
@@ -370,25 +402,16 @@ _ASKED = r"""
       node = node.parentElement;
       if (Array.prototype.some.call(all(node, FIELD), function (f) { return mine.indexOf(f) < 0; })) break;      // these words belong to other fields too
       var rest = without(text(node), said);
-      if (rest.length > 200) break;
+      if (rest.length > __QUESTION__) break;
       if (rest) return rest;
     }
     // all the words between the field before and the choices: the nearest line alone can be a hint ("Choose one")
     // (one part further out when there are none: a box "Other" can stand between the choices)
     if (wide === '') return '';
-    var above = [], stop = false;
-    for (var out = 0; inner && out < 5 && !stop && !clean(above.join(' ')); out++, inner = inner.parentElement) {
-      for (var line = inner.previousSibling; line; line = line.previousSibling) {
-        if (line.nodeType === 3) { above.unshift(line.data); continue; }
-        if (line.nodeType !== 1 || mine.indexOf(line) >= 0 || mine.indexOf(line.control) >= 0) continue;
-        if (is(line, FIELD) || first(line, FIELD) || line.control) { stop = true; break; }
-        if (line.getClientRects().length) above.unshift(text(line));      // not a hidden line ("This field is required")
-      }
-    }
-    above = clean(above.join(' '));
-    return above.length <= 200 ? above : '';
+    var near = clean(before(inner, mine, 5, true).reverse().map(line).join(' '));
+    return near.length <= __QUESTION__ ? near : '';
   }
-""".replace("__HEADINGS__", str(MAX_HEADINGS)).replace("__HEADING__", str(MAX_HEADING))
+""".replace("__HEADINGS__", str(MAX_HEADINGS)).replace("__HEADING__", str(MAX_HEADING)).replace("__LINES__", str(MAX_LINES)).replace("__QUESTION__", str(MAX_QUESTION))
 
 _READ = r"""
 (function (host) {
@@ -520,7 +543,7 @@ _READ = r"""
         if (!group) {
           n++;
           var wide = around(el, root, el.name);
-          group = groups[el.name] = {n: n, type: 'radio', name: clean(el.name).slice(0, 80), id: '', auto: '', label: question(el, root, el.name, wide), around: wide,
+          group = groups[el.name] = {n: n, type: 'radio', name: clean(el.name).slice(0, 80), id: '', auto: '', label: question(el, root, el.name, wide), around: wide, above: above(el, root, el.name),
                                      hint: '', under: headings(el), required: !!el.required, filled: false, most: 0, options: [], combo: false};
           fields.push(group);
         }
@@ -960,7 +983,7 @@ REVIEW = r"""
       if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image' || type === 'password' || type === 'file' || type === 'checkbox') continue;
       if (type === 'radio') {
         if (!el.name) continue;
-        if (seen[el.name] === undefined) { var asked = question(el, root, el.name) || el.name; seen[el.name] = out.length; out.push({label: asked.slice(0, 200), around: around(el, root, el.name), value: '', required: !!el.required, kind: 'radio', options: [],
+        if (seen[el.name] === undefined) { var asked = question(el, root, el.name) || el.name; seen[el.name] = out.length; out.push({label: asked.slice(0, 200), around: around(el, root, el.name), above: above(el, root, el.name), value: '', required: !!el.required, kind: 'radio', options: [],
                                                                                  name: String(el.name).slice(0, 100), id: '', hint: '', under: headings(el), auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)}); }
         var says = el.labels && el.labels.length ? text(el.labels[0]) : clean(el.value);
         if (out[seen[el.name]].options.length < 300) out[seen[el.name]].options.push(says.slice(0, 80));     // "I agree" under "Your answer": consent
@@ -983,10 +1006,15 @@ REVIEW = r"""
 """.replace("__CHOSEN__", _CHOSEN).replace("__SEEN__", _SEEN.strip()).replace("__SAME__", _SAME.strip()).replace("__ASKED__", _ASKED.strip()).strip()
 
 
-def _under(raw: dict[str, Any]) -> list[str]:
-    """The headings a page script found over a field (`headings` in `_ASKED`), checked."""
-    found = raw.get("under")
-    return [" ".join(str(heading).split())[:MAX_HEADING] for heading in found[:MAX_HEADINGS]] if isinstance(found, list) else []
+def _texts(raw: dict[str, Any], key: str, most: int, longest: int) -> list[str]:
+    """The list of texts a page script gave under `key` (the headings over a field, the lines above a group), checked."""
+    found = raw.get(key)
+    return [" ".join(str(text).split())[:longest] for text in found[:most]] if isinstance(found, list) else []
+
+
+def _over(raw: dict[str, Any]) -> dict[str, list[str]]:
+    """What the page scripts found over a field, checked (`headings` and `above` in `_ASKED`)."""
+    return {"under": _texts(raw, "under", MAX_HEADINGS, MAX_HEADING), "above": _texts(raw, "above", MAX_LINES, MAX_QUESTION)}
 
 
 def review_answer(text: str) -> dict[str, Any]:
@@ -1006,7 +1034,7 @@ def review_answer(text: str) -> dict[str, Any]:
         kind = str(raw.get("kind") or "text")[:20]
         options = raw.get("options") if isinstance(raw.get("options"), list) else []
         named = {"label": label, "around": str(raw.get("around") or "")[:300], "name": raw.get("name"), "id": raw.get("id"), "hint": raw.get("hint"), "auto": raw.get("auto"),
-                 "under": _under(raw),
+                 **_over(raw),
                  "options": [str(o)[:80] for o in options[:300]]}
         nameless = not label and not str(raw.get("name") or "").strip() and not str(raw.get("id") or "").strip()
         # radio buttons also by their inner name alone: "sin" says more than "Which one?"
@@ -1866,12 +1894,14 @@ def _private_heading(text: str) -> bool:
     return bool(form_sensitive.heading_kind(_words({"label": _HINT.sub(" ", text)})))
 
 
-def _by_around(field: dict[str, Any]) -> dict[str, Any] | None:
-    """A group of radio buttons read by all the words around it (`around` in `_ASKED`) in place of its question, or None
-    when the page script gave none. The question is the nearest words and can be a hint ("Choose one"), so what is private
-    or a consent is looked for in the wider text too. It is never shown as the question: it holds other fields' words."""
-    around = str(field.get("around") or "")
-    return {**field, "label": around, "around": ""} if around else None
+def _by_around(field: dict[str, Any]) -> list[dict[str, Any]]:
+    """A group of radio buttons read by the wider words the page script gave, each in place of its question: all the words
+    around it (`around` in `_ASKED`), and each line above it, alone ("About the role" says nothing of the next line) and
+    together (`above`). The question is the nearest words and can be a hint ("Choose one"), so what is private or a consent
+    is looked for in the wider texts too. They are never shown as the question: they hold other words of the page."""
+    lines = field.get("above") or []
+    wider = dict.fromkeys([str(field.get("around") or ""), " ".join(reversed(lines)), *lines])
+    return [{**field, "label": words, "around": "", "above": []} for words in wider if words]
 
 
 def _private(field: dict[str, Any]) -> bool:
@@ -1881,8 +1911,7 @@ def _private(field: dict[str, Any]) -> bool:
     `form_sensitive`), also as a heading over the field ("Details" under "Criminal record"); or its autocomplete value
     ("cc-number", "one-time-code"). The planner and the review of a form both ask this, so a value the planner leaves
     alone never goes to Claude in a review either."""
-    wider = _by_around(field)
-    if wider and _private(wider):
+    if any(map(_private, _by_around(field))):
         return True
     readings = {key: PrivacyReading(str(field.get(key) or "")) for key in _NAME_KEYS}
     if any(reading.mixes_alphabets or reading.private_in_cyrillic for reading in readings.values()):
@@ -2037,8 +2066,7 @@ def _consent(field: dict[str, Any], picked: bool = False) -> bool:
     """Whether answering the field gives consent in your name: by its label (a text box's hint says nothing: "We never
     share your personal data" under an email box is no question; its name or id as _consent_name reads them), and
     for a list or radios also by its own words and its options ("Please select one": "I agree" / "I do not agree")."""
-    wider = _by_around(field)
-    if wider and _consent(wider, picked):
+    if any(_consent(wider, picked) for wider in _by_around(field)):
         return True
     label = _words({"label": field.get("label")})
     if not picked:
@@ -2728,7 +2756,7 @@ def read_answer(text: str) -> dict[str, Any]:
                        "bare": bool(raw.get("bare")), "most": raw.get("most") if isinstance(raw.get("most"), int) else 0,
                        "options": [str(o)[:80] for o in (raw.get("options") or [])[:300]] if isinstance(raw.get("options"), list) else [],
                        **{key: " ".join(str(raw.get(key) or "").split())[:300] for key in ("type", "name", "id", "auto", "label", "hint", "accept", "code", "part", "group", "around")},
-                       "under": _under(raw)})
+                       **_over(raw)})
     return {"url": str(data.get("url") or ""), "title": str(data.get("title") or "")[:300], "from": str(data.get("from") or "")[:2000], "fields": fields, "moved": False,
             "frames": [str(f)[:300] for f in (data.get("frames") or [])[:5]] if isinstance(data.get("frames"), list) else [],
             "boxes": data.get("boxes") if isinstance(data.get("boxes"), int) else 0,

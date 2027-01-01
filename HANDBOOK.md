@@ -1058,9 +1058,18 @@ data/                your data; only the *.example.* files are in git
   `_consent` read it (`_by_around`), never as the question. In READ a group with no words in the reach of `around` (five
   parts, 200 characters) has no question and is left to the person: a hint found further off is not enough. Choices with
   another field between them and their question, and no words of their own, are left to the person too. REVIEW judges radio buttons by their inner name alone too
-  ("sin" under "Which one?"). Known gap, also before 1.5.5: a hint in the same box as the choices hides the question above
-  that box. In these scripts call `matches` and `querySelector` through `is`, `first` and `all`: a form
+  ("sin" under "Which one?"). In these scripts call `matches` and `querySelector` through `is`, `first` and `all`: a form
   field with such a name stands in front of the form's own function.
+  **A hint in the same box as the choices** hid the question above that box (up to 1.5.5). So both scripts also give
+  `above`: up to 12 lines between the field before and the choices, up to 15 parts out, the nearest first. They end at the
+  page's title, and a text over 200 characters is passed by. `_private` and `_consent` judge each line alone and all
+  together (`_by_around`); they are never the question either. A part with `display: contents` counts in `above` only:
+  joined to the question, a long text or a script in it hid the question or changed it. Of 1,500 generated pages with a
+  private question all were kept back (before: 358 when filling, 333 when checking), and of 3,000 with an ordinary one none
+  was lost. The price, chosen on purpose: a sentence about a private matter or consent above an ordinary question, with no
+  field between, leaves that question to the person (of 1,500 pages made with such a sentence, 419 more when filling and
+  541 more when checking). Still open, as before: a question after its choices, one of over 200 characters, one with
+  another field, the page's title or 12 lines between it and the choices, and one outside the choices' shadow root.
   **Measured** with "blind_4", labels no one had used before, once: 26 of 135 on main and 121 with the rule in the five
   kinds, 54 and 65 of 72 in the others; 6 of its 252 ordinary labels were newly left empty. The misses were repaired
   afterwards, so all four blind batches in `tests/fixtures/private_labels.json` are known cases and the next change needs
