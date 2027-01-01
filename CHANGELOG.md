@@ -11,6 +11,7 @@ in a version go under `## Unreleased`; a released version's heading is `## 1.1.0
 - **Interview preparation:** notes about the opening pitch, the stories and the projects now show in the window too. Before, they stood only in the Word files.
 - **Interview preparation:** **Edit** now also lets you change the result of a project, and what each tool did in it and why.
 - **Interview preparation:** in **Edit**, text that you typed into a part you had just cleared and saved was not kept, and the window still said "Saved." It is kept now.
+- **Form assistant:** a private question above radio buttons is left to you, also when a hint stands in the same box as the choices ("Choose one option"). Before, only the hint was read. The assistant could answer such a question, and your choice could go to Claude when you asked to check the form. A sentence above the question that speaks of a private matter or of consent ("By applying you agree to …") can now also leave an ordinary question to you.
 - **Usage:** the calls that compare a letter or a preparation with your CV now have one name, "Comparing texts with your CV".
 - **Letters:** a tool that a colleague used ("The developers there ran PostgreSQL, while I wrote the tests") is no longer noted as your work at that employer.
 
