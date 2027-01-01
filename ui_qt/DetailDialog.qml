@@ -908,7 +908,7 @@ Dialog {
                                 bridge.prepareInterview(detailDialog.job.id); } }
                     }
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.faint; font.pixelSize: 11
-                        text: "Asks Claude two or three times (uses your limit). You get a sheet to read before the call: the company, the role, your fit, the honest gap, an opening pitch and likely questions with answers. Only what your CV shows is claimed." }
+                        text: "Asks Claude two or three times (uses your limit). You get a sheet to read before the call: the company, the role, your fit, the honest gap, an opening pitch and likely questions with answers. Claude then lists what your CV and your notes do not show." }
                 }
 
                 DetailCard { heading: "Follow-up"; visible: detailDialog.job.status === "waiting"

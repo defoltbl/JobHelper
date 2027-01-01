@@ -1912,7 +1912,8 @@ time every day". Each line names the part of the sheet.
 2. If the detail is true, keep it. Add it under **More about your work**, so that the app knows it.
 3. If it is not true, select **Edit** and change the text. The line goes away when you save.
 
-Claude can miss a detail, so read the full sheet before the interview. If Claude cannot make the
+Claude can miss a detail, so read the full sheet before the interview. Claude can also list a
+harmless sentence, such as an opinion. You can keep it. You do not have to add it under **More about your work**. If Claude cannot make the
 comparison, the card says so, and the preparation stays. An edit does not start a new comparison.
 
 > **Important**

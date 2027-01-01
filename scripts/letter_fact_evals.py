@@ -12,6 +12,7 @@ same. One call that fails (no answer in time, an error) counts as an unusable an
     env -u ANTHROPIC_API_KEY python scripts/letter_fact_evals.py --real-calls [--prep] [--batch p202] [--repeats 3] [--out result.json]
 
 --batch asks only for the cases of one batch: the fresh one decides alone, so a run need not pay for the spent ones.
+A batch older than one with enough cases is not judged, and the run fails.
 
 The gate (the owner's decisions of 24 and 25 Dec; the numbers are named below): the run is decided by the FRESH held-out
 batch. A batch is the prefix of the case id ("h173"); each round adds a new blind batch with a higher number from another
@@ -210,6 +211,14 @@ class Batch:
         return [f"{self.name} is too small to decide: it has only {', '.join(self.lacks())}", self.numbers_line()]
 
 
+def newer_batches(cases: list[dict], name: str, floors: dict[str, float]) -> list[str]:
+    """The batches of the set that came after `name` and have enough cases to decide: they make it a spent one."""
+    batches: dict[str, Batch] = {}
+    for case in cases:
+        batches.setdefault(batch_of(case), Batch(batch_of(case), 1, floors)).add_case(case)
+    return sorted(b.name for b in batches.values() if b.number > batches[name].number and not b.lacks())
+
+
 class EvalRun:
     """The numbers of one eval: feed it the answers, ask it for the report and the gate."""
 
@@ -287,12 +296,17 @@ class EvalRun:
         return [b.name for b in newest] if len(newest) > 1 else []
 
     def fresh(self) -> Batch | None:
-        """The batch that decides the gate: the newest one with enough cases (None when there is none, or on a tie)."""
+        """The batch that decides the gate: the newest one with enough cases (None when there is none, on a tie, or when
+        the set has a newer one that this run leaves out)."""
+        if self.newer:
+            return None
         newest = self._newest_with_enough()
         return newest[0] if len(newest) == 1 else None
 
     def too_small(self) -> list[Batch]:
         """The batches newer than the newest one with enough cases (all when none has enough), newest first."""
+        if self.newer:
+            return []
         newest = self._newest_with_enough()
         return sorted((b for b in self.batches.values() if not newest or b.number > newest[0].number),
                       key=lambda b: (b.number, b.name), reverse=True)
@@ -339,7 +353,7 @@ class EvalRun:
             lines.append(f"  {name}: {found}/{expected}, {alarms}/{negatives}, {sum(batch.unusable_per_run)}/{negatives}")
         fresh, tied = self.fresh(), self.tied()
         if self.newer:
-            lines += self.gate_failures()
+            lines.append(f"Spent, regression only: {', '.join(self.batches)}")
         elif fresh:
             older = ", ".join(b.name for b in self.older()) or "none"
             lines.append(f"Gate decided by the fresh batch {fresh.name}; spent, regression only: {older}")
@@ -472,13 +486,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.repeats < 1:
         parser.error("--repeats must be 1 or more")
     people, cases = load_cases(PREP_FIXTURE if args.prep else FIXTURE)
-    newer = []                           # the batches of the set that came after the one asked for
+    floors, newer = PREP_RECALL if args.prep else MIN_RECALL, []
     if args.batch is not None:
         names = sorted({batch_of(c) for c in cases})
-        cases = [c for c in cases if batch_of(c) == args.batch]
-        if not cases:
+        if args.batch not in names:
             parser.error(f"--batch {args.batch} is not in the set: {', '.join(names)}")
-        newer = [n for n in names if Batch(n, 1).number > Batch(args.batch, 1).number]
+        newer = newer_batches(cases, args.batch, floors)
+        cases = [c for c in cases if batch_of(c) == args.batch]
     calls = len(cases) * args.repeats
     if not args.real_calls:
         print(f"Refused: this run makes {calls} real Claude calls ({len(cases)} cases x {args.repeats}). "
@@ -523,7 +537,7 @@ def main(argv: list[str] | None = None) -> int:
           + (f", {len(answers.kept)} answers are already there)." if answers and answers.kept else ")."))
     asker = Asker(ask, (*(s for s in llm.STOPS_A_RUN if s is not llm.CallTimedOut), llm.PaidApiRefused), answers)
     try:
-        run = run_all(people, cases, args.repeats, asker, PREP_RECALL if args.prep else MIN_RECALL, args.prep)
+        run = run_all(people, cases, args.repeats, asker, floors, args.prep)
     except (*asker.stops, TooManyFailed) as stop:
         print(f"Stopped: {stop}" + (" The answers so far are kept: the same command goes on from there." if answers else ""))
         return 1
