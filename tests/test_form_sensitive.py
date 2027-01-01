@@ -1,0 +1,350 @@
+"""The private questions always left to the person (`form_sensitive`), kind by kind, in every language the assistant reads."""
+import json
+import time
+
+import pytest
+
+from jobhelper import form_fill, form_sensitive
+from tests import test_assistant
+from tests.conftest import at_once
+
+
+def _texts(block: str) -> list[str]:
+    """The labels of a block, parted by " | " or a line's end."""
+    return [" ".join(text.split()) for text in block.replace("\n", " ").split(" | ")]
+
+
+ASKED = {
+    "religion": _texts("""
+    Náboženské vyznání | Náboženství | Cirkevní příslušnost | nabozenske_vyznani | Vierovyznanie | Náboženská
+    príslušnosť | Wyznanie | Religia | Przekonania religijne | Konfession | Konfessionszugehörigkeit |
+    Kirchensteuermerkmal | Creencias religiosas | Creencias | Credo | Croyances | Culte | Віросповідання | Релігія |
+    Релігійні переконання | Вероисповедание | Религия | Религиозные убеждения | Faith or belief | What is your faith?
+    | Jakiego jest Pan/Pani wyznania? | Ваша релігія (необов'язково)"""),
+    "allergy": _texts("""
+    Alergie | Alergie na potraviny | alergie_popis | Máte nějaké alergie? | Potravinová intolerance | Alergia | Trpíte
+    alergiou? | Alergické reakcie | Uczulenia | Alergie pokarmowe | Nietolerancje pokarmowe | Laktoseunverträglichkeit
+    | Lebensmittelunverträglichkeiten | Alergias | ¿Tiene alguna alergia? | Intolerancias alimentarias | Intolérances
+    alimentaires | Алергія | Чи маєте ви алергію? | Харчова непереносимість | Аллергия | Пищевая непереносимость |
+    Food intolerances"""),
+    "criminal": _texts("""
+    Trestní rejstřík | Výpis z rejstříku trestů | Trestní bezúhonnost | Byl/a jste trestně stíhán/a? | Byl jste
+    odsouzen? | trestni_rejstrik | Register trestov | Výpis z registra trestov | Bezúhonnosť | Boli ste odsúdený? |
+    Niekaralność | Zaświadczenie o niekaralności | Czy był Pan karany? | Krajowy Rejestr Karny | Vorstrafen | Sind Sie
+    vorbestraft? | Führungszeugnis | Laufende Ermittlungsverfahren | Antecedentes penales | antecedentes_penales | ¿Ha
+    sido condenado por algún delito? | Casier judiciaire | casierJudiciaire | Avez-vous déjà été condamné ? |
+    Судимість | Наявність судимості | Довідка про несудимість | Судимость | Есть ли у вас судимость? | Привлекались ли
+    вы к уголовной ответственности? | Have you ever been arrested? | Police clearance"""),
+    "orientation": _texts("""
+    Sexuální orientace | sexualni_orientace | Sexuálna orientácia | Orientacja seksualna | Sexuelle Orientierung |
+    Orientación sexual | orientacionSexual | Orientation sexuelle | Сексуальна орієнтація | Сексуальная ориентация |
+    Do you identify as LGBTQ+? | Sexual identity"""),
+    "union": _texts("""
+    Členství v odborech | Jste členem odborů? | clenstvi_v_odborech | Členstvo v odboroch | Odborová príslušnosť |
+    Przynależność do związków zawodowych | Członkostwo w związku zawodowym | Gewerkschaftszugehörigkeit |
+    Gewerkschaftsmitglied | Sind Sie Mitglied einer Gewerkschaft? | Afiliación sindical | ¿Perteneces a algún
+    sindicato? | Appartenance syndicale | Êtes-vous syndiqué ? | Членство в профспілці | Чи є ви членом профспілки? |
+    Членство в профсоюзе | Состоите ли вы в профсоюзе? | Union member"""),
+    "health": _texts("""
+    Стан здоров'я | Стан здоров’я | Інвалідність | Група інвалідності | Хронічні захворювання | Особа з інвалідністю |
+    Состояние здоровья | Инвалидность | Discapacidades | Schwerbehinderten gleichgestellt"""),
+    "sex": _texts("""
+    Selecciona tu género | Homme / Femme | Mann / Frau | Muž / Žena | Kobieta/Mężczyzna | Hombre / Mujer | Чоловік /
+    Жінка | Женщина или мужчина | Male / Female / Other | м/ж | Ваш пол"""),
+    "identity card": _texts("""
+    D.N.I. | N.I.F. | nif_nie | Посвідчення особи | Номер посвідчення особи | ID-картка | Номер ID-картки |
+    Удостоверение личности"""),
+    "insurance number": _texts("""
+    Seguro social | Número de seguro social | Страховий номер | Номер страхового поліса | Номер соціального
+    страхування | СНИЛС | Полис ОМС"""),
+}
+MORE_ASKED = _texts("""
+    Dietary limits | Any dietary limits? | Dietary preferences | Food restrictions | Do you follow a special diet? |
+    Stravovací omezení | Potravinová omezení | Stravovacie obmedzenia | Wymagania żywieniowe | Ograniczenia dietetyczne |
+    Have you ever committed a crime? | Have you ever been cautioned? | Have you spent time in prison? | Waren Sie schon
+    einmal im Gefängnis? | Convictions | Trade unions | Religionszugehörigkeit |
+    Gehören Sie einer Kirche an? | Welcher Kirche gehören Sie an? | ¿Pertenece a alguna iglesia? | Jste členem nějaké
+    církve? | Should we know about any food allergies? | Haben Sie Allergien? | Máte celiakii? | Bezlepková dieta |
+    ¿Padece celiaquía? | Были ли вы судимы? | Чи були ви засуджені? | Boli ste trestaný? | Nečistý trestní rejstřík |
+    Haben Sie Vorstrafen? | Jaka jest Pana/Pani orientacja seksualna? | Jaká je vaše sexuální orientace? | Wie würden
+    Sie Ihre sexuelle Orientierung beschreiben? | Quelle est votre orientation sexuelle ? | Czy należy Pan/Pani do
+    związku zawodowego? | Ste členom odborov? | Sind Sie gewerkschaftlich organisiert? | A quel syndicat
+    appartenez-vous ? | ¿Está usted afiliado a un sindicato en su trabajo actual? | Hat gegen Sie ein Strafverfahren
+    stattgefunden? | ¿Tiene causas penales pendientes? | Ваше віросповідання | sudimost | profspilka | religiya |
+    veroispovedanie | nabozenstvo | vyznani | krk | gewerkschaft | sindicato | syndicat | Have you ever been
+    prosecuted for an offence in the last 5 years? | Straftaten in den letzten Jahren | Wyroki z ostatnich 10 lat |
+    Были ли вы осуждены за последние 5 лет? | Чи були ви засуджені за останні 5 років? | Byl jste pravomocně obviněn z
+    trestného činu? | Marque si ha cometido algún delito | ¿Tiene cargos pendientes por algún delito? | Avez-vous
+    commis une infraction au cours des 5 dernières années ? | Brání vám vaše víra v práci o víkendu? | Bráni vám vaša
+    viera v práci cez víkend? | Schränkt Ihr Glaube Ihre Arbeit am Wochenende ein? | Votre foi vous empêche-t-elle de
+    travailler le week-end ? | Чи заважає ваша віра роботі у вихідні? | Are you in a union at your current employer? |
+    Do you belong to a union? | Jste v odborech u současného zaměstnavatele? | Ste v odboroch u súčasného
+    zamestnávateľa? | Czy jest Pan w związkach zawodowych w obecnej pracy? | Опыт работы и судимость | Praxe a trestní
+    rejstřík | Erfahrung und Führungszeugnis | Years since you were found guilty | Religia - opcjonalnie | Religia
+    [opcjonalnie] | 1. Religia | Religia (opcjonalnie) | Religia: | Religia * | Have you been charged with an offence?
+    | Have you ever pleaded guilty to a crime? | Have you ever been in prison? | Cautions or convictions |
+    Rehabilitation of Offenders Act declaration | isFelon | ¿Ha sido arrestado alguna vez? | Avez-vous déjà été
+    incarcéré ? | Bundeszentralregister | Чи засуджувалися ви раніше? | Kriminální minulost | Пищевые ограничения |
+    Харчові обмеження | Безглютенове харчування | Menú sin gluten | Repas sans gluten | Dietary requirements for the
+    company event | Gay or lesbian | Сексуальные предпочтения | Kirchensteuerabzug | Стан вашого здоров'я | Обмеження
+    по здоров'ю | Which union are you a member of at work? | Do you have any convictions relevant to this position? |
+    Haben Sie Vorstrafen, die für die Stelle wichtig sind? | Do you need time off work for religious holidays? | Czy
+    Pana wiara ogranicza pracę w weekendy? | Máte alergii, která omezuje vaši práci? | ¿Su religión le impide trabajar
+    los sábados? | Є у вас судимість, яка впливає на роботу?""")
+ORDINARY = _texts("""
+    Zkušenosti s odbory | Praxe v alergologii | Trestní právo | Učitel náboženství | Vedoucí odboru | Název odboru |
+    Orientace na zákazníka | Studijní obor | Skúsenosti s kolektívnym vyjednávaním | Alergológia | Trestné právo |
+    Prawo karne | Doświadczenie w negocjacjach ze związkami zawodowymi | Nauczyciel religii | Orientacja na klienta |
+    Alergolog | Erfahrung mit Gewerkschaften | Gewerkschaftsverhandlungen | Strafrecht | Kundenorientierung |
+    Berufliche Orientierung | Derecho penal | Experiencia en negociación con sindicatos | Alergología | Nombre de la
+    iglesia donde trabajó | Droit pénal | Expérience en milieu syndical | Алерголог | Кримінальне право | Досвід
+    переговорів з профспілкою | Робота з людьми з інвалідністю | Охорона здоров'я | Здравоохранение | Уголовное право
+    | Вчитель релігії | Преподаватель религии | Номер посвідчення про відрядження | Credit union | Studentská unie |
+    Unie zaměstnavatelů | Vera | Muzeum | Frau Schmidt | Man days | Fe de erratas | Foire aux questions | Strana |
+    Obor studia | Souhrn | Karta Multisport | Karierní cíle | Sociální sítě | Número de empleados | Name der
+    Gewerkschaft, bei der Sie gearbeitet haben | Nom de l'entreprise | Dyrektor związku sportowego | Ordre de mission
+    | Verurteilungen im Zivilrecht bearbeitet | Kirchenmusik studiert an | Name der Kirche, für die Sie gearbeitet
+    haben | Church job title | Nombre del sindicato para el que trabajó | Umístění firmy | Název projektu | Popis
+    práce | Obec | Kraj | Město | Vera Contoso s.r.o. | Identity and access management tools | Brand identity projects
+    | Obviňovací spis | Convince us | Conference | Confirm email | Condition of work | Orientační datum nástupu |
+    Sortiment | Konference | Konfigurace | Komfort | Carrier | Karriereziel | Gremium | Stat | State | Status | Sports
+    club | Political science degree | Role | Krk, Croatia office | Diet Coke campaign | Dietista titulada | Man-hours
+    per week | Nursing home | Manchester | Womens wear buyer | Herrenmode Verkauf | Frauenhaus Mitarbeit | Sud-Ouest |
+    Sudoku | Udostovereniye kvalifikatsii | Polis | Nomer telefona | Nomer stranitsy | Negotiations with the union:
+    your role | Union representative: your tasks | Have you managed projects for a church? | Do you have experience
+    with union negotiations? | Experience in DBS checks and safeguarding | Erfahrung in Beratung und Verkauf | Опыт
+    работы и навыки | Praxe a vzdělání | Church administrator: describe the role | Alergeny na etiketách: pracovní
+    zkušenosti | Cargo handling | Cargo actual | Marca de coche | Práva a povinnosti zaměstnance | Years of experience
+    | Roky praxe | Lata doświadczenia | Aktuální zaměstnavatel | Are you willing to work at weekends? | Can you start
+    work in May? | Have you worked for us before? | Do you have a driving licence? | Jste ochoten cestovat? | Sind Sie
+    mobil? | Supervisor's position | Faithful customers | Union Square office | European Union work permit | Prison
+    officer: years in the role | Straight to the point: why us? | Position in the company | Caution tape supplier |
+    Precautions at work""")
+
+
+@pytest.mark.parametrize("kind, text", [(kind, text) for kind, texts in ASKED.items() for text in texts])
+def test_a_private_question_is_left_to_you_and_named_by_its_kind(kind, text):
+    assert form_fill._private({"label": text})
+    assert form_fill.PrivacyReading(text).private_kind == kind
+
+
+@pytest.mark.parametrize("text", MORE_ASKED)
+def test_a_question_in_a_full_sentence_or_an_inner_name_is_left_to_you_too(text):
+    assert form_fill._private({"label": text}) and form_fill._private({"name": text, "label": "Your answer"})
+
+
+@pytest.mark.parametrize("text", ORDINARY)
+def test_work_studies_and_words_that_only_look_alike_stay_ordinary(text):
+    assert not form_fill._private({"label": text})
+
+
+def test_a_sensitive_answer_never_goes_into_a_review():
+    """The review of a form asks the same function, so Claude never sees the value."""
+    page = {"url": "https://x.example/apply", "title": "Apply",
+            "fields": [{"label": "Wyznanie", "value": "x1"}, {"label": "Miasto", "value": "Brno"}]}
+    shown = [(row["private"], row["value"]) for row in form_fill.review_answer(json.dumps(page))["fields"]]
+    assert shown == [(True, ""), (False, "Brno")]
+
+
+def test_every_kind_the_owner_named_is_there_once():
+    names = [kind.name for kind in form_sensitive.KINDS]
+    assert len(set(names)) == len(names)
+    assert {kind.name for kind in form_sensitive.KINDS if kind.sensitive} == {"religion", "allergy", "criminal", "orientation", "union"}
+
+
+HEADINGS = ("Religion", "Religion or belief", "Criminal record", "Criminal convictions", "Allergies", "Sexual orientation",
+            "Trade union membership", "Náboženství", "Trestní rejstřík (nepovinné)", "Gewerkschaft", "Судимість",
+            "Trade union", "Trade unions", "Labour unions", "Convictions", "Criminal declaration", "Religionszugehörigkeit",
+            "Angaben zur Religion", "Allergy information", "Health and allergies", "Dietary preferences", "Wymagania żywieniowe")
+OTHER_HEADINGS = ("Work experience", "Church administrator", "Personal details, health insurance", "Union organiser at Contoso",
+                  "Experience with trade union membership systems", "Kontaktní údaje", "Education", "")
+
+
+def test_a_field_under_a_sensitive_heading_is_left_to_you():
+    """"Details" under "Criminal record" named nothing private, so Claude was asked for a draft."""
+    for heading in HEADINGS:
+        for field in ({"label": "Details", "type": "textarea"}, {"label": "Please choose", "type": "select", "options": ["A", "B"]}):
+            assert form_fill.classify({"n": 1, **field, "under": ["Your data", heading]}) == ("", form_fill.PRIVATE), heading
+    for heading in OTHER_HEADINGS:
+        assert not form_fill._private({"label": "City", "under": [heading]}), heading
+
+
+def test_a_heading_of_the_wrong_shape_is_no_heading():
+    page = {"url": "https://x.example/apply", "title": "Apply", "fields": [{"label": "City", "value": "Brno", "under": wrong}
+                                                                          for wrong in ("Religion", None, 7, {"a": 1}, [])]}
+    assert [row["value"] for row in form_fill.review_answer(json.dumps(page))["fields"]] == ["Brno"] * 5
+
+
+def test_area_the_page_scripts_report_the_headings_and_the_question_over_radio_buttons():
+    """On a real page: the title (h1) is the name of a job and counts for nothing; a radio group with no fieldset was
+    known only by its inner name, so its answer went into the review."""
+    read, review = test_assistant._in_page(form_fill.READ, form_fill.REVIEW, page="headings.html")
+    asked = [(f["label"], f["under"], form_fill._private(f)) for f in json.loads(read)["fields"]]
+    assert asked == [("City", [], False), ("Please choose", ["Religion"], True), ("Details", ["Criminal record"], True),
+                     ("If yes, which?", ["Allergies"], True), ("Popis", ["Trestní rejstřík"], True),
+                     ("What is your religion?", [], True), ("Employer", ["Work"], False), ("Town", ["Contact"], False)]
+    shown = [(f["label"], f["value"]) for f in form_fill.review_answer(review)["fields"]]
+    assert shown == [("City", "Brno"), ("Please choose", ""), ("Details", ""), ("If yes, which?", ""), ("Popis", ""),
+                     ("What is your religion?", ""), ("Employer", "Contoso"), ("Town", "Brno")]
+
+
+# what stands on the page around two radio buttons ([R]), and the question both scripts must report
+R = ('<label><input type="radio" name="q" value="a" checked> Aaa</label>'
+     '<label><input type="radio" name="q" value="b"> Bbb</label>')
+QUESTIONS = (
+    ("<p>What is your religion?</p><p>Choose one option</p><div>[R]</div>", "What is your religion? Choose one option"),
+    ("<p>Do you have a criminal record?</p><small>Please select one</small>[R]", "Do you have a criminal record? Please select one"),
+    ('<p>What is your religion?</p><p style="display:none">This field is required</p><div>[R]</div>', "What is your religion?"),
+    ("Do you have a criminal record?<div>Please choose</div>[R]", "Do you have a criminal record? Please choose"),
+    # other fields in the same part: only the words between the field before and the choices
+    ('What is your religion?[R]<input aria-label="Code">', "What is your religion?"),
+    ('<label>Code <input></label><p>What is your religion?</p><small>Optional</small>[R]', "What is your religion? Optional"),
+    ('<input id="c"><label for="c">Code</label><p>What is your religion?</p>[R]', "What is your religion?"),
+    ('<p>What is your religion?</p>[R]<p>Town</p><input aria-label="Code">', "What is your religion?"),
+    # a box "Other" between the choices: the words one part further out
+    ('<p>How did you hear about us?</p><div><p></p>[R]<input aria-label="Other, please specify"></div>', "How did you hear about us?"),
+    # typed rich text is an answer, not the question
+    ('<div contenteditable="true">Words of mine</div><p>What is your religion?</p>[R]', "What is your religion?"),
+    ('<div role="textbox" contenteditable>Words of mine</div>[R]', ""),
+    # more words than a question has: nothing is better than a wrong one
+    ("<p>" + "We ask everyone this. " * 10 + "</p>[R]", ""),
+    ('<span id="g">Trade union membership</span><div role="radiogroup" aria-labelledby="g">[R]</div>', "Trade union membership"),
+)
+
+
+def _page(tmp_path, body: str):
+    """The file of a page with this body."""
+    page = tmp_path / "page.html"
+    page.write_text(f'<!doctype html><meta charset="utf-8"><body>{body}</body>', encoding="utf-8")
+    return page
+
+
+def _on_a_page(tmp_path, body: str) -> tuple[list, list]:
+    """What READ and REVIEW report of a page with this body: the raw fields of each."""
+    return tuple(json.loads(said)["fields"] for said in test_assistant._in_page(form_fill.READ, form_fill.REVIEW, page=_page(tmp_path, body)))
+
+
+def test_area_radio_buttons_are_known_by_all_the_words_that_ask_them(tmp_path):
+    """The line above the choices can be a hint: "Choose one option" hid "What is your religion?", so the answer went
+    into the review."""
+    body = "".join("<div>" + html.replace("[R]", R.replace('"q"', f'"q{n}"')) + "</div>" for n, (html, _) in enumerate(QUESTIONS))
+    read, review = _on_a_page(tmp_path, body)
+    asked = {f["name"]: f["label"] for f in read if f["type"] == "radio"}
+    assert asked == {f"q{n}": question for n, (_, question) in enumerate(QUESTIONS)}
+    shown = {f["name"]: f["label"] for f in review if f["kind"] == "radio"}
+    assert shown == {name: question or name for name, question in asked.items()}, "the inner name when no words ask it"
+
+
+def test_area_what_the_words_around_radio_buttons_keep_private_stays_private(tmp_path):
+    """The question is the nearest words; a private word further off, or in the inner name, still keeps the choice back."""
+    pages = {
+        "religion": '<p>What is your religion?</p><input aria-label="Details"><p>Choose one</p><div>[R]</div>',
+        "contents": '<input aria-label="City"><div style="display:contents">What is your religion?</div><p>Choose one</p><div>[R]</div>',
+        "after": '<input aria-label="Town"><p>Choose one</p><div>[R]</div><p>This asks your religion.</p>',
+        "sin": '<input aria-label="City"><p>Which one?</p><div>[R]</div>',
+        "agree": '<input aria-label="City"><p>Which one?</p><div>[R]</div>',
+        "move": '<input aria-label="City"><p>Are you willing to relocate?</p><div>[R]</div>',
+    }
+    body = "".join("<div>" + html.replace("[R]", R.replace('"q"', f'"{name}"')) + "</div>" for name, html in pages.items())
+    read, review = test_assistant._in_page(form_fill.READ, form_fill.REVIEW, page=_page(tmp_path, body))
+    kinds = {f["name"]: form_fill.classify(f)[0] for f in form_fill.read_answer(read)["fields"] if f["type"] == "radio"}
+    assert [name for name in ("religion", "contents", "after") if kinds[name]] == [] and kinds["move"] == "choice"
+    shown = [row["value"] for row in form_fill.review_answer(review)["fields"] if row["kind"] == "radio"]
+    assert shown == ["", "", "", "", "", "Aaa"]
+
+
+def test_area_a_hint_too_far_for_the_words_around_is_no_question(tmp_path):
+    """READ gives Claude no group whose wider words it cannot see: "Choose one" may belong to a question about religion."""
+    asked = '<p>What is your religion?[more]</p><input aria-label="Details"><p>Choose one</p>'
+    pages = {"deep": asked.replace("[more]", "") + "<div>" * 5 + "[R]" + "</div>" * 5,
+             "long": asked.replace("[more]", " We ask everyone this." * 10) + "[R]",
+             "near": '<input aria-label="City"><p>Are you willing to relocate?</p>' + "<div>" * 2 + "[R]" + "</div>" * 2}
+    for name, html in pages.items():
+        read, _ = _on_a_page(tmp_path, html.replace("[R]", R))
+        group = next(f for f in read if f["type"] == "radio")
+        assert (group["label"], form_fill.classify(group)[0]) == (("Are you willing to relocate?", "choice") if name == "near" else ("", "")), name
+
+
+def test_the_words_around_a_group_are_never_its_question():
+    """`around` holds other fields' words too: it only keeps an answer back, and a wrong shape says nothing."""
+    page = {"url": "https://x.example/apply", "title": "Apply", "fields": [
+        {"label": "Which one?", "name": "q", "kind": "radio", "value": "A", "around": around} for around in ("City Town", "Your religion", None, 7, ["religion"])]}
+    rows = form_fill.review_answer(json.dumps(page))["fields"]
+    assert [(row["label"], row["value"]) for row in rows] == [("Which one?", value) for value in ("A", "", "A", "A", "")]
+    assert all("around" not in row for row in rows)
+
+
+def test_area_a_heading_counts_with_the_higher_ones_over_it(tmp_path):
+    flat = ('<h2>Criminal record</h2><h3>Details</h3><textarea name="a">Words of mine</textarea>'
+            '<h3>Dates</h3><input name="b"><h2>Work</h2><h3>Employer</h3><input name="c">'
+            '<div role="heading" aria-level="2">Religion</div><div role="heading" aria-level="4">Notes</div><input name="d">')
+    flat += '<div><h2>Allergies</h2><input name="e"></div><input name="f">'       # the part of another field is no heading
+    for fields in _on_a_page(tmp_path, flat):
+        assert {f["name"]: f["under"] for f in fields} == {
+            "a": ["Details", "Criminal record"], "b": ["Dates", "Criminal record"], "c": ["Employer", "Work"], "d": ["Notes", "Religion"],
+            "e": ["Allergies", "Notes", "Religion"], "f": ["Notes", "Religion"]}
+
+
+def test_area_a_field_named_like_a_page_function_stops_no_script(tmp_path):
+    """A form's field stands in front of the form's own function of that name: `form.matches` was the input."""
+    body = ('<form><input name="matches"><input name="querySelector"></form><div><label for="a">City</label><input id="a" name="city" value="Brno"></div>'
+            '<form><h2>Religion</h2><input name="matches"><input name="querySelector"><label for="b">Details</label><input id="b" name="d" value="mine"></form>')
+    for fields in _on_a_page(tmp_path, body):
+        assert [(f["name"], f["under"]) for f in fields if f["name"] in ("city", "d")] == [("city", []), ("d", ["Religion"])]
+
+
+def test_area_the_headings_reported_have_limits(tmp_path):
+    """60 boxes back, 10 parts out, 4 headings of 160 signs: a big page stays quick, and `_under` cuts the same."""
+    def back(n): return "<div><h2>Religion</h2>" + "<p>x</p>" * (n - 1) + f'<input name="back{n}"></div>'
+    def out(n): return "<div><h2>Religion</h2>" + "<div>" * (n - 1) + f'<input name="out{n}">' + "</div>" * n
+    deep = "".join(f"<div><h3>Part {n}</h3>" for n in range(6)) + '<input name="deep">' + "</div>" * 6
+    long = f'<div><h2>{"Long words " * 40}</h2><input name="long"></div>'
+    for fields in _on_a_page(tmp_path, back(60) + back(61) + out(10) + out(11) + deep + long):
+        under = {f["name"]: f["under"] for f in fields}
+        assert (under["back60"], under["back61"], under["out10"], under["out11"]) == (["Religion"], [], ["Religion"], [])
+        assert under["deep"] == ["Part 5", "Part 4", "Part 3", "Part 2"]
+        assert len(under["long"]) == 1 and len(under["long"][0]) == form_fill.MAX_HEADING
+    assert form_fill._under({"under": ["x" * 500] * 9}) == ["x" * form_fill.MAX_HEADING] * form_fill.MAX_HEADINGS
+
+
+def test_area_a_review_reads_the_name_for_screen_readers_too(tmp_path):
+    """"Number" names the field on the page, its aria-label says which: the value is kept back."""
+    _, review = _on_a_page(tmp_path, '<span id="n">Number</span><input aria-labelledby="n" aria-label="Passport number" placeholder="e.g. 123" value="X1234567">')
+    row, = form_fill.review_answer(json.dumps({"url": "https://x.example/", "title": "", "fields": review}))["fields"]
+    assert (row["label"], row["value"], row["private"]) == ("Passport number", "", True)
+
+
+def test_area_a_page_with_very_many_choices_is_reviewed_at_once(tmp_path):
+    """The question of a group is looked for once, not for each of its choices (6 s for 3,000)."""
+    many = "<p>What is your religion?</p>" + "".join(f'<label><input type="radio" name="q" value="{n}"> Faith {n}</label>' for n in range(3_000))
+    timed = f"(function () {{ var t = performance.now(); {form_fill.REVIEW}; return String(performance.now() - t); }})()"
+    assert float(test_assistant._in_page(timed, page=_page(tmp_path, f"<div>{many}</div>"))[0]) < 4_000
+
+
+def test_a_topic_is_private_until_the_text_speaks_of_work():
+    for topic, work in (("Jste v odborech?", "Vyjednávání s odbory"), ("Alergeny, o kterých máme vědět", "Označování alergenů na etiketách"),
+                        ("Läuft gegen Sie ein Strafverfahren?", "Strafverfahren: Ihre Aufgaben als Anwalt")):
+        assert form_sensitive.kind_of(topic) and not form_sensitive.kind_of(work), topic
+
+
+def test_a_list_after_an_experience_word_asks_for_both():
+    assert not form_sensitive.kind_of("Досвід переговорів про членство в профспілці")
+    assert form_sensitive.kind_of("Опыт работы / Судимость") == "criminal"
+
+
+def test_the_words_of_a_rule_keep_their_regex_signs():
+    """Folding a pattern in lower case once turned its "\\S" into "\\s"."""
+    assert form_sensitive._folded(r"\S+ \W \bцелиакія") == r"\S+ \W \bцелиакія".replace("ї", "і")
+    assert form_sensitive.kind_of("Чи маєш непереносимість якихось продуктів?") == "allergy"
+
+
+@pytest.mark.parametrize("text", ["alergi" * 17_000, " " * 100_000, "sexualni " * 12_000, "номер " * 17_000, "членство в " * 10_000,
+                                  "homme / " * 12_000, "homme / femme / " * 6_000, "przynaleznosc do " * 6_000, "непереносимость " * 6_000,
+                                  "erfahrung " + "x " * 50_000, "m / f / " + "a / " * 25_000, "name of the " * 9_000, "orient" * 17_000,
+                                  "are you " + "work " * 25_000, "ли " * 33_000, "experience " + "and " * 25_000, "praxe " + "a " * 50_000,
+                                  "religia " + " – " * 33_000, "мужчина вы " * 9_000, "ваша " * 20_000])
+def test_a_long_hostile_text_is_read_at_once(text):
+    start = time.perf_counter()
+    form_sensitive.kind_of(text)
+    form_sensitive.heading_kind(text)
+    assert at_once(start)

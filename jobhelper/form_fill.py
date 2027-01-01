@@ -31,9 +31,10 @@ from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import details, email_client, form_answers, mailhosts, places, textfmt
+from . import details, email_client, form_answers, form_sensitive, mailhosts, places, textfmt
 
 MAX_FIELDS = 200
+MAX_HEADINGS, MAX_HEADING = 4, 160           # the headings over a field that a page script reports, and their length
 _MARK = re.compile(r"__([A-Z]+)__")          # where a script takes a value
 
 
@@ -308,6 +309,87 @@ _SAME = r"""
   }
 """
 
+# what a field is asked by more than its own label, for READ and REVIEW (each has its own `text`, `clean` and `label`)
+_ASKED = r"""
+  // the page's own functions, as a form's field named "matches" stands in front of the form's
+  function is(el, what) { return Element.prototype.matches.call(el, what); }
+  function first(el, what) { return Element.prototype.querySelector.call(el, what); }
+  function all(el, what) { return Element.prototype.querySelectorAll.call(el, what); }
+  function named(el) {                           // the name a page gives a part for screen readers
+    var by = (el.getAttribute('aria-labelledby') || '').split(/\s+/), root = el.getRootNode();
+    var said = by.map(function (id) { return id && root.getElementById ? text(root.getElementById(id)) : ''; }).filter(Boolean).join(' ');
+    return clean(said || el.getAttribute('aria-label'));
+  }
+  // the headings a field stands under, from the nearest out: the legend or the name of its group, and the heading before it in
+  // each part around it, with the higher ones it stands under ("Details" under "Criminal record"). Never the page's own title
+  // (h1), which is often the name of the job.
+  // shortcut: 10 parts out and 60 boxes back in each, so a big page stays quick; a heading further away reads as none
+  function headings(el) {
+    var found = [], H = 'h2, h3, h4, h5, h6, [role=heading]:not([aria-level="1"]):not(h1)';
+    function level(h) { return Number(h.getAttribute('aria-level') || h.tagName.slice(1)) || 2; }
+    for (var node = el, up = 0; node && up < 10 && found.length < __HEADINGS__; up++) {
+      for (var b = node.previousElementSibling, back = 0, over = 9; b && back < 60 && over > 2; b = b.previousElementSibling, back++) {
+        var h = is(b, H) ? b : (first(b, FIELD) ? null : first(b, H));      // a box around a heading, not the part of other fields
+        if (h && level(h) < over && text(h) && text(h) === text(b)) { over = level(h); found.push(text(h).slice(0, __HEADING__)); }
+      }
+      node = node.parentElement || node.getRootNode().host;
+      if (!node) break;
+      var legend = node.tagName === 'FIELDSET' ? first(node, 'legend') : null;
+      var own = legend && legend.closest('fieldset') === node ? text(legend) : (is(node, '[role=group], [role=radiogroup], [role=region], section, fieldset') ? named(node) : '');
+      if (own) found.push(own.slice(0, __HEADING__));
+    }
+    return found.slice(0, __HEADINGS__);
+  }
+  function without(whole, parts) {
+    parts.forEach(function (part) { if (part) whole = whole.replace(part, ' '); });
+    return clean(whole);
+  }
+  // what a person fills in; typed rich text is an answer, never the words of a question
+  var FIELD = 'input:not([type=hidden]), select, textarea, [contenteditable]:not([contenteditable=false]), [role=textbox]';
+  function choices(root, name) { return Array.prototype.filter.call(root.querySelectorAll('input[type=radio]'), function (r) { return r.name === name; }); }
+  function says(r) { return r.labels && r.labels.length ? text(r.labels[0]) : ''; }
+  // all the words around a group of choices, other fields' words too: only for the privacy rule, never the question itself
+  function around(el, root, name) {
+    var said = choices(root, name).map(says);
+    for (var node = el.parentElement, up = 0; node && up < 5; node = node.parentElement, up++) {
+      var rest = without(text(node), said);
+      if (rest) return rest.length > 200 ? '' : rest;
+    }
+    return '';
+  }
+  // `wide` is `around` where the group may be answered (READ): with no words in its reach the words found further off can be
+  // a hint alone, so there is no question and the group is left to the person
+  function question(el, root, name, wide) {      // what a group of choices is asked: its legend, its label, or the words around it
+    var set = el.closest('fieldset');
+    if (set && set.querySelector('legend') && text(set.querySelector('legend'))) return text(set.querySelector('legend'));
+    var group = el.closest('[role=radiogroup]');
+    if (group && label(group, root)) return label(group, root);
+    var mine = choices(root, name), said = mine.map(says), node = el;
+    for (var up = 0, inner = el; up < 5 && node.parentElement; up++) {
+      inner = node;
+      node = node.parentElement;
+      if (Array.prototype.some.call(all(node, FIELD), function (f) { return mine.indexOf(f) < 0; })) break;      // these words belong to other fields too
+      var rest = without(text(node), said);
+      if (rest.length > 200) break;
+      if (rest) return rest;
+    }
+    // all the words between the field before and the choices: the nearest line alone can be a hint ("Choose one")
+    // (one part further out when there are none: a box "Other" can stand between the choices)
+    if (wide === '') return '';
+    var above = [], stop = false;
+    for (var out = 0; inner && out < 5 && !stop && !clean(above.join(' ')); out++, inner = inner.parentElement) {
+      for (var line = inner.previousSibling; line; line = line.previousSibling) {
+        if (line.nodeType === 3) { above.unshift(line.data); continue; }
+        if (line.nodeType !== 1 || mine.indexOf(line) >= 0 || mine.indexOf(line.control) >= 0) continue;
+        if (is(line, FIELD) || first(line, FIELD) || line.control) { stop = true; break; }
+        if (line.getClientRects().length) above.unshift(text(line));      // not a hidden line ("This field is required")
+      }
+    }
+    above = clean(above.join(' '));
+    return above.length <= 200 ? above : '';
+  }
+""".replace("__HEADINGS__", str(MAX_HEADINGS)).replace("__HEADING__", str(MAX_HEADING))
+
 _READ = r"""
 (function (host) {
   // another site is in front than the one asked for: nothing on it is marked
@@ -366,26 +448,7 @@ _READ = r"""
     }
     return clean(out);
   }
-  function without(whole, parts) {
-    parts.forEach(function (part) { if (part) whole = whole.replace(part, ' '); });
-    return clean(whole);
-  }
-  function question(el, root, name) {            // what a group of choices is asked: its legend, its label, or the words around it
-    var set = el.closest('fieldset');
-    if (set && set.querySelector('legend') && text(set.querySelector('legend'))) return text(set.querySelector('legend'));
-    var group = el.closest('[role=radiogroup]');
-    if (group && label(group, root)) return label(group, root);
-    var same = root.querySelectorAll('input[type=radio]'), mine = [], node = el;
-    for (var i = 0; i < same.length; i++) if (same[i].name === name) mine.push(same[i]);
-    var said = mine.map(function (r) { return r.labels && r.labels.length ? text(r.labels[0]) : ''; });
-    for (var up = 0; up < 5 && node.parentElement; up++) {
-      node = node.parentElement;
-      var rest = without(text(node), said);
-      if (rest.length > 200) break;
-      if (rest) return rest;
-    }
-    return '';
-  }
+  __ASKED__
   // what READ does not read this time (a frame out of sight, the rest of the page past the most fields): no mark a page planted
   // there, or an earlier READ left there, stays
   function strip(root, from) {
@@ -427,7 +490,7 @@ _READ = r"""
           var now = text(el);
           n++;
           stamp(el, MARK, String(n));
-          fields.push({n: n, type: 'menu', name: '', id: clean(el.id).slice(0, 80), auto: '', label: label(el, root), hint: '',
+          fields.push({n: n, type: 'menu', name: '', id: clean(el.id).slice(0, 80), auto: '', label: label(el, root), hint: '', under: headings(el),
                        required: el.getAttribute('aria-required') === 'true', most: 0, options: [], combo: false,
                        filled: !!now && !/^(select|choose|please|pick|none|-|\u2014|\.)/i.test(now)});
         } else if (role === 'listbox' || role === 'radio' || role === 'checkbox' || role === 'switch') boxes++;
@@ -447,7 +510,7 @@ _READ = r"""
           if (/__TICK__/i.test(says) && !/__NEVER_TICK__/i.test(says)) {
             n++;
             stamp(el, MARK, String(n));
-            fields.push({n: n, type: 'checkbox', name: clean(el.name).slice(0, 80), id: clean(el.id).slice(0, 80), auto: '', label: says, hint: '',
+            fields.push({n: n, type: 'checkbox', name: clean(el.name).slice(0, 80), id: clean(el.id).slice(0, 80), auto: '', label: says, hint: '', under: headings(el),
                          required: false, filled: !!el.checked, most: 0, options: [], combo: false});
             continue;
           }
@@ -456,8 +519,9 @@ _READ = r"""
         var group = groups[el.name];              // the radio buttons of one question are one field
         if (!group) {
           n++;
-          group = groups[el.name] = {n: n, type: 'radio', name: clean(el.name).slice(0, 80), id: '', auto: '', label: question(el, root, el.name),
-                                     hint: '', required: !!el.required, filled: false, most: 0, options: [], combo: false};
+          var wide = around(el, root, el.name);
+          group = groups[el.name] = {n: n, type: 'radio', name: clean(el.name).slice(0, 80), id: '', auto: '', label: question(el, root, el.name, wide), around: wide,
+                                     hint: '', under: headings(el), required: !!el.required, filled: false, most: 0, options: [], combo: false};
           fields.push(group);
         }
         stamp(el, OPT, group.n + ':' + group.options.length);
@@ -491,7 +555,7 @@ _READ = r"""
         code = (clean(el.options[el.selectedIndex].text).match(/\+\d{1,4}\b/) || [''])[0];
       fields.push({n: n, type: type, name: clean(el.name).slice(0, 80), id: clean(el.id).slice(0, 80),
                    auto: clean(el.getAttribute('autocomplete')).slice(0, 60), label: called,
-                   hint: hint, accept: type === 'file' ? clean(el.getAttribute('accept')).slice(0, 200) : '', bare: bare, code: code, part: part, group: group.slice(0, 120),
+                   hint: hint, accept: type === 'file' ? clean(el.getAttribute('accept')).slice(0, 200) : '', bare: bare, code: code, part: part, group: group.slice(0, 120), under: headings(el),
                    required: !!(el.required || el.getAttribute('aria-required') === 'true'),
                    filled: filled, most: el.maxLength > 0 ? el.maxLength : 0, options: options,
                    combo: !el.readOnly && (el.getAttribute('role') === 'combobox' || !!el.getAttribute('aria-autocomplete') || el.getAttribute('aria-haspopup') === 'listbox')});
@@ -501,7 +565,7 @@ _READ = r"""
   walk(document);
   return JSON.stringify({url: location.href, title: clean(document.title), from: String(document.referrer || '').slice(0, 2000), fields: fields, frames: frames.slice(0, 5), boxes: boxes, adds: adds.slice(0, 20)});
 })(__HOST__)
-""".replace("__MOST__", str(MAX_FIELDS)).replace("__CHOSEN__", _CHOSEN).replace("__SEEN__", _SEEN.strip()).replace("__SAME__", _SAME.strip()) \
+""".replace("__MOST__", str(MAX_FIELDS)).replace("__CHOSEN__", _CHOSEN).replace("__SEEN__", _SEEN.strip()).replace("__SAME__", _SAME.strip()).replace("__ASKED__", _ASKED.strip()) \
     .replace("__TICK__", CURRENT_BOX_WORDS + "|" + FLUENT_WORDS).replace("__NEVER_TICK__", NEVER_TICK_WORDS).strip()
 
 
@@ -867,6 +931,8 @@ REVIEW = r"""
   __SAME__
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
   function text(el) { return el ? clean(el.innerText || el.textContent) : ''; }
+  __ASKED__
+  function label(el) { return named(el) || name(el); }
   function name(el) {
     if (el.labels && el.labels.length && text(el.labels[0])) return text(el.labels[0]);
     if (el.getAttribute('aria-label')) return clean(el.getAttribute('aria-label'));
@@ -894,9 +960,8 @@ REVIEW = r"""
       if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image' || type === 'password' || type === 'file' || type === 'checkbox') continue;
       if (type === 'radio') {
         if (!el.name) continue;
-        var set = el.closest('fieldset'), asked = set && set.querySelector('legend') ? text(set.querySelector('legend')) : el.name;
-        if (seen[el.name] === undefined) { seen[el.name] = out.length; out.push({label: asked.slice(0, 200), value: '', required: !!el.required, kind: 'radio', options: [],
-                                                                                 name: String(el.name).slice(0, 100), id: '', hint: '', auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)}); }
+        if (seen[el.name] === undefined) { var asked = question(el, root, el.name) || el.name; seen[el.name] = out.length; out.push({label: asked.slice(0, 200), around: around(el, root, el.name), value: '', required: !!el.required, kind: 'radio', options: [],
+                                                                                 name: String(el.name).slice(0, 100), id: '', hint: '', under: headings(el), auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)}); }
         var says = el.labels && el.labels.length ? text(el.labels[0]) : clean(el.value);
         if (out[seen[el.name]].options.length < 300) out[seen[el.name]].options.push(says.slice(0, 80));     // "I agree" under "Your answer": consent
         if (el.checked) out[seen[el.name]].value = says.slice(0, 200);
@@ -909,13 +974,19 @@ REVIEW = r"""
       out.push({label: name(el).slice(0, 200), value: value.slice(0, 3000), required: !!(el.required || el.getAttribute('aria-required') === 'true'), kind: type, options: options,
                 name: String(el.name || '').slice(0, 100), id: String(el.id || '').slice(0, 100),
                 hint: clean(el.getAttribute('placeholder') || el.getAttribute('aria-label') || '').slice(0, 200),
-                auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)});
+                under: headings(el), auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)});
     }
   }
   walk(document);
   return JSON.stringify({url: location.href, title: clean(document.title).slice(0, 300), fields: out});
 })()
-""".replace("__CHOSEN__", _CHOSEN).replace("__SEEN__", _SEEN.strip()).replace("__SAME__", _SAME.strip()).strip()
+""".replace("__CHOSEN__", _CHOSEN).replace("__SEEN__", _SEEN.strip()).replace("__SAME__", _SAME.strip()).replace("__ASKED__", _ASKED.strip()).strip()
+
+
+def _under(raw: dict[str, Any]) -> list[str]:
+    """The headings a page script found over a field (`headings` in `_ASKED`), checked."""
+    found = raw.get("under")
+    return [" ".join(str(heading).split())[:MAX_HEADING] for heading in found[:MAX_HEADINGS]] if isinstance(found, list) else []
 
 
 def review_answer(text: str) -> dict[str, Any]:
@@ -934,10 +1005,13 @@ def review_answer(text: str) -> dict[str, Any]:
         value = str(raw.get("value") or "")[:3000]
         kind = str(raw.get("kind") or "text")[:20]
         options = raw.get("options") if isinstance(raw.get("options"), list) else []
-        named = {"label": label, "name": raw.get("name"), "id": raw.get("id"), "hint": raw.get("hint"), "auto": raw.get("auto"),
+        named = {"label": label, "around": str(raw.get("around") or "")[:300], "name": raw.get("name"), "id": raw.get("id"), "hint": raw.get("hint"), "auto": raw.get("auto"),
+                 "under": _under(raw),
                  "options": [str(o)[:80] for o in options[:300]]}
         nameless = not label and not str(raw.get("name") or "").strip() and not str(raw.get("id") or "").strip()
-        private = nameless or _private(named) or _consent(named, _picks_by_options(kind)) or PrivateShape(value).found
+        # radio buttons also by their inner name alone: "sin" says more than "Which one?"
+        asked = [named, {**named, "label": str(raw.get("name") or "")}] if kind == "radio" else [named]
+        private = nameless or any(_private(one) or _consent(one, _picks_by_options(kind)) for one in asked) or PrivateShape(value).found
         fields.append({"label": label or "A field with no name", "value": "" if private else value, "filled": bool(value.strip()),
                        "required": bool(raw.get("required")), "private": private, "kind": kind})
     return {"url": str(data.get("url") or ""), "title": str(data.get("title") or "")[:300], "fields": fields}
@@ -1743,7 +1817,7 @@ class PrivacyReading:
         than once when there is none. A rule that matches any one counts; each is read on its own, as joined their digits
         would make new groups."""
         return (self.latin, self._folded(self._text.translate(_MODIFIER_LETTERS)),
-                self._folded(_unmarked(self._text)))
+                self._folded(textfmt.unmarked(self._text)))
 
     @staticmethod
     def _folded(text: str) -> str:
@@ -1779,17 +1853,43 @@ class PrivacyReading:
         forms = (self.written.lower(), _words({"label": self.written}), *asked)
         return any(map(_PRIVATE_CYRILLIC.search, forms)) and not any(map(_OPENS_ASKING_EXPERIENCE.match, asked))
 
+    @property
+    def private_kind(self) -> str:
+        """The kind of private question the text asks in any language ("religion", `form_sensitive.KINDS`), or '': read
+        with its "(...)" hints and without them, as a whole word counts only alone ("Religia (opcjonalnie)")."""
+        return next(filter(None, (form_sensitive.kind_of(_words({"label": text}))
+                                  for text in dict.fromkeys((self._text, _HINT.sub(" ", self._text))))), "")
+
+
+def _private_heading(text: str) -> bool:
+    """Whether a heading stands over questions that are always the person's ("Trestní rejstřík")."""
+    return bool(form_sensitive.heading_kind(_words({"label": _HINT.sub(" ", text)})))
+
+
+def _by_around(field: dict[str, Any]) -> dict[str, Any] | None:
+    """A group of radio buttons read by all the words around it (`around` in `_ASKED`) in place of its question, or None
+    when the page script gave none. The question is the nearest words and can be a hint ("Choose one"), so what is private
+    or a consent is looked for in the wider text too. It is never shown as the question: it holds other fields' words."""
+    around = str(field.get("around") or "")
+    return {**field, "label": around, "around": ""} if around else None
+
 
 def _private(field: dict[str, Any]) -> bool:
     """Whether the field is personal or payment information: its name read as written ("DoB", "PassWord") or as
     plain words ("Tax_ID", "Card-number"), with look-alike letters read as Latin ("Password" with a Cyrillic "a"); a
-    word that mixes alphabets; the same in Ukrainian or Russian ("Пароль"); or its autocomplete value ("cc-number",
-    "one-time-code"). The planner and the review of a form both ask this, so a value the planner leaves alone never
-    goes to Claude in a review either."""
+    word that mixes alphabets; the same in Ukrainian or Russian ("Пароль"); a private kind in any language ("Religia",
+    `form_sensitive`), also as a heading over the field ("Details" under "Criminal record"); or its autocomplete value
+    ("cc-number", "one-time-code"). The planner and the review of a form both ask this, so a value the planner leaves
+    alone never goes to Claude in a review either."""
+    wider = _by_around(field)
+    if wider and _private(wider):
+        return True
     readings = {key: PrivacyReading(str(field.get(key) or "")) for key in _NAME_KEYS}
     if any(reading.mixes_alphabets or reading.private_in_cyrillic for reading in readings.values()):
         return True
     if any(_PRIVATE_AUTO.fullmatch(t) for t in _readable(str(field.get("auto") or "")).lower().split()):
+        return True
+    if any(reading.private_kind for reading in readings.values()) or any(map(_private_heading, field.get("under") or ())):
         return True
     # the whole name in each Latin reading (`PrivacyReading.latin_readings`), once when two are the same
     latin_names = dict.fromkeys(zip(*(reading.latin_readings for reading in readings.values())))
@@ -1801,7 +1901,7 @@ def _names_private(latin: dict[str, str]) -> bool:
     written or as plain words."""
     written = " ".join(latin.values()).lower()
     plain = {key: _words({"label": _HINT.sub(" ", text)}) for key, text in latin.items()}
-    if _DAYS_HINT.fullmatch(_unmarked(_words({"label": latin["hint"]}))) and _NOTICE_LABEL.search(_unmarked(plain["label"])):
+    if _DAYS_HINT.fullmatch(textfmt.unmarked(_words({"label": latin["hint"]}))) and _NOTICE_LABEL.search(textfmt.unmarked(plain["label"])):
         plain["hint"] = ""
     parts = list(plain.values())
     alone = bool(_PRIVATE_ALONE.match(parts[0]))      # the label only: name="username" on an email box
@@ -1937,6 +2037,9 @@ def _consent(field: dict[str, Any], picked: bool = False) -> bool:
     """Whether answering the field gives consent in your name: by its label (a text box's hint says nothing: "We never
     share your personal data" under an email box is no question; its name or id as _consent_name reads them), and
     for a list or radios also by its own words and its options ("Please select one": "I agree" / "I do not agree")."""
+    wider = _by_around(field)
+    if wider and _consent(wider, picked):
+        return True
     label = _words({"label": field.get("label")})
     if not picked:
         return bool(_TYPED_CONSENT.search(label) or any(_consent_name(field.get(key)) for key in ("name", "id")))
@@ -1997,14 +2100,6 @@ def _row_date(field: dict[str, Any]) -> str:
 _HIDDEN = frozenset(chr(code) for first, last in (
     (0x034F, 0x034F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x2065, 0x2065), (0x2800, 0x2800),
     (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0xE0000, 0xE0FFF)) for code in range(first, last + 1))
-
-
-def _unmarked(text: str) -> str:
-    """The text with no combining mark (Unicode category Mn) after NFKD: "Pássword" and "Contraseña" read as
-    "Password" and "Contrasena". One privacy reading only (`PrivacyReading.latin_readings`): no other rule loses a mark."""
-    if text.isascii():
-        return text
-    return "".join(c for c in unicodedata.normalize("NFKD", text) if unicodedata.category(c) != "Mn")
 
 
 def _readable(text: str) -> str:
@@ -2632,7 +2727,8 @@ def read_answer(text: str) -> dict[str, Any]:
         fields.append({"n": raw["n"], "filled": bool(raw.get("filled")), "required": bool(raw.get("required")), "combo": bool(raw.get("combo")),
                        "bare": bool(raw.get("bare")), "most": raw.get("most") if isinstance(raw.get("most"), int) else 0,
                        "options": [str(o)[:80] for o in (raw.get("options") or [])[:300]] if isinstance(raw.get("options"), list) else [],
-                       **{key: " ".join(str(raw.get(key) or "").split())[:300] for key in ("type", "name", "id", "auto", "label", "hint", "accept", "code", "part", "group")}})
+                       **{key: " ".join(str(raw.get(key) or "").split())[:300] for key in ("type", "name", "id", "auto", "label", "hint", "accept", "code", "part", "group", "around")},
+                       "under": _under(raw)})
     return {"url": str(data.get("url") or ""), "title": str(data.get("title") or "")[:300], "from": str(data.get("from") or "")[:2000], "fields": fields, "moved": False,
             "frames": [str(f)[:300] for f in (data.get("frames") or [])[:5]] if isinstance(data.get("frames"), list) else [],
             "boxes": data.get("boxes") if isinstance(data.get("boxes"), int) else 0,
