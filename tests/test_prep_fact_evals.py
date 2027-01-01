@@ -93,4 +93,19 @@ def test_a_spent_batch_alone_never_passes_the_gate(monkeypatch, tmp_path, capsys
     monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: next(answers))
     assert runner().main(["--prep", "--batch", "p201", "--real-calls", "--out", str(tmp_path / "out.json")]) == 1
     assert "not judged: p201 is spent, p202 is newer" in capsys.readouterr().out
-    assert "not judged" in json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["gate_failures"][0]
+    saved = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    assert "not judged" in saved["gate_failures"][0] and saved["fresh_batch"] is None and saved["regression"] == []
+
+
+def test_a_spent_batch_alone_still_warns_of_what_it_missed(monkeypatch, capsys):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(llm, "ask_json", lambda prompt, **k: {"items": []})
+    runner().main(["--prep", "--batch", "p201", "--real-calls"])
+    said = capsys.readouterr().out
+    assert "Spent, regression only: p201" in said and "recall method 0/12" in said and "warnings: none" not in said
+
+
+def test_only_a_newer_batch_with_enough_cases_makes_one_spent():
+    script, few = runner(), [{**c, "id": c["id"].replace("p202", "p203")} for c in CASES if c["id"].startswith("p202")][:5]
+    assert script.newer_batches(CASES + few, "p202", script.PREP_RECALL) == []
+    assert script.newer_batches(CASES + few, "p201", script.PREP_RECALL) == ["p202"]

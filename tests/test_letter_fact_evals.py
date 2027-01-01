@@ -700,6 +700,11 @@ def small(monkeypatch):
     return r
 
 
+def test_one_batch_of_the_letters_can_be_asked_alone(capsys):
+    cases = [c for c in runner().load_cases()[1] if c["id"].startswith("h172-")]
+    assert runner().main(["--batch", "h172"]) == 2 and f"{len(cases)} real Claude calls" in capsys.readouterr().out
+
+
 class Script:
     """llm.ask_json that gives its answers in turn: an exception is raised, everything else returned."""
 

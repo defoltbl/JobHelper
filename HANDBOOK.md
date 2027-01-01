@@ -854,13 +854,20 @@ data/                your data; only the *.example.* files are in git
   detail in a positive case is not counted by the gate, so read those by hand. A live run needs the owner's yes:
   `scripts/letter_fact_evals.py --prep --batch <fresh batch> --real-calls`.
   **First live run** (1 Jan 2027, Sonnet, p201, 64 calls): all 46 details found, no unusable answer, but 8 of 24 clean
-  cases flagged (most 1), so the gate FAILED and nothing was merged. Claude read habits ("I try to work quickly and stay
+  cases flagged (at most 1 is allowed), so the gate FAILED and nothing was merged. Claude read habits ("I try to work quickly and stay
   friendly"), opinions, sayings ("Plan, check, then act") and general truths as methods and effects, and two plain
-  inferences as faults, although the prompt already listed most of them as harmless. A list of harmless things was
+  inferences as faults, although the prompt already listed traits, plans and what a method is good for as harmless. A list of harmless things was
   not enough. Now the prompt gives a test (could a former colleague say "that is not what happened"?) and a kind for what fails
   it, `general`, which `PrepFactCheck.read` drops. A gain said of the person's own work ("which saves the shop an hour a
   week") stays a fact. p201 is spent; p202 (64 cases, 24 hard negatives, a third writer who saw no prompt, batch or result;
-  two blind readers then reworded five cases, no label moved) decides the next run.
+  two blind readers then reworded five cases, no label moved) decided the next run.
+  **Second live run** (1 Jan 2027, Sonnet, p202, 64 calls): 44 of 46 details found (method 10/11, effect 12/12, joined 11/11,
+  duty 11/12), 1 unusable answer, 3 of 24 clean cases flagged ("I'd always build water confidence first.", "I learned to read
+  drawings early on.", "A tablet like that sends a report straight from the cab."), and 2 more harmless flags in positive cases.
+  So the gate FAILED again: 3 against a limit of 1. **The owner accepted the result for the merge:** the card only asks the
+  person to look, about 0.7 harmless lines for 30 parts (1.7 in the first run, on another batch), and plain code
+  reads only a technology the CV lacks and work put under the wrong employer, not an invented method or effect. The limit stays 1. Claude never used the kind `general`. p201 and p202 are spent: a
+  change of the prompt needs a new blind batch (p203) and the owner's yes for the calls.
   **Model check of the letter** (`letter_facts.LetterFactCheck`, `LetterFacts`; D3, #149 part 2; owner decision): after
   the app WRITES a letter (`agent3_letters.check_facts`: Write documents, the search, the weekly run) or REWRITES a
   paragraph (`api_letters` rewrite), ONE Claude call compares the letter with the master CV, the notes ("More about your
