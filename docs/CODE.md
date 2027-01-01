@@ -147,7 +147,7 @@ Table 2.6 lists what keeps the code correct.
 
 | Technology | Used for | Why it was chosen |
 |---|---|---|
-| `pytest` | About 8,000 tests | Every change comes with tests. The suite needs no network and never touches real data, so it can be run at any time |
+| `pytest` | More than 8,000 tests | Every change comes with tests. The suite needs no network and never touches real data, so it can be run at any time |
 | `pytest-xdist` | Running the tests on every core | The suite takes about one minute instead of six. The tests of one window file share one window and follow on from each other. So each window file stays on one worker in its order (`xdist_group`). The four files run side by side |
 | The window loaded without a screen | Tests of the window | The real QML is loaded and driven, so a broken binding or a missing name fails a test instead of reaching the person |
 | `pyflakes` | Unused and undefined names | It finds a whole kind of mistake in a second, before a test has to |
@@ -759,8 +759,8 @@ changed, the report still lists what was filled, and it adds why the fill stoppe
 3. A second script writes the values into fields that are still empty and outlines them.
    Every script gets its values through `with_values`, as JSON data, so a value never becomes code.
    Every answer of a page goes through `page_reply`, because a page may answer anything.
-4. Lists, radio buttons and menus that the page draws itself are choices. `form_choices` decides
-   them. A third script opens a menu, reads its entries, and presses the chosen entry. A page can
+4. Lists, radio buttons and menus that the page draws itself are choices. Two or more
+   radio buttons with the same name in one form are one choice. `form_choices` decides the choices. A third script opens a menu, reads its entries, and presses the chosen entry. A page can
    draw its entries late. When the app knows the entry that it wants, it reads until that entry is
    there. If not, it reads until two readings agree. It stops after about 2.3 seconds. If it read no
    entry, it presses the arrow-down key and reads for about 1.4 seconds more.

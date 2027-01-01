@@ -1058,7 +1058,13 @@ data/                your data; only the *.example.* files are in git
   `_consent` read it (`_by_around`), never as the question. In READ a group with no words in the reach of `around` (five
   parts, 200 characters) has no question and is left to the person: a hint found further off is not enough. Choices with
   another field between them and their question, and no words of their own, are left to the person too. REVIEW judges radio buttons by their inner name alone too
-  ("sin" under "Which one?"). In these scripts call `matches` and `querySelector` through `is`, `first` and `all`: a form
+  ("sin" under "Which one?").
+  **Two or more radio buttons of one name in one form are a question of their own**; all others of that name are one
+  question (`owner` in `_ASKED`, for both scripts). By the name alone, the second form of a page was judged and sent under
+  the question of the first. By the form alone, a page that puts each button in its own form lost the question of the
+  second. So each later group of a name is judged by the words of the first too (`_asked_before`): what was private by its words
+  stays private, and an ordinary question after a private one of the same name is left to the person. Keep such groups in a
+  `Map` and `Object.create(null)`: a page may name its buttons "constructor". In these scripts call `matches` and `querySelector` through `is`, `first` and `all`: a form
   field with such a name stands in front of the form's own function.
   **A hint in the same box as the choices** hid the question above that box (up to 1.5.5). So both scripts also give
   `above`: up to 12 lines between the field before and the choices, up to 15 parts out, the nearest first. They end at the
