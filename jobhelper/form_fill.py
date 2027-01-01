@@ -348,13 +348,46 @@ _ASKED = r"""
   }
   // what a person fills in; typed rich text is an answer, never the words of a question
   var FIELD = 'input:not([type=hidden]), select, textarea, [contenteditable]:not([contenteditable=false]), [role=textbox]';
-  function choices(root, name) { return Array.prototype.filter.call(root.querySelectorAll('input[type=radio]'), function (r) { return r.name === name; }); }
+  var named_as = new Map(), texts = new Map();
+  function alike(root, name) {
+    if (!named_as.has(root)) {
+      var by = new Map();
+      Array.prototype.forEach.call(root.querySelectorAll('input[type=radio]'), function (r) { if (!by.has(r.name)) by.set(r.name, []); by.get(r.name).push(r); });
+      named_as.set(root, by);
+    }
+    return named_as.get(root).get(name) || [];
+  }
+  // Two forms of one page can use one name for two questions: two or more buttons of a name in one form are a question of
+  // their own. All others of that name are one question, also when the page puts each in a form or a part of its own.
+  var counted = new Map();
+  function owner(r, root) {                     // the form a radio button is asked in, null for the others
+    if (!r.form) return null;
+    if (!counted.has(root)) {
+      var forms = new Map();
+      Array.prototype.forEach.call(root.querySelectorAll('input[type=radio]'), function (b) {
+        if (!b.form) return;
+        if (!forms.has(b.form)) forms.set(b.form, Object.create(null));
+        forms.get(b.form)[b.name] = (forms.get(b.form)[b.name] || 0) + 1;
+      });
+      counted.set(root, forms);
+    }
+    return counted.get(root).get(r.form)[r.name] > 1 ? r.form : null;
+  }
+  function choices(root, el) { return alike(root, el.name).filter(function (r) { return owner(r, root) === owner(el, root); }); }
+  function of_form(groups, el, root) {          // what `groups` (a Map) keeps by name for the form of this radio button
+    var form = owner(el, root);
+    if (!groups.has(form)) groups.set(form, Object.create(null));
+    return groups.get(form);
+  }
   function says(r) { return r.labels && r.labels.length ? text(r.labels[0]) : ''; }
   // all the words around a group of choices, other fields' words too: only for the privacy rule, never the question itself
-  function around(el, root, name) {
-    var said = choices(root, name).map(says);
+  function around(el, root) {
+    var same = alike(root, el.name);
+    if (!texts.has(same)) texts.set(same, [same.map(says).filter(Boolean), new Map()]);
+    var said = texts.get(same)[0], cut = texts.get(same)[1];
     for (var node = el.parentElement, up = 0; node && up < 5; node = node.parentElement, up++) {
-      var rest = without(text(node), said);
+      if (!cut.has(node)) cut.set(node, without(text(node), said));
+      var rest = cut.get(node);
       if (rest) return rest.length > __QUESTION__ ? '' : rest;
     }
     return '';
@@ -378,10 +411,9 @@ _ASKED = r"""
   }
   // the lines above a group of choices, past a hint in their own box ("Choose one option"): only for the privacy rule too. They
   // end at the page's own title (h1, often the name of the job); a long text, such as the reason for the question, is passed by
-  function above(el, root, name) {
-    var found = [], mine = choices(root, name), TITLE = 'h1, [role=heading][aria-level="1"]';
-    var start = mine.filter(function (r) { return r.form === el.form; })[0] || el;      // also when READ passes by a disabled first choice
-    before(start, mine, 15).some(function (b) {
+  function above(el, root) {
+    var found = [], mine = choices(root, el), TITLE = 'h1, [role=heading][aria-level="1"]';
+    before(mine[0], alike(root, el.name), 15).some(function (b) {      // from the first choice, also when READ passes by it (disabled)
       if (b.nodeType === 1 && (is(b, TITLE) || first(b, TITLE))) return true;
       var words = line(b);
       if (words && words.length <= __QUESTION__) found.push(words);
@@ -391,12 +423,12 @@ _ASKED = r"""
   }
   // `wide` is `around` where the group may be answered (READ): with no words in its reach the words found further off can be
   // a hint alone, so there is no question and the group is left to the person
-  function question(el, root, name, wide) {      // what a group of choices is asked: its legend, its label, or the words around it
+  function question(el, root, wide) {      // what a group of choices is asked: its legend, its label, or the words around it
     var set = el.closest('fieldset');
     if (set && set.querySelector('legend') && text(set.querySelector('legend'))) return text(set.querySelector('legend'));
     var group = el.closest('[role=radiogroup]');
     if (group && label(group, root)) return label(group, root);
-    var mine = choices(root, name), said = mine.map(says), node = el;
+    var mine = choices(root, el), said = mine.map(says), node = el;
     for (var up = 0, inner = el; up < 5 && node.parentElement; up++) {
       inner = node;
       node = node.parentElement;
@@ -418,7 +450,7 @@ _READ = r"""
   // another site is in front than the one asked for: nothing on it is marked
   if (host && String(location.hostname).replace(/^\[|\]$/g, '').toLowerCase() !== host) return JSON.stringify({moved: true, url: String(location.href).slice(0, 2000)});
   __CHOSEN__
-  var MARK = 'data-jobhelper', OPT = 'data-jobhelper-opt', ADD = 'data-jobhelper-add', fields = [], frames = [], groups = {}, adds = [], n = 0, boxes = 0;
+  var MARK = 'data-jobhelper', OPT = 'data-jobhelper-opt', ADD = 'data-jobhelper-add', fields = [], frames = [], groups = new Map(), adds = [], n = 0, boxes = 0;
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 300); }
   function text(el) { return el ? clean(el.innerText || el.textContent) : ''; }
   __SEEN__
@@ -539,11 +571,11 @@ _READ = r"""
           }
         }
         if (type === 'checkbox' || !el.name || el.disabled) { boxes++; continue; }
-        var group = groups[el.name];              // the radio buttons of one question are one field
+        var asked = of_form(groups, el, root), group = asked[el.name];              // the radio buttons of one question are one field
         if (!group) {
           n++;
-          var wide = around(el, root, el.name);
-          group = groups[el.name] = {n: n, type: 'radio', name: clean(el.name).slice(0, 80), id: '', auto: '', label: question(el, root, el.name, wide), around: wide, above: above(el, root, el.name),
+          var wide = around(el, root);
+          group = asked[el.name] = {n: n, type: 'radio', name: clean(el.name).slice(0, 80), id: '', auto: '', label: question(el, root, wide), around: wide, above: above(el, root),
                                      hint: '', under: headings(el), required: !!el.required, filled: false, most: 0, options: [], combo: false};
           fields.push(group);
         }
@@ -949,7 +981,7 @@ WATCH = r"""
 REVIEW = r"""
 (function () {
   __CHOSEN__
-  var out = [], seen = {};
+  var out = [], seen = new Map();
   __SEEN__
   __SAME__
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
@@ -983,11 +1015,15 @@ REVIEW = r"""
       if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset' || type === 'image' || type === 'password' || type === 'file' || type === 'checkbox') continue;
       if (type === 'radio') {
         if (!el.name) continue;
-        if (seen[el.name] === undefined) { var asked = question(el, root, el.name) || el.name; seen[el.name] = out.length; out.push({label: asked.slice(0, 200), around: around(el, root, el.name), above: above(el, root, el.name), value: '', required: !!el.required, kind: 'radio', options: [],
-                                                                                 name: String(el.name).slice(0, 100), id: '', hint: '', under: headings(el), auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)}); }
-        var says = el.labels && el.labels.length ? text(el.labels[0]) : clean(el.value);
-        if (out[seen[el.name]].options.length < 300) out[seen[el.name]].options.push(says.slice(0, 80));     // "I agree" under "Your answer": consent
-        if (el.checked) out[seen[el.name]].value = says.slice(0, 200);
+        var asked = of_form(seen, el, root);
+        if (!asked[el.name]) {
+          asked[el.name] = {label: (question(el, root) || el.name).slice(0, 200), around: around(el, root), above: above(el, root), value: '', required: !!el.required, kind: 'radio', options: [],
+                            name: String(el.name).slice(0, 100), id: '', hint: '', under: headings(el), auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)};
+          out.push(asked[el.name]);
+        }
+        var group = asked[el.name], says = el.labels && el.labels.length ? text(el.labels[0]) : clean(el.value);
+        if (group.options.length < 300) group.options.push(says.slice(0, 80));     // "I agree" under "Your answer": consent
+        if (el.checked) group.value = says.slice(0, 200);
         continue;
       }
       if (!sees(el)) continue;                   // out of a person's sight, as READ counts it
@@ -1017,6 +1053,18 @@ def _over(raw: dict[str, Any]) -> dict[str, list[str]]:
     return {"under": _texts(raw, "under", MAX_HEADINGS, MAX_HEADING), "above": _texts(raw, "above", MAX_LINES, MAX_QUESTION)}
 
 
+def _asked_before(field: dict[str, Any], first: dict[str, dict[str, Any]]) -> None:
+    """Let a group of radio buttons be judged by the words of the first group of its name too (`first`, by name): a page can
+    put the buttons of one question in two forms, and the second part does not show the question. Like `above`, these
+    words are never shown."""
+    before = first.setdefault(str(field.get("name") or ""), field)
+    if before is not field:
+        field["above"] = [*field["above"], *filter(None, (before["label"], before["around"])), *before["above"]]
+        field["under"] = [*field["under"], *before["under"]]
+        if _private({"auto": before.get("auto")}):       # only then: "country" of one form says nothing of the next question
+            field["auto"] = before["auto"]
+
+
 def review_answer(text: str) -> dict[str, Any]:
     """What the REVIEW script gave back, checked. A field whose name marks it as personal or as payment, or whose
     value has the shape of a card number, an IBAN or a social security number (PrivateShape), keeps only whether it
@@ -1025,7 +1073,8 @@ def review_answer(text: str) -> dict[str, Any]:
     data = page_reply(text, FORM_REFUSED)
     if not isinstance(data.get("fields"), list):
         raise ValueError(FORM_REFUSED)
-    fields = []
+    fields: list[dict[str, Any]] = []
+    first: dict[str, dict[str, Any]] = {}
     for raw in data["fields"][:120]:
         if not isinstance(raw, dict):
             continue
@@ -1036,6 +1085,8 @@ def review_answer(text: str) -> dict[str, Any]:
         named = {"label": label, "around": str(raw.get("around") or "")[:300], "name": raw.get("name"), "id": raw.get("id"), "hint": raw.get("hint"), "auto": raw.get("auto"),
                  **_over(raw),
                  "options": [str(o)[:80] for o in options[:300]]}
+        if kind == "radio":
+            _asked_before(named, first)
         nameless = not label and not str(raw.get("name") or "").strip() and not str(raw.get("id") or "").strip()
         # radio buttons also by their inner name alone: "sin" says more than "Which one?"
         asked = [named, {**named, "label": str(raw.get("name") or "")}] if kind == "radio" else [named]
@@ -2748,7 +2799,8 @@ def read_answer(text: str) -> dict[str, Any]:
         return {"url": str(data.get("url") or "")[:2000], "title": "", "from": "", "fields": [], "frames": [], "boxes": 0, "adds": [], "moved": True}
     if not isinstance(data.get("fields"), list):
         raise ValueError(FORM_REFUSED)
-    fields = []
+    fields: list[dict[str, Any]] = []
+    first: dict[str, dict[str, Any]] = {}
     for raw in data["fields"][:MAX_FIELDS]:
         if not isinstance(raw, dict) or not isinstance(raw.get("n"), int):
             continue
@@ -2757,6 +2809,8 @@ def read_answer(text: str) -> dict[str, Any]:
                        "options": [str(o)[:80] for o in (raw.get("options") or [])[:300]] if isinstance(raw.get("options"), list) else [],
                        **{key: " ".join(str(raw.get(key) or "").split())[:300] for key in ("type", "name", "id", "auto", "label", "hint", "accept", "code", "part", "group", "around")},
                        **_over(raw)})
+        if fields[-1]["type"] == "radio":
+            _asked_before(fields[-1], first)
     return {"url": str(data.get("url") or ""), "title": str(data.get("title") or "")[:300], "from": str(data.get("from") or "")[:2000], "fields": fields, "moved": False,
             "frames": [str(f)[:300] for f in (data.get("frames") or [])[:5]] if isinstance(data.get("frames"), list) else [],
             "boxes": data.get("boxes") if isinstance(data.get("boxes"), int) else 0,

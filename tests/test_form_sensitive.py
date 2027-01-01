@@ -1,5 +1,6 @@
 """The private questions always left to the person (`form_sensitive`), kind by kind, in every language the assistant reads."""
 import json
+import re
 import time
 
 import pytest
@@ -322,6 +323,108 @@ def test_area_the_words_above_are_found_past_a_disabled_first_choice(tmp_path):
     read, _ = _on_a_page(tmp_path, body)
     kinds = {f["name"]: form_fill.classify(f)[0] for f in form_fill.read_answer(json.dumps({"fields": read}))["fields"] if f["type"] == "radio"}
     assert kinds == {"q1": "", "q2": "choice"}
+
+
+def _asked(tmp_path, body: str) -> tuple[list, list]:
+    """The groups of radio buttons of a page in their order: (question, kind, options) from READ, and the choice REVIEW hands on."""
+    read, review = test_assistant._in_page(form_fill.READ, form_fill.REVIEW, page=_page(tmp_path, body))
+    return ([(f["label"], form_fill.classify(f)[0], f["options"]) for f in form_fill.read_answer(read)["fields"] if f["type"] == "radio"],
+            [row["value"] for row in form_fill.review_answer(review)["fields"] if row["kind"] == "radio"])
+
+
+TWO = ["Aaa", "Bbb"]
+
+
+@pytest.mark.parametrize("first, second", [
+    ("<form>[1]</form>", "<form>[2]</form>"),
+    ("<div>[1]</div>", "<form>[2]</form>"),                              # one outside every form
+    ("<form>[1]</form>", '<iframe srcdoc="<form>[2]</form>"></iframe>'),
+    ('<form id="a"></form><form id="b"></form><section data-form="a">[1]</section>', '<section data-form="b">[2]</section>'),
+])
+def test_area_two_forms_with_one_name_ask_two_questions(tmp_path, first, second):
+    """A page with two forms named both groups "q": they were read as one, by the question of the first, so a choice
+    about religion went to Claude under "Are you willing to relocate?"."""
+    def page(one: str, two: str) -> str:
+        def part(frame: str, slot: str, question: str) -> str:
+            owner = re.search(r'data-form="(\w)"', frame)
+            choices = R.replace("<input", f'<input form="{owner[1]}"') if owner else R
+            inside = f"<p>{question}</p><div>{choices}</div>"
+            return frame.replace(slot, inside.replace('"', "&quot;") if "srcdoc" in frame else inside)
+        return part(first, "[1]", one) + part(second, "[2]", two)
+
+    move, faith = "Are you willing to relocate?", "What is your religion?"
+    asked, chosen = _asked(tmp_path, page(move, faith))
+    assert asked == [(move, "choice", TWO), (faith, "", TWO)] and chosen == ["Aaa", ""]
+    asked, chosen = _asked(tmp_path, page(faith, move))
+    assert asked == [(faith, "", TWO), (move, "", TWO)] and chosen == ["", ""], "after a private question of the same name: left too"
+
+
+def _one(value: str, more: str = "") -> str:
+    return f'<label><input type="radio" name="q" {more}> {value}</label>'
+
+
+def _shadow(*parts: str) -> str:
+    """Each part in an open shadow root of its own, as a page of web components draws it."""
+    return "".join(f'<div></div><script>document.currentScript.previousSibling.attachShadow({{mode: "open"}}).innerHTML = {json.dumps(part)}</script>'
+                   for part in parts)
+
+
+@pytest.mark.parametrize("split, shown", [
+    (lambda q, a, b: _shadow(q + a, b), ""),                             # no question is found in a shadow root: left to you
+    (lambda q, a, b: f"{q}<ul><li><form>{a}</form></li><li><form>{b}</form></li></ul>", "{}"),
+    (lambda q, a, b: f"{q}<form>{a}</form><form><span>Optional</span> {b}</form>", "{} Optional"),
+    (lambda q, a, b: f"<table><form><tr><td>{q}{a}</td></tr></form><tr><td>{b}</td></tr></table>", "{}"),
+], ids=["shadow roots", "own forms", "own forms and a hint", "broken table"])
+def test_area_one_question_split_over_forms_stays_one_question(tmp_path, split, shown):
+    """The second button, in a form of its own, lost the question, so the choice went to Claude."""
+    a, b = _one("Aaa"), _one("Bbb", "checked")
+    faith, move = "What is your religion?", "Are you willing to relocate?"
+    assert _asked(tmp_path, split(f"<p>{faith}</p>", a, b)) == ([(shown.format(faith), "", TWO)], [""])
+    assert _asked(tmp_path, split(f"<p>{move}</p>", a, b)) == ([(shown.format(move), "choice" if shown else "", TWO)], ["Bbb"])
+
+
+def test_area_a_later_group_is_judged_by_its_own_words_and_by_the_first(tmp_path):
+    """A part with two buttons and a hint of its own may still belong to the private question over the first part; and a
+    form with one button, or with a long reason, keeps its own private question."""
+    faith, move = "<p>What is your religion?</p>", "<p>Are you willing to relocate?</p>"
+    a, b, c = _one("Aaa"), _one("Bbb", "checked"), _one("Ccc")
+    first = f"<form>{move}<div>{a}{c}</div></form>"
+    for body in (f"{faith}<form>{a}{c}</form><form><span>Or one of these</span>{b}{c}</form>",
+                 f"{first}<form>{faith}<div>{b}</div></form>",
+                 f"{first}<form>{TOWN}{faith}<p>{'We ask everyone this. ' * 12}</p><div>{a}{b}</div></form>"):
+        asked, chosen = _asked(tmp_path, body)
+        assert len(asked) == 2 and asked[1][1] == "" and chosen[1] == "", body
+
+
+def test_area_a_question_over_a_disabled_first_part_is_still_read(tmp_path):
+    """READ passes by the disabled buttons, so the words over them must be found from the second part."""
+    first, second = _one("Aaa", "disabled") + _one("Bbb", "disabled"), _one("Ccc") + _one("Ddd", "checked")
+    asked, chosen = _asked(tmp_path, f"<p>What is your religion?</p>{first}<form><p>Optional</p>{second}</form>")
+    assert asked[-1][1:] == ("", ["Ccc", "Ddd"]) and "Ddd" not in chosen
+
+
+@pytest.mark.parametrize("auto, chosen", [("sex", ""), ("country", "Bbb")])
+def test_area_a_private_autocomplete_of_the_first_form_counts_for_the_second(tmp_path, auto, chosen):
+    """In a review, also when the second form turns autocomplete off; the country asked in the first says nothing of it."""
+    told, off = f'autocomplete="{auto}"', 'autocomplete="off"'
+    first = f"<form><p>Which one?</p>{_one('Aaa', told)}{_one('Bbb', told)}</form>"
+    second = f"<form><p>Which one?</p>{_one('Aaa', off)}{_one('Bbb', off + ' checked')}</form>"
+    assert _asked(tmp_path, first + second)[1][1] == chosen
+
+
+def test_area_the_second_of_two_forms_with_one_name_is_the_one_pressed(tmp_path):
+    body = "".join(f"<form><p>{q}</p><div>{_one('Aaa')}{_one('Bbb')}</div></form>" for q in ("Are you willing to relocate?", "Can you work at weekends?"))
+    pressed = "JSON.stringify(Array.prototype.map.call(document.querySelectorAll('input'), function (r) { return r.checked; }))"
+    page = _page(tmp_path, body)
+    _, said, checked = test_assistant._in_page(form_fill.READ, form_fill.choose_script("radio", 2, 1, page.resolve().as_uri()), pressed, page=page)
+    assert json.loads(said)["ok"] is True and json.loads(checked) == [False, False, False, True]
+
+
+def test_area_one_group_in_a_form_stays_one_group(tmp_path):
+    """Choices far apart in one form are one question, also with a name every script object has."""
+    body = ('<form><p>Are you willing to relocate?</p><ul><li><label><input type="radio" name="constructor" checked> Aaa</label></li></ul>'
+            '<ul><li><label><input type="radio" name="constructor"> Bbb</label></li></ul></form>')
+    assert _asked(tmp_path, body) == ([("Are you willing to relocate?", "choice", TWO)], ["Aaa"])
 
 
 def test_area_the_lines_above_a_group_end_fifteen_parts_out(tmp_path):

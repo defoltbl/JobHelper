@@ -5,6 +5,11 @@ Format: a `## ` heading, then one `- ` line per change; `**words**` are shown in
 in a version go under `## Unreleased`; a released version's heading is `## 1.1.0 – 18 October 2026`
 (its tag is `v1.1.0` on GitHub). Version 1.0.0 is everything up to 17 October 2026, listed by date.
 
+## Unreleased
+
+- **Form assistant:** a page with two forms can use one internal name for the radio buttons of both. The assistant read them as one question, the one of the first form. So a private choice in the second form could go to Claude when you asked to check the form. Each form is now read on its own. When the first question is private, the second is left to you too.
+- **Form assistant:** a form was not read at all when its radio buttons had certain internal names, such as "constructor". It is read now.
+
 ## 1.6.0 – 1 January 2027
 
 - **Interview preparation:** Claude now compares the finished preparation with your CV and your notes, as it does for letters. It lists results, methods and work that they do not show, such as "saved my colleagues time every day", at most 12 for one sheet. You see the list first when you open the sheet. This uses one more Claude call for each preparation, and it can miss a detail or name a harmless sentence.
