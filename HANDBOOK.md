@@ -846,13 +846,21 @@ data/                your data; only the *.example.* files are in git
   of them can be kept, the sheet counts as not compared, never as clean. Every text the check reads is in the editor too
   (`interview_prep.parts`), so the person can change what the card names. The card "Check before the interview"
   stands first in the sheet and also shows the `checks` of plain code, which stood only in the Word files. Held-out set
-  `tests/fixtures/prep_fact_evals.json` (batch p201, 64 cases, 24 hard negatives, another writer; 1 Jan 2027: a second blind writer made unclear negatives clear and
-  added parts of the other kinds, before any live run). For a preparation a detail also counts as found when several quotes
+  `tests/fixtures/prep_fact_evals.json` (batches p201 and p202, 64 cases each, 24 of them hard negatives, blind writers; p201,
+  1 Jan 2027: a second blind writer made unclear negatives clear and added parts of the other kinds, before any live run). For a preparation a detail also counts as found when several quotes
   inside it hold 60 % of its words together. Limits of the set:
-  the app sends "Based in / Right to work / Can start" as details, p201 "Notice period / Home / Driving licence"; the run
-  uses `JOBHELPER_MODEL` or Sonnet, not the model chosen in the app; one repeat says nothing about steadiness; a wrong extra
-  detail in a positive case is not counted by the gate, so read those by hand. Not run against real
-  Claude yet: `scripts/letter_fact_evals.py --prep --real-calls` makes 64 calls for each repeat, only with the owner's yes.
+  the app sends "Based in / Right to work / Can start" as details (so does p202), p201
+  "Notice period / Home / Driving licence"; the run uses `JOBHELPER_MODEL` or Sonnet, not the model chosen in the app; one repeat says nothing about steadiness; a wrong extra
+  detail in a positive case is not counted by the gate, so read those by hand. A live run needs the owner's yes:
+  `scripts/letter_fact_evals.py --prep --batch <fresh batch> --real-calls`.
+  **First live run** (1 Jan 2027, Sonnet, p201, 64 calls): all 46 details found, no unusable answer, but 8 of 24 clean
+  cases flagged (most 1), so the gate FAILED and nothing was merged. Claude read habits ("I try to work quickly and stay
+  friendly"), opinions, sayings ("Plan, check, then act") and general truths as methods and effects, and two plain
+  inferences as faults, although the prompt already listed most of them as harmless. A list of harmless things was
+  not enough. Now the prompt gives a test (could a former colleague say "that is not what happened"?) and a kind for what fails
+  it, `general`, which `PrepFactCheck.read` drops. A gain said of the person's own work ("which saves the shop an hour a
+  week") stays a fact. p201 is spent; p202 (64 cases, 24 hard negatives, a third writer who saw no prompt, batch or result;
+  two blind readers then reworded five cases, no label moved) decides the next run.
   **Model check of the letter** (`letter_facts.LetterFactCheck`, `LetterFacts`; D3, #149 part 2; owner decision): after
   the app WRITES a letter (`agent3_letters.check_facts`: Write documents, the search, the weekly run) or REWRITES a
   paragraph (`api_letters` rewrite), ONE Claude call compares the letter with the master CV, the notes ("More about your

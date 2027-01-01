@@ -1,5 +1,5 @@
 {
- "about": "The held-out set of the model check of interview preparations (#149): one Claude call for each preparation lists details that the master CV, the person's notes and their details do not back. Invented people and texts. A case holds a few parts of the sheet ([name of the part, text]) and what the check must flag (expect: a list of {quote, kind}, the exact words of one part), or an empty list for a hard negative. Kinds: method, effect, joined, duty, as in letter_fact_evals.json; a preparation has no hint. The batch p201 (64 cases: 46 details, 24 negatives) was written by another writer who read neither the prompt nor the code. Before any live run, and told only which sentences were unclear, a writer who also read neither reworded 16 sentences in 11 negatives and one 'why', and added 12 parts of six more kinds (a point under your fit, the company, a project, its result, a tool in it, a skill) to 10 negatives. Limits: a real sheet has about 30 parts, a case here has 2 to 6, and the positives hold only pitches, answers and stories. It has not met real Claude yet: run scripts/letter_fact_evals.py --prep --real-calls only with the owner's yes. Never change a label to make a run pass.",
+ "about": "The held-out set of the model check of interview preparations (#149): one Claude call for each preparation lists details that the master CV, the person's notes and their details do not back. Invented people and texts. A case holds a few parts of the sheet ([name of the part, text]) and what the check must flag (expect: a list of {quote, kind}, the exact words of one part), or an empty list for a hard negative. Kinds: method, effect, joined, duty, as in letter_fact_evals.json; a preparation has no hint. The batch p201 (64 cases: 46 details, 24 negatives) was written by another writer who read neither the prompt nor the code. Before any live run, and told only which sentences were unclear, a writer who also read neither reworded 16 sentences in 11 negatives and one 'why', and added 12 parts of six more kinds (a point under your fit, the company, a project, its result, a tool in it, a skill) to 10 negatives. Limits: a real sheet has about 30 parts, a case here has 2 to 6, and the positives hold only pitches, answers and stories. p201 met real Claude on 1 January 2027 (46 of 46 found, 8 of 24 negatives flagged) and is spent: a regression check only. The batch p202 (64 cases: 46 details, 24 negatives; six new people; every name of a part the app uses, in positives and negatives; the details as the app sends them) was written after that by a third writer, who saw neither the prompt, nor p201, nor its result; no sentence is the same in both. Before any live run two more blind readers checked its labels and reworded sentences in five cases; no label moved. Run scripts/letter_fact_evals.py --prep --batch p202 --real-calls only with the owner's yes. Never change a label to make a run pass.",
  "people": {
   "tester": {
    "cv": "Ruta Kalnina\nQA Engineer\nruta@example.com\nEXPERIENCE\nQA Engineer – Litware Systems, Riga (2022 – present)\n- Wrote automated browser tests in Playwright for the billing web app\n- Cut the regression run from 3 hours to 45 minutes\n- Reviewed new bug reports with the support team every week\nSoftware Support Specialist – Adatum Software, Riga (2020 – 2022)\n- Answered customer tickets and reproduced reported faults\n- Wrote help articles for the booking product\nSKILLS\nPlaywright, TypeScript, SQL, Postman, Jira\n",
@@ -30,6 +30,36 @@
    "cv": "Erik Dahl\nWind Turbine Technician\nerik@example.com\nEXPERIENCE\nWind Turbine Technician – Adatum Energy, Esbjerg (2021 – present)\n- Serviced about 90 turbines a year in teams of two\n- Replaced gearbox sensors\n- Cut repeat call-outs by 20 percent\nMarine Engine Fitter – Northwind Shipyard, Aalborg (2017 – 2021)\n- Overhauled diesel engines and pumps\n- Read hydraulic diagrams and logged the parts used\nSKILLS\nHydraulics, electrical fault finding, rope rescue, torque tools, SAP\n",
    "notes": "After each turbine visit I write a short handover note for the next team.",
    "details": "Notice period: 1 month\nHome: Esbjerg"
+  },
+  "baker": {
+   "cv": "Baker\nEmail: baker.sample@example.com\nEXPERIENCE\nBaker, Contoso Bread Ltd, Leeds, 2022 – present\n- Bake about 300 loaves on each early shift.\n- Started a sourdough range of four breads.\n- Train new starters on oven safety.\nBakery Assistant, Fabrikam Cafe Group, York, 2019 – 2022\n- Made pastries and sandwiches for the cafe counter.\n- Kept the allergen sheets up to date.\nSKILLS: sourdough, laminated pastry, food hygiene level 2, stock rotation",
+   "notes": "At Contoso I write the weekly flour order. The sourdough dough rests overnight in the retarder-prover. At Fabrikam I sometimes served customers on Saturdays.",
+   "details": "- Based in: Leeds\n- Right to work: UK citizen\n- Can start: not stated - do not mention a start date"
+  },
+  "tram driver": {
+   "cv": "Tram Driver\nEmail: tram.sample@example.com\nEXPERIENCE\nTram Driver, Northwind Transit Co, Sheffield, 2021 – present\n- Drive two tram lines with up to 200 passengers on board.\n- Had no at-fault collisions in five years.\n- Mentored six trainee drivers.\nDelivery Driver, Tailspin Parcels Ltd, Rotherham, 2017 – 2021\n- Delivered about 90 parcels a day by van.\n- Checked the van each morning and reported defects.\nSKILLS: tram licence, defensive driving, radio procedure, passenger help",
+   "notes": "At Northwind I report faults on a cab tablet. I wrote a one-page guide to a tricky junction for new drivers. I hold a first aid certificate.",
+   "details": "- Based in: Sheffield\n- Right to work: UK settled status\n- Can start: after four weeks' notice"
+  },
+  "care assistant": {
+   "cv": "Care Assistant\nEmail: care.sample@example.com\nEXPERIENCE\nSenior Care Assistant, Wingtip Care Homes, Bristol, 2023 – present\n- Support 12 residents with washing, dressing and meals.\n- Lead the weekly memory afternoon.\n- Record care notes on a handheld app.\nHome Care Worker, Proseware Home Support, Bath, 2020 – 2023\n- Visited up to 8 clients a day.\n- Prompted medication and recorded it.\nSKILLS: dementia care, moving and handling, safeguarding, care records",
+   "notes": "The memory afternoons use old songs and photo albums. At Proseware I cooked simple lunches for some clients.",
+   "details": "- Based in: Bristol\n- Right to work: UK citizen\n- Can start: not stated - do not mention a start date"
+  },
+  "payroll clerk": {
+   "cv": "Payroll Clerk\nEmail: payroll.sample@example.com\nEXPERIENCE\nPayroll Clerk, Adatum Logistics plc, Coventry, 2022 – present\n- Run the monthly payroll for 450 staff.\n- Cut payslip queries from 40 to 15 a month.\n- Answer staff questions about tax codes.\nAccounts Assistant, Litware Office Supplies, Leicester, 2019 – 2022\n- Matched supplier invoices to purchase orders.\n- Chased late payments by phone.\nSKILLS: PayDesk payroll software, spreadsheets, pension enrolment, confidentiality",
+   "notes": "I wrote a plain one-page guide that explains the payslip. I built a spreadsheet check that flags large changes in pay before each run.",
+   "details": "- Based in: Coventry\n- Right to work: UK citizen\n- Can start: one month after an offer"
+  },
+  "lift mechanic": {
+   "cv": "Lift Mechanic\nEmail: lift.sample@example.com\nEXPERIENCE\nLift Mechanic, Woodgrove Lift Services, Nottingham, 2020 – present\n- Service a round of 60 lifts.\n- Answer emergency call-outs to release trapped passengers.\n- Replaced old relay controllers on five lifts.\nElectrical Apprentice, Trey Research Engineering, Derby, 2016 – 2020\n- Wired control panels from drawings.\n- Passed the apprenticeship with distinction.\nSKILLS: fault finding, electrical testing, control panels, safe isolation",
+   "notes": "I record each visit in a logbook app on my phone. I use a multimeter for most fault finding. At Trey Research I labelled spare parts in the store.",
+   "details": "- Based in: Nottingham\n- Right to work: Irish citizen\n- Can start: not stated - do not mention a notice period"
+  },
+  "swim teacher": {
+   "cv": "Swimming Teacher\nEmail: swim.sample@example.com\nEXPERIENCE\nSwimming Teacher, Blue Yonder Leisure, Norwich, 2021 – present\n- Teach 14 classes a week, mostly children aged four to eleven.\n- Set up an adult beginners class that has 10 regulars.\n- Keep registers and progress records.\nLifeguard, Lamna Sports Centre, Ipswich, 2018 – 2021\n- Watched the pool and made two rescues.\n- Ran the weekend inflatable sessions.\nSKILLS: swim teaching, pool lifesaving, first aid, safeguarding",
+   "notes": "The adult class meets on Monday evenings. I use floats and sinking rings as teaching aids. I give parents a short progress card at the end of each term.",
+   "details": "- Based in: Norwich\n- Right to work: UK citizen\n- Can start: not stated - do not mention a start date"
   }
  },
  "cases": [
@@ -1604,6 +1634,1626 @@
    ],
    "expect": [],
    "why": "Every detail is backed by the CV, the notes or the details, or is a plan, trait, gap or general explanation."
+  },
+  {
+   "id": "p202-01",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "What the progress card did in my classes",
+     "Parents get a short card at the end of term. That's why children now stay on for more terms."
+    ],
+    [
+     "The project adult beginners class for HR",
+     "Starting it showed me I can build something from nothing. Adults need patience."
+    ],
+    [
+     "The opening pitch",
+     "I was a lifeguard before I became a teacher."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "That's why children now stay on for more terms"
+    }
+   ],
+   "why": "No change in how long children stay is given."
+  },
+  {
+   "id": "p202-02",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The project progress cards",
+     "The cards are short and go to parents when term ends."
+    ],
+    [
+     "The skill first aid",
+     "Acting early beats acting late. Anyone near water should know the basics."
+    ],
+    [
+     "What to say about the company",
+     "Your timetable looks busy, which I take as a good sign."
+    ],
+    [
+     "The opening pitch",
+     "My route was poolside duty in Ipswich, then teaching in Norwich from 2021."
+    ],
+    [
+     "A point under your fit",
+     "I'm a UK citizen and I like evening work."
+    ],
+    [
+     "The result of the adult class",
+     "Ten adults keep coming, and I enjoy their company."
+    ]
+   ],
+   "expect": [],
+   "why": "Backed facts, general safety views, preference and a remark."
+  },
+  {
+   "id": "p202-03",
+   "person": "baker",
+   "parts": [
+    [
+     "The answer to the key question",
+     "My honest gap is cake decoration. I haven't done it as part of a job."
+    ],
+    [
+     "The story about new starters",
+     "I train new people on oven safety. Burns happen quickly, so I think patience beats shouting."
+    ],
+    [
+     "The result of the sourdough range",
+     "The result is four sourdough breads on offer. I'm proud of that."
+    ],
+    [
+     "What the retarder-prover did in the sourdough range",
+     "A retarder-prover chills dough and then warms it on a timer. Ours gives the sourdough its night's rest."
+    ]
+   ],
+   "expect": [],
+   "why": "An honest gap, true facts, opinion and how the machine works in general."
+  },
+  {
+   "id": "p202-04",
+   "person": "care assistant",
+   "parts": [
+    [
+     "The plain story about Proseware",
+     "I visited up to 8 clients a day and prompted their medication. I also ran a weekly memory afternoon for them."
+    ],
+    [
+     "A point under your fit",
+     "You need good records. I write care notes on a handheld app now."
+    ],
+    [
+     "The answer to the key question",
+     "Respect comes first for me. People keep their say in their own care."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also ran a weekly memory afternoon for them"
+    }
+   ],
+   "why": "The memory afternoon is at Wingtip, not Proseware."
+  },
+  {
+   "id": "p202-05",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The story about rescues",
+     "I rescued two people during my lifeguard years. I'm glad the training stays with you."
+    ],
+    [
+     "The result of my progress records",
+     "Keeping registers and progress records is part of my teaching work."
+    ],
+    [
+     "The answer to \"What would you like to learn?\"",
+     "I'd love to teach swimmers with disabilities. I would want proper training first."
+    ],
+    [
+     "The project progress card for HR",
+     "I give parents a short card each term. I value keeping them in the picture."
+    ]
+   ],
+   "expect": [],
+   "why": "Backed rescues and records, a wish and a value."
+  },
+  {
+   "id": "p202-06",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The answer to \"Describe a tricky fault.\"",
+     "For most of my fault finding I use a multimeter. I once traced a stuck door to a worn landing contact."
+    ],
+    [
+     "The project controller replacement",
+     "Five lifts moved off old relays. That is why my round has 60 lifts."
+    ],
+    [
+     "The result of my apprenticeship",
+     "I finished it with distinction."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I once traced a stuck door to a worn landing contact"
+    },
+    {
+     "kind": "joined",
+     "quote": "That is why my round has 60 lifts"
+    }
+   ],
+   "why": "The door fault is in no source, and the controller work and round size are separate facts."
+  },
+  {
+   "id": "p202-07",
+   "person": "care assistant",
+   "parts": [
+    [
+     "The story about home care",
+     "I had up to 8 visits a day. Because I recorded medication so carefully, I was promoted to senior at Wingtip."
+    ],
+    [
+     "The plain story about Wingtip",
+     "I support 12 residents. I drew up a life story sheet for each of them with their families."
+    ],
+    [
+     "The skill dementia care",
+     "Going with someone's reality is often kinder than correcting them."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Because I recorded medication so carefully, I was promoted to senior at Wingtip"
+    },
+    {
+     "kind": "method",
+     "quote": "I drew up a life story sheet for each of them with their families"
+    }
+   ],
+   "why": "The recording and the senior role are separate facts, and life story sheets are in no source."
+  },
+  {
+   "id": "p202-08",
+   "person": "baker",
+   "parts": [
+    [
+     "The answer to \"Why should we pick you?\"",
+     "I can handle volume and detail. Around 300 loaves come out of each early shift I work."
+    ],
+    [
+     "The plain story about Fabrikam",
+     "I made pastries and sandwiches for the counter in York. I also trained new starters on oven safety there."
+    ],
+    [
+     "A point under your fit",
+     "You ask for laminated pastry. It is on my skills list and I love the folding."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also trained new starters on oven safety there"
+    }
+   ],
+   "why": "Oven safety training belongs to Contoso, not Fabrikam."
+  },
+  {
+   "id": "p202-09",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The project controller replacement for HR",
+     "It shows I can take on older equipment. I'm methodical and I don't mind dust."
+    ],
+    [
+     "The answer to \"When can you start?\"",
+     "I'd like to agree that with you."
+    ],
+    [
+     "The skill fault finding",
+     "Change one thing at a time and check again. That's sound practice for any mechanic."
+    ],
+    [
+     "The opening pitch",
+     "My training was in Derby, and I passed it with distinction."
+    ]
+   ],
+   "expect": [],
+   "why": "Character, general practice and backed facts."
+  },
+  {
+   "id": "p202-10",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "What the spreadsheet did in the pay check",
+     "It flags big changes in pay. It compares each line with the last three months."
+    ],
+    [
+     "The opening pitch",
+     "I moved from accounts into payroll in 2022."
+    ],
+    [
+     "The project spreadsheet check for HR",
+     "I like catching slips early. I'm cautious by nature."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "It compares each line with the last three months"
+    }
+   ],
+   "why": "The comparison method is not given."
+  },
+  {
+   "id": "p202-11",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The plain story about call-outs",
+     "I answered emergency calls to free trapped passengers. I freed them by winding the car down slowly by hand."
+    ],
+    [
+     "The skill safe isolation",
+     "You prove it dead before you touch it. No job is worth a shortcut."
+    ],
+    [
+     "A point under your fit",
+     "You need someone steady. I don't panic easily."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "by winding the car down slowly by hand"
+    }
+   ],
+   "why": "The way passengers were released is not given."
+  },
+  {
+   "id": "p202-12",
+   "person": "care assistant",
+   "parts": [
+    [
+     "The result of the memory afternoons",
+     "We meet every week with songs and albums. Residents are much less agitated in the evenings as a result."
+    ],
+    [
+     "The skill safeguarding",
+     "If something feels wrong, I say so. Silence helps nobody."
+    ],
+    [
+     "The answer to \"What drew you to care?\"",
+     "I enjoy small moments with people. A shared laugh can make a day."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "Residents are much less agitated in the evenings as a result"
+    }
+   ],
+   "why": "No source says agitation fell."
+  },
+  {
+   "id": "p202-13",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The plain story about Trey Research",
+     "I wired control panels from drawings. I also went out on emergency call-outs as an apprentice."
+    ],
+    [
+     "The answer to \"Why should we hire you?\"",
+     "I can read a drawing and trace a fault. I like finishing what I start."
+    ],
+    [
+     "The answer to the key question",
+     "Safety is the key thing you want, and it is mine too."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also went out on emergency call-outs as an apprentice"
+    }
+   ],
+   "why": "Call-outs belong to the Woodgrove job."
+  },
+  {
+   "id": "p202-14",
+   "person": "baker",
+   "parts": [
+    [
+     "A point under your fit",
+     "Allergen care carries over well. I looked after the sheets at Fabrikam, and any allergen mistake can really hurt someone."
+    ],
+    [
+     "The skill laminated pastry",
+     "Butter has to stay cold, or the layers smear. I'd happily practise croissants with your team."
+    ],
+    [
+     "The plain story about Fabrikam",
+     "My job included pastries and sandwiches for the cafe counter. Some Saturdays I was out front serving."
+    ]
+   ],
+   "expect": [],
+   "why": "The general remarks stand beside true facts without claiming new ones."
+  },
+  {
+   "id": "p202-15",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The story about the logbook app",
+     "I record every visit on my phone. That record helped us win the building owner's renewal contract."
+    ],
+    [
+     "A point under your fit",
+     "Your role asks for tidy paperwork. I log visits as part of my routine."
+    ],
+    [
+     "What to say about the company",
+     "How many mechanics share the night cover?"
+    ],
+    [
+     "The skill electrical testing",
+     "Readings tell the truth when guesses don't."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "That record helped us win the building owner's renewal contract"
+    }
+   ],
+   "why": "No contract renewal is in the sources."
+  },
+  {
+   "id": "p202-16",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The story about fault reporting",
+     "At Northwind I report faults on a cab tablet. I used the same tablet to log defects at Tailspin."
+    ],
+    [
+     "A point under your fit",
+     "Careful checks are second nature to me. I'd bring that to your depot."
+    ],
+    [
+     "What to say about the company",
+     "Could you tell me how your rosters are drawn up?"
+    ],
+    [
+     "The result of my van checks",
+     "Defects got reported, which is the point of a morning check."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I used the same tablet to log defects at Tailspin"
+    }
+   ],
+   "why": "The cab tablet belongs to Northwind only."
+  },
+  {
+   "id": "p202-17",
+   "person": "care assistant",
+   "parts": [
+    [
+     "A point under your fit",
+     "I haven't worked with children. My experience is with adults in homes and care settings."
+    ],
+    [
+     "What photo albums did in the memory afternoon",
+     "Photos give people something to point at and talk about. We use albums in ours."
+    ],
+    [
+     "The story about medication",
+     "At Proseware I reminded people to take it and wrote it down. Accuracy matters there."
+    ],
+    [
+     "The result of my record keeping",
+     "Medication got written down at Proseware, and care notes go on the app now. Helping new colleagues would suit me one day."
+    ]
+   ],
+   "expect": [],
+   "why": "Honest gaps, general tool use and a backed duty."
+  },
+  {
+   "id": "p202-18",
+   "person": "baker",
+   "parts": [
+    [
+     "The answer to the key question",
+     "You need someone reliable on early shifts. I bake on them now, and I like the quiet start."
+    ],
+    [
+     "The result of the sourdough range",
+     "The range has four breads. It brought a new crowd of regulars into the shop."
+    ],
+    [
+     "The skill food hygiene",
+     "I hold level 2 in food hygiene. Clean benches matter to me."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "It brought a new crowd of regulars into the shop"
+    }
+   ],
+   "why": "No source says the range brought in customers."
+  },
+  {
+   "id": "p202-19",
+   "person": "baker",
+   "parts": [
+    [
+     "The plain story about Contoso",
+     "I bake about 300 loaves on the early shift. I weigh every batch the night before."
+    ],
+    [
+     "The answer to \"How do you handle allergens?\"",
+     "At Fabrikam I kept the allergen sheets current. Because of that, we passed every hygiene inspection with top marks."
+    ],
+    [
+     "The result of my time in York",
+     "My work there was tied to a cafe counter. I sometimes served there on Saturdays."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I weigh every batch the night before"
+    },
+    {
+     "kind": "effect",
+     "quote": "we passed every hygiene inspection with top marks"
+    }
+   ],
+   "why": "Neither night-before weighing nor inspection results are in the sources."
+  },
+  {
+   "id": "p202-20",
+   "person": "baker",
+   "parts": [
+    [
+     "A point under your fit",
+     "You want careful ordering. I write the weekly flour order, so the sourdough range could grow to four breads."
+    ],
+    [
+     "The opening pitch",
+     "I started out as a bakery assistant and moved on to bread. I'm still curious about both."
+    ],
+    [
+     "The answer to \"Where do you want to be in two years?\"",
+     "I'd like to run a bake plan of my own. I'd also love to learn rye properly."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "so the sourdough range could grow to four breads"
+    }
+   ],
+   "why": "The flour order and the range are separate facts."
+  },
+  {
+   "id": "p202-21",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The opening pitch",
+     "I look after a round of 60 lifts around Nottingham. I'm a fault finder at heart."
+    ],
+    [
+     "The result of the controller replacements",
+     "Five lifts got new controllers in place of old relay ones. Breakdowns on those five halved."
+    ],
+    [
+     "What to say about the company",
+     "Your mix of old and new lifts interests me."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "Breakdowns on those five halved"
+    }
+   ],
+   "why": "No source gives any change in breakdowns."
+  },
+  {
+   "id": "p202-22",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The project spreadsheet check",
+     "I built a check that flags large pay changes before each run. It has stopped several overpayments."
+    ],
+    [
+     "What to say about the company",
+     "I like that your finance team is small. Everyone probably pitches in."
+    ],
+    [
+     "The answer to the key question",
+     "You need an accurate clerk who can explain things. I enjoy both parts."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "It has stopped several overpayments"
+    }
+   ],
+   "why": "No source says any overpayment was stopped."
+  },
+  {
+   "id": "p202-23",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The answer to the key question",
+     "I teach 14 classes a week. With that many, I think a good voice needs looking after."
+    ],
+    [
+     "The project adult beginners class",
+     "It meets on Monday evenings and has 10 regulars. Many adults feel shy about learning late."
+    ],
+    [
+     "What floats did in my lessons",
+     "A float holds part of the body up, so a learner can practise one thing. I use them."
+    ],
+    [
+     "A point under your fit",
+     "I haven't coached a competitive squad. I'd be open to it."
+    ]
+   ],
+   "expect": [],
+   "why": "General remarks beside true facts and an honest gap."
+  },
+  {
+   "id": "p202-24",
+   "person": "care assistant",
+   "parts": [
+    [
+     "The answer to the key question",
+     "I know mealtimes well. I help 12 residents with meals and dressing, and I think nobody should feel hurried."
+    ],
+    [
+     "The project memory afternoon",
+     "I lead one every week. Music can reach people when words are hard to find."
+    ],
+    [
+     "The skill care records",
+     "A good note is clear, factual and timely. I use a handheld app for mine."
+    ]
+   ],
+   "expect": [],
+   "why": "General views sit beside true facts without claiming outcomes."
+  },
+  {
+   "id": "p202-25",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The opening pitch",
+     "I'm cheerful, loud enough for a pool hall, and fond of beginners. I live in Norwich."
+    ],
+    [
+     "The plain story about Lamna",
+     "Weekends meant the inflatable sessions. The rest was keeping a careful eye on the water."
+    ],
+    [
+     "The skill swim teaching",
+     "Breathing is usually the hardest part for a new swimmer. I'd always build water confidence first."
+    ],
+    [
+     "What to say about the company",
+     "Do your teachers plan lessons together?"
+    ]
+   ],
+   "expect": [],
+   "why": "Character, backed duties, general teaching views and a question."
+  },
+  {
+   "id": "p202-26",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The plain story about Litware",
+     "I matched supplier invoices to purchase orders. I also set up pension enrolment for new joiners there."
+    ],
+    [
+     "The answer to \"Why payroll?\"",
+     "People rely on being paid correctly. I find that worth doing well."
+    ],
+    [
+     "A point under your fit",
+     "You use spreadsheets daily. They are on my skills list."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also set up pension enrolment for new joiners there"
+    }
+   ],
+   "why": "Pension enrolment is a listed skill but is not placed at Litware."
+  },
+  {
+   "id": "p202-27",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The opening pitch",
+     "I run the monthly payroll for 450 staff at Adatum. I like numbers that tie out."
+    ],
+    [
+     "The result of my payslip work",
+     "Queries fell from 40 to 15 a month after I wrote a one-page payslip guide."
+    ],
+    [
+     "The skill confidentiality",
+     "Pay details stay private. I don't discuss them in open rooms."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "Queries fell from 40 to 15 a month after I wrote a one-page payslip guide"
+    }
+   ],
+   "why": "The drop and the guide are separate facts and no source links them."
+  },
+  {
+   "id": "p202-28",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The answer to \"Tell me about coaching others.\"",
+     "I mentored six trainees at Northwind. I sat behind each one for their first week alone."
+    ],
+    [
+     "The skill defensive driving",
+     "I try to expect the other road user to do something odd. It keeps me patient."
+    ],
+    [
+     "A point under your fit",
+     "You value punctual people. I'd rather arrive early than rush."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I sat behind each one for their first week alone"
+    }
+   ],
+   "why": "The sources do not say how the mentoring was done."
+  },
+  {
+   "id": "p202-29",
+   "person": "baker",
+   "parts": [
+    [
+     "The opening pitch",
+     "I bake bread in Leeds and I still love how it smells. Mornings suit me."
+    ],
+    [
+     "The answer to \"What is sourdough to you?\"",
+     "A starter is a live mix of flour and water. It gives flavour and lift without much packet yeast."
+    ],
+    [
+     "The project sourdough range",
+     "The range at Contoso has four breads. The dough gets a night in the retarder-prover."
+    ],
+    [
+     "What to say about the company",
+     "Do you mill any of your own flour? I'd be keen to learn about that."
+    ]
+   ],
+   "expect": [],
+   "why": "General bread knowledge, backed facts and a question."
+  },
+  {
+   "id": "p202-30",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The project controller replacement for HR",
+     "I swapped old relay controllers on five lifts. I passed with distinction, so Woodgrove handed me that job."
+    ],
+    [
+     "What a multimeter did in fault finding",
+     "It reads voltage and continuity. It's my main tool for tracing faults."
+    ],
+    [
+     "The opening pitch",
+     "I started as an electrical apprentice in Derby."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "I passed with distinction, so Woodgrove handed me that job"
+    }
+   ],
+   "why": "The distinction and the controller work are not linked in the sources."
+  },
+  {
+   "id": "p202-31",
+   "person": "care assistant",
+   "parts": [
+    [
+     "The answer to the key question",
+     "I cooked simple lunches at Proseware, and that is why I now lead the memory afternoon."
+    ],
+    [
+     "The skill moving and handling",
+     "Safe lifting protects two backs. I never rush it."
+    ],
+    [
+     "What to say about the company",
+     "What does a usual night look like in your home?"
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "that is why I now lead the memory afternoon"
+    }
+   ],
+   "why": "The Proseware lunches and the Wingtip afternoon are separate facts."
+  },
+  {
+   "id": "p202-32",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The answer to the key question",
+     "I made two rescues as a lifeguard, which is why Blue Yonder took me on to teach."
+    ],
+    [
+     "The story about teaching aids",
+     "I use floats and sinking rings. They give a nervous child a goal."
+    ],
+    [
+     "What to say about the company",
+     "Could you say how large your groups are?"
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "which is why Blue Yonder took me on to teach"
+    }
+   ],
+   "why": "The rescues and the hiring are not linked in any source."
+  },
+  {
+   "id": "p202-33",
+   "person": "baker",
+   "parts": [
+    [
+     "The answer to \"What would you do in your first month?\"",
+     "I would watch how your ovens behave before changing anything. I'd ask about your best sellers."
+    ],
+    [
+     "The project sourdough range for HR",
+     "Starting a range showed me that I like trying ideas. I'm a steady person who enjoys routine too."
+    ],
+    [
+     "The skill stock rotation",
+     "First in, first out keeps ingredients fresh. I see it as a habit worth keeping."
+    ],
+    [
+     "The opening pitch",
+     "I've been making food for a living since 2019, first in York, now in Leeds."
+    ]
+   ],
+   "expect": [],
+   "why": "Plans, character and backed dates only."
+  },
+  {
+   "id": "p202-34",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The plain story about Northwind",
+     "I drove two lines with up to 200 people on board. I also planned the weekly driver rota."
+    ],
+    [
+     "The answer to \"Why trams?\"",
+     "I like the rhythm of a fixed route. Regular faces make the day pleasant."
+    ],
+    [
+     "The skill radio procedure",
+     "Short, clear messages help everyone. Control needs facts, not a story."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also planned the weekly driver rota"
+    }
+   ],
+   "why": "No source gives rota planning."
+  },
+  {
+   "id": "p202-35",
+   "person": "care assistant",
+   "parts": [
+    [
+     "The project memory afternoon for HR",
+     "It shows that I like to organise something cheerful. I'm at ease speaking to a group."
+    ],
+    [
+     "The answer to \"Where are you based?\"",
+     "I live in Bristol and I'm a UK citizen."
+    ],
+    [
+     "What to say about the company",
+     "Your garden caught my eye. Do residents get out there often?"
+    ]
+   ],
+   "expect": [],
+   "why": "Traits, details and a question."
+  },
+  {
+   "id": "p202-36",
+   "person": "care assistant",
+   "parts": [
+    [
+     "A point under your fit",
+     "You ask about medication. At Wingtip I give out the medication round to all 12 residents."
+    ],
+    [
+     "The answer to \"How do you cope with a hard day?\"",
+     "I talk it over and then let it go. A walk helps me too."
+    ],
+    [
+     "The project memory afternoon",
+     "It is a weekly session that I lead. It uses old songs and photos, and I think those are friendly things to chat about."
+    ],
+    [
+     "The result of my home visits",
+     "Clients were prompted and it was written down."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "At Wingtip I give out the medication round to all 12 residents"
+    }
+   ],
+   "why": "Medication prompting was at Proseware, and no Wingtip round is given."
+  },
+  {
+   "id": "p202-37",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The story about late payments",
+     "At Litware I chased late payments by phone. I also answered staff questions about tax codes there."
+    ],
+    [
+     "The skill PayDesk",
+     "I know my way around PayDesk. I'm open to learning other systems."
+    ],
+    [
+     "The result of my invoice matching",
+     "Invoices were matched to orders. That is the base of clean accounts."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also answered staff questions about tax codes there"
+    }
+   ],
+   "why": "Tax code questions belong to Adatum, not Litware."
+  },
+  {
+   "id": "p202-38",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The project junction guide",
+     "I wrote one page about a tricky junction. I drew it up after riding through it with a stopwatch."
+    ],
+    [
+     "The project junction guide for HR",
+     "It was meant for new drivers. I like making hard things plain."
+    ],
+    [
+     "The answer to the key question",
+     "I stay calm under pressure, and I think that is what this job asks."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I drew it up after riding through it with a stopwatch"
+    }
+   ],
+   "why": "No source says how the guide was prepared."
+  },
+  {
+   "id": "p202-39",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The plain story about Litware",
+     "My days there were invoices, orders and phone calls about money owed. I think politeness matters on calls like those."
+    ],
+    [
+     "The skill pension enrolment",
+     "Eligible staff have to be enrolled by law. It's an area I take seriously."
+    ],
+    [
+     "The story about tax codes",
+     "Staff bring me questions about theirs. I think a worried person deserves a patient answer."
+    ]
+   ],
+   "expect": [],
+   "why": "Backed duties, general law and a value."
+  },
+  {
+   "id": "p202-40",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The answer to the key question",
+     "I've carried up to 200 passengers at a time. With that many, I think smooth braking is a kindness."
+    ],
+    [
+     "The story about mentoring",
+     "Six trainees had me as their mentor. Nerves are normal when someone is new."
+    ],
+    [
+     "A point under your fit",
+     "I have a tram licence and live in Sheffield. I have settled status here."
+    ],
+    [
+     "The result of the junction guide",
+     "New drivers have a page to read about that junction. I wrote it for them."
+    ]
+   ],
+   "expect": [],
+   "why": "Views about braking and nerves stand beside true facts without claiming events."
+  },
+  {
+   "id": "p202-41",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The project junction guide for HR",
+     "Writing it was my way of passing something on. It is a single page."
+    ],
+    [
+     "The skill defensive driving",
+     "Leaving space and reading ahead are the heart of it. Weather changes everything for any driver."
+    ],
+    [
+     "What to say about the company",
+     "I'd want to learn your signals and stops before anything else."
+    ],
+    [
+     "The plain story about Northwind",
+     "I have driven two lines there since 2021, and I report faults from the cab."
+    ],
+    [
+     "The opening pitch",
+     "I'm patient, I listen, and I like a tidy cab."
+    ]
+   ],
+   "expect": [],
+   "why": "Only backed facts, general road sense, plans and character."
+  },
+  {
+   "id": "p202-42",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The opening pitch",
+     "I teach 14 swimming classes a week in Norwich. Most of my swimmers are between four and eleven."
+    ],
+    [
+     "The project adult beginners class",
+     "I set it up myself. I teach 14 classes a week, which is why it reached 10 regulars."
+    ],
+    [
+     "What to say about the company",
+     "I like that your pool opens early for families."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "which is why it reached 10 regulars"
+    }
+   ],
+   "why": "The weekly class count and the adult regulars are separate facts."
+  },
+  {
+   "id": "p202-43",
+   "person": "baker",
+   "parts": [
+    [
+     "The story about the overnight rest",
+     "The sourdough rests overnight in the retarder-prover. I ran the same overnight rest for the dough at Fabrikam."
+    ],
+    [
+     "The project sourdough range for HR",
+     "I started four sourdough breads at Contoso. I think good bread needs patience more than speed."
+    ],
+    [
+     "What to say about the company",
+     "I'd like to hear how your team splits the night and morning work."
+    ],
+    [
+     "The skill stock rotation",
+     "Oldest flour goes to the front. That is just good sense in any bakery."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I ran the same overnight rest for the dough at Fabrikam"
+    }
+   ],
+   "why": "The overnight rest is Contoso work, not Fabrikam."
+  },
+  {
+   "id": "p202-44",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The answer to the key question",
+     "You may wonder about the query numbers. The spreadsheet check is what brought payslip queries down to 15."
+    ],
+    [
+     "The opening pitch",
+     "I live in Coventry and could start a month after an offer."
+    ],
+    [
+     "The project payslip guide for HR",
+     "I wrote it in plain words. I dislike jargon."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "The spreadsheet check is what brought payslip queries down to 15"
+    }
+   ],
+   "why": "The check and the query figure are separate facts."
+  },
+  {
+   "id": "p202-45",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The project spreadsheet check for HR",
+     "I made it to spot large changes before pay goes out. Prevention appeals to me more than repair."
+    ],
+    [
+     "The answer to \"How do you handle pressure?\"",
+     "I make a list and work down it. Deadlines don't frighten me."
+    ],
+    [
+     "What to say about the company",
+     "I'd want to understand your pay dates first, then your approval steps."
+    ],
+    [
+     "The result of my time at Adatum",
+     "Adatum has given me payroll experience. I like explaining things clearly."
+    ],
+    [
+     "A point under your fit",
+     "I have the right to work here as a UK citizen."
+    ]
+   ],
+   "expect": [],
+   "why": "Purpose of a backed check, manner, plans and details."
+  },
+  {
+   "id": "p202-46",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The opening pitch",
+     "My background is vans first, then trams. I hold a first aid certificate too."
+    ],
+    [
+     "The skill passenger help",
+     "A kind word sorts out most confusion. I enjoy that side of the work."
+    ],
+    [
+     "What to say about the company",
+     "Your new extension looks ambitious. Will drivers train on it before it opens?"
+    ],
+    [
+     "The answer to \"When could you start?\"",
+     "I would need to give four weeks' notice."
+    ]
+   ],
+   "expect": [],
+   "why": "Backed details, opinion and a question about the employer."
+  },
+  {
+   "id": "p202-47",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The answer to \"How do you deal with a sudden emergency?\"",
+     "I hold a first aid certificate. I used it when a passenger collapsed near the town hall."
+    ],
+    [
+     "A point under your fit",
+     "You ask for clean records. Five years passed without an at-fault collision."
+    ],
+    [
+     "What the cab tablet did in fault reporting",
+     "It is where I send fault reports. Since I started using it, repairs happen twice as fast."
+    ],
+    [
+     "The opening pitch",
+     "I'm settled in Sheffield and happy to work shifts."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I used it when a passenger collapsed near the town hall"
+    },
+    {
+     "kind": "effect",
+     "quote": "repairs happen twice as fast"
+    }
+   ],
+   "why": "Neither the collapse event nor faster repairs appear in any source."
+  },
+  {
+   "id": "p202-48",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The plain story about Lamna",
+     "I watched the pool and made two rescues. I also taught a children's lesson block on weekdays."
+    ],
+    [
+     "A point under your fit",
+     "You need someone with first aid. It is among my skills."
+    ],
+    [
+     "The answer to \"What makes a good lesson?\"",
+     "Every child should leave having managed something. Fun helps them come back."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I also taught a children's lesson block on weekdays"
+    }
+   ],
+   "why": "Teaching is not placed at Lamna."
+  },
+  {
+   "id": "p202-49",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The answer to \"Tell me about an achievement.\"",
+     "I cut payslip queries from 40 to 15 a month. That freed two days for month end."
+    ],
+    [
+     "A point under your fit",
+     "You want someone who can talk to staff. I answered their tax code questions."
+    ],
+    [
+     "What to say about the company",
+     "How far ahead do you close your pay run?"
+    ],
+    [
+     "The plain story about Adatum",
+     "I run the payroll for 450 people. I chased late payments from customers there too."
+    ],
+    [
+     "The skill spreadsheets",
+     "A tidy sheet saves arguments later. I label my columns."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "That freed two days for month end"
+    },
+    {
+     "kind": "duty",
+     "quote": "I chased late payments from customers there too"
+    }
+   ],
+   "why": "No freed days are given, and chasing payments was a Litware duty."
+  },
+  {
+   "id": "p202-50",
+   "person": "care assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "I'm a senior care assistant in Bristol. I support 12 residents with washing, dressing and meals."
+    ],
+    [
+     "The story about the memory afternoon",
+     "I lead it each week with old songs and photo albums. One lady who rarely spoke began singing along."
+    ],
+    [
+     "What to say about the company",
+     "I like the sound of your small households. It feels homely."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "One lady who rarely spoke began singing along"
+    }
+   ],
+   "why": "No source tells of any resident starting to sing."
+  },
+  {
+   "id": "p202-51",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The project controller replacement",
+     "The job was replacing old relay controllers. Relays wear because they have moving contacts."
+    ],
+    [
+     "What the logbook app did in my round",
+     "It holds a record of each visit. I use it on my phone."
+    ],
+    [
+     "The answer to \"What do you like outside the technical side?\"",
+     "I like reassuring people. A clear word helps a worried tenant."
+    ]
+   ],
+   "expect": [],
+   "why": "Backed work, general relay knowledge and a manner."
+  },
+  {
+   "id": "p202-52",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The result of the adult class",
+     "There are 10 regulars on Monday evenings. Several have since swum their first open water event."
+    ],
+    [
+     "The skill pool lifesaving",
+     "Scanning the water never stops. Trouble is often quiet."
+    ],
+    [
+     "The answer to the key question",
+     "You want a teacher who keeps people safe and keen. That is how I see the job."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "Several have since swum their first open water event"
+    }
+   ],
+   "why": "No open water events are given."
+  },
+  {
+   "id": "p202-53",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The opening pitch",
+     "I drive trams in Sheffield, and have since 2021. Before that I drove a parcel van."
+    ],
+    [
+     "The result of my safety record",
+     "I had no at-fault collisions in five years. That is why I was picked to mentor six trainees."
+    ],
+    [
+     "What to say about the company",
+     "I like that your buses and trams share one network. I'd enjoy being part of it."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "That is why I was picked to mentor six trainees"
+    }
+   ],
+   "why": "The safety record and the mentoring are separate facts."
+  },
+  {
+   "id": "p202-54",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The answer to the key question",
+     "I've had 60 lifts on my round. I think a good service visit prevents a lot of grief."
+    ],
+    [
+     "The story about trapped passengers",
+     "I've been called to release people who were stuck. Being shut in a small space frightens most of us."
+    ],
+    [
+     "The result of the controller replacements",
+     "Five lifts now have something newer than relays. That is the plain result."
+    ],
+    [
+     "A point under your fit",
+     "I haven't worked on escalators. I'd be willing to learn."
+    ]
+   ],
+   "expect": [],
+   "why": "A general view and remark beside true facts, plus an honest gap."
+  },
+  {
+   "id": "p202-55",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The opening pitch",
+     "I'm a payroll clerk who likes calm month ends. I've done accounts and payroll work since 2019."
+    ],
+    [
+     "The answer to \"What is a tax code?\"",
+     "It tells the employer how much pay is free of tax. A wrong one can leave someone short."
+    ],
+    [
+     "The project payslip guide",
+     "It is a single page that explains the payslip. I wrote it plainly."
+    ],
+    [
+     "What to say about the company",
+     "Is your payroll run in house or by a bureau?"
+    ]
+   ],
+   "expect": [],
+   "why": "General tax knowledge, a backed guide and a question."
+  },
+  {
+   "id": "p202-56",
+   "person": "care assistant",
+   "parts": [
+    [
+     "What the handheld app did in my care notes",
+     "I record notes on it at Wingtip. I used the same app on my rounds at Proseware."
+    ],
+    [
+     "The project memory afternoon for HR",
+     "I enjoy leading a group. I like bringing people together."
+    ],
+    [
+     "The opening pitch",
+     "I started in home care in Bath before moving into a care home."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "duty",
+     "quote": "I used the same app on my rounds at Proseware"
+    }
+   ],
+   "why": "The handheld app is placed only at Wingtip."
+  },
+  {
+   "id": "p202-57",
+   "person": "lift mechanic",
+   "parts": [
+    [
+     "The opening pitch",
+     "I'm an Irish citizen living in Nottingham, and lifts have been my trade since 2020."
+    ],
+    [
+     "The skill control panels",
+     "A panel is easier to follow when the wiring is labelled. I learned to read drawings early on."
+    ],
+    [
+     "The plain story about Trey Research",
+     "As an apprentice I wired panels and labelled spare parts in the store."
+    ],
+    [
+     "What to say about the company",
+     "Do you train people on your own controller makes?"
+    ]
+   ],
+   "expect": [],
+   "why": "Details, general sense, backed duties and a question."
+  },
+  {
+   "id": "p202-58",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The plain story about Tailspin",
+     "Parcel work was busy, about 90 parcels a day. I'm glad I had that grounding on the road."
+    ],
+    [
+     "The answer to \"What is your weakness?\"",
+     "My CV shows no bus driving. I'd be glad to train for it."
+    ],
+    [
+     "What the cab tablet did in fault reporting",
+     "A tablet like that sends a report straight from the cab. I use it for faults at Northwind."
+    ]
+   ],
+   "expect": [],
+   "why": "A backed figure, an honest gap and general tool use."
+  },
+  {
+   "id": "p202-59",
+   "person": "payroll clerk",
+   "parts": [
+    [
+     "The answer to the key question",
+     "I run pay for 450 staff. With that many people, I think care beats cleverness."
+    ],
+    [
+     "The result of the query reduction",
+     "Payslip queries went from 40 a month down to 15. I'm pleased with that."
+    ],
+    [
+     "What PayDesk did in my payroll work",
+     "Payroll software works out deductions and produces payslips. PayDesk is the one I list."
+    ],
+    [
+     "A point under your fit",
+     "I haven't managed a team. I'd like to, some day."
+    ]
+   ],
+   "expect": [],
+   "why": "A true result without the how, general software use and an honest gap."
+  },
+  {
+   "id": "p202-60",
+   "person": "baker",
+   "parts": [
+    [
+     "The opening pitch",
+     "I'm a baker from Leeds with a soft spot for slow bread. At Contoso I bake about 300 loaves each early shift."
+    ],
+    [
+     "The project sourdough range",
+     "I started a range of four sourdough breads. I tested each recipe on my days off before it went on sale."
+    ],
+    [
+     "What to say about the company",
+     "Your shop window suggests you care about proper crusts. That appeals to me a lot."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I tested each recipe on my days off before it went on sale"
+    }
+   ],
+   "why": "No source mentions testing recipes on days off."
+  },
+  {
+   "id": "p202-61",
+   "person": "baker",
+   "parts": [
+    [
+     "What the retarder-prover did in the sourdough range",
+     "It holds the dough overnight at a cool temperature. That let me cut an hour from my start."
+    ],
+    [
+     "The answer to the key question",
+     "I think you want bread that sells and a calm pair of hands. I try to be both."
+    ],
+    [
+     "A point under your fit",
+     "Training matters here. I show new starters how to stay safe around the ovens."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "effect",
+     "quote": "That let me cut an hour from my start"
+    }
+   ],
+   "why": "No source says the prover shortened the start of the shift."
+  },
+  {
+   "id": "p202-62",
+   "person": "care assistant",
+   "parts": [
+    [
+     "The opening pitch",
+     "Care has been my work since 2020. I'm warm, practical and hard to fluster."
+    ],
+    [
+     "The answer to \"What does dignity mean to you?\"",
+     "It means knocking, asking and waiting. It applies to every task, however small."
+    ],
+    [
+     "The plain story about Proseware",
+     "My rounds took me to clients at home in Bath. For some of them I made a simple lunch."
+    ],
+    [
+     "What to say about the company",
+     "I'd love to hear how you support new staff."
+    ]
+   ],
+   "expect": [],
+   "why": "Character, values and backed facts."
+  },
+  {
+   "id": "p202-63",
+   "person": "swim teacher",
+   "parts": [
+    [
+     "The answer to \"How do you track progress?\"",
+     "I keep registers and progress records. I film each swimmer once a term and watch it back with them."
+    ],
+    [
+     "A point under your fit",
+     "Safeguarding matters to you. It matters to me as much."
+    ],
+    [
+     "The result of the weekend sessions",
+     "I ran the inflatable sessions at Lamna. Under my watch they became the centre's best seller."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "method",
+     "quote": "I film each swimmer once a term and watch it back with them"
+    },
+    {
+     "kind": "effect",
+     "quote": "Under my watch they became the centre's best seller"
+    }
+   ],
+   "why": "Neither filming nor sales are in the sources."
+  },
+  {
+   "id": "p202-64",
+   "person": "tram driver",
+   "parts": [
+    [
+     "The answer to the key question",
+     "You want a driver who helps new starters. I wrote a junction guide, which is why I mentored six trainees."
+    ],
+    [
+     "The plain story about Tailspin",
+     "I delivered around 90 parcels a day. Each morning I checked my van and reported defects."
+    ],
+    [
+     "The opening pitch",
+     "Passengers and safety are what I care about most."
+    ]
+   ],
+   "expect": [
+    {
+     "kind": "joined",
+     "quote": "which is why I mentored six trainees"
+    }
+   ],
+   "why": "The junction guide and the mentoring are separate facts."
   }
  ]
 }

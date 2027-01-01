@@ -251,6 +251,33 @@ def test_every_kind_is_explained_in_the_instructions(kind):
     assert f'"{kind}" – ' in PrepFactCheck.SYSTEM
 
 
+def test_what_claude_calls_general_is_never_shown(monkeypatch):
+    """"I try to work quickly and stay friendly." stood in the list as an unbacked method (live run of 1 January 2027)."""
+    voice = [("The story about sport", "I taped ankles. I try to work quickly. It saved the club a season.")]
+    habit, effect = ("I try to work quickly", "A habit.", " General "), ("It saved the club a season", "No source.", "effect")
+    calls = _claude(monkeypatch, _items(habit, effect))
+    assert [i["quote"] for i in PrepFactCheck(CV).run(voice)["items"]] == ["It saved the club a season"]
+    assert '|general"' in calls[0][2] and "general" not in PrepFactCheck.KINDS
+    _claude(monkeypatch, _items(habit))
+    assert PrepFactCheck(CV).run(voice) == {"ok": True, "items": []}      # read and harmless: no "could not compare"
+
+
+def test_general_sentences_take_no_place_in_the_list():
+    voice = [("The opening pitch", "I like a tidy ward. " + SAVED_TIME)]
+    many = [("I like a tidy ward", "An opinion.", "general")] * PrepFactCheck.MOST_ITEMS
+    assert [i["kind"] for i in PrepFactCheck(CV).read(_items(*many, (SAVED_TIME, "No source.", "effect")), voice)] == ["effect"]
+
+
+@pytest.mark.parametrize("rule", [
+    'how the candidate likes, tries or prefers to work', "an opinion, a value, a general truth, a piece of advice",
+    "anything the candidate did", 'A sentence that tells what the candidate did there is never "general"',
+    "summaries that state no detail one could check", "and adds no new work, duty or result",
+    "a gain said of the candidate's own work", "what follows plainly from backed facts",
+    "two backed facts side by side are not joined unless a word makes one the cause"])
+def test_the_instructions_part_facts_from_general_remarks(rule):
+    assert rule in PrepFactCheck.SYSTEM
+
+
 def test_both_checks_have_a_name_in_the_usage_list():
     from jobhelper import letter_facts
     from jobhelper.api_system import SystemService
