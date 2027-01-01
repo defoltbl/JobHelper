@@ -11,7 +11,7 @@ from datetime import date
 
 import pytest
 
-from jobhelper import api_core, chrome, details, form_fill, llm, ui_api
+from jobhelper import api_core, chrome, details, form_fill, llm, textfmt, ui_api
 from tests.conftest import FIXTURES, at_once
 
 
@@ -1071,6 +1071,11 @@ def test_a_long_hostile_label_for_the_sign_and_the_french_rules_is_read_at_once(
 # ordinary ones of each, all read right before and after but one German, read as private before too. Two French cases, one of
 # each answer, were in the file already, so "french_2" holds 13 of each. The corrections made after the review
 # changed none of these answers.
+# "blind_1" to "blind_4" (1 January 2027) were written blind for `form_sensitive`, and each showed what to repair next, so
+# all four are known cases now. The number that counts is "blind_4", used once on the rule before its last repairs (no
+# label of it stands in the others). Private cases read right on main and then: 26 and 121 of 135 in the five sensitive
+# kinds, 54 and 65 of 72 in the others; of its 252 ordinary ones, 6 more read as private. "gap" marks a case that is
+# still read wrong.
 def _held_out() -> list[dict]:
     return json.loads((FIXTURES / "private_labels.json").read_text(encoding="utf-8"))["cases"]
 
@@ -1093,8 +1098,9 @@ def test_the_held_out_labels_are_read_right_but_for_the_known_gaps():
     for case in _held_out():
         if form_fill._private({case["in"]: case["text"]}) != case["private"]:
             missed[case["private"]].add(case["text"])
-    assert missed[True] == HELD_OUT_PRIVATE_READ_AS_ORDINARY
-    assert missed[False] == HELD_OUT_ORDINARY_READ_AS_PRIVATE
+    gaps = {answer: {c["text"] for c in _held_out() if c.get("gap") and c["private"] is answer} for answer in (True, False)}
+    assert missed[True] == HELD_OUT_PRIVATE_READ_AS_ORDINARY | gaps[True]
+    assert missed[False] == HELD_OUT_ORDINARY_READ_AS_PRIVATE | gaps[False]
 
 
 def test_the_held_out_set_has_both_answers_in_every_group_and_no_case_twice():
@@ -1189,7 +1195,7 @@ POLISH_SLOVAK_ORDINARY = [
 
 
 def _without_accents(label):
-    return form_fill._unmarked(label).replace("ł", "l").replace("Ł", "L")
+    return textfmt.unmarked(label).replace("ł", "l").replace("Ł", "L")
 
 
 @pytest.mark.parametrize("label", POLISH_PERSONAL + POLISH_PAYMENT + SLOVAK_PERSONAL + SLOVAK_PAYMENT)

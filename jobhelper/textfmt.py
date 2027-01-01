@@ -32,6 +32,14 @@ _LABEL = re.compile(r"(?:(?<=[.!?a-z0-9)]) +|(?<=\n))((?:[A-Z][\w'’&/-]*)(?: (
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z“\"(])")
 
 
+def unmarked(text: str) -> str:
+    """The text with no combining mark (Unicode category Mn) after NFKD: "Pássword" and "Contraseña" read as
+    "Password" and "Contrasena". Only the privacy rules of a form read a text so: no other rule loses a mark."""
+    if text.isascii():
+        return text
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if unicodedata.category(c) != "Mn")
+
+
 def strip_tags(text: str) -> str:
     """Text from a job board without its HTML: entities read, tags removed, spaces tidied."""
     import html
