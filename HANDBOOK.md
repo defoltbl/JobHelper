@@ -460,6 +460,10 @@ data/                your data; only the *.example.* files are in git
 - **The suite guards itself** (#79): it does not start when the data folder is a real one (`pytest_sessionstart`),
   `webbrowser` raises in every test, and a browser-engine test that cannot start fails on CI (`CI` set) instead of
   being skipped. A fixed pause stays only where it proves that something does NOT happen, and says so.
+- **A speed test asks `conftest.at_once`**, never the clock with a limit of its own. Over the limit it measures how slow
+  the machine is at that moment and allows up to five times as long: a game beside the tests, or a small GitHub machine,
+  made good code red at a fixed 4 seconds. The limit grows only as much as the machine is slower, so a check that was too
+  slow before is still caught. To see the tests on a slow machine: `taskpolicy -b python -m pytest …`.
 - **An answer sent from a worker thread must carry plain values.** The start-up check travels inside the
   connection answer as text (`info.health`, JSON) and the window parses it.
 - **Where the data is, is decided once, when `config` is imported.** `config.DATA_DIR` comes from

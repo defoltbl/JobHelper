@@ -2,6 +2,7 @@
 import pytest
 
 from jobhelper import config, job_sources, scrapers_ats
+from tests.conftest import at_once
 
 
 def test_each_setting_asks_its_own_sources_in_order(monkeypatch):
@@ -205,9 +206,9 @@ def test_an_adzuna_outage_never_shows_its_key(monkeypatch):
     assert trouble.without_query("see https://a.example/b?SECRETTOKEN") == "see https://a.example/b", "an address loses any query"
     assert trouble.without_query("why?https://x.example/a?key=S") == "why?https://x.example/a"
     import time
-    started = time.monotonic()
+    started = time.perf_counter()
     trouble.without_query("x" * 50000 + " " + "y/" * 25000)
-    assert time.monotonic() - started < 0.5, "a long text is read once, not again from every place"
+    assert at_once(started, 0.5), "a long text is read once, not again from every place"
 
 
 def test_a_key_the_app_holds_is_hidden_wherever_it_stands_in_an_error(monkeypatch):

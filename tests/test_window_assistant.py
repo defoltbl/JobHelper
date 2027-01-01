@@ -15,7 +15,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 from jobhelper import config, qt_bridge, store, ui_api  # noqa: E402
 from tests.conftest import ROOT  # noqa: E402
-from tests.window_harness import (_listed, _open, _open_job, _until_closed, _until_open, _until_settled, _until_shown, _until_true, _wait_idle)  # noqa: E402
+from tests.window_harness import (_listed, _moves, _open, _open_job, _until_closed, _until_open, _until_settled, _until_shown, _until_true, _wait_idle)  # noqa: E402
 
 
 # ── the assistant ───────────────────────────────────────────────────────────
@@ -170,12 +170,10 @@ def test_the_assistant_looks_at_the_pointer_nods_and_shakes_its_head(ui):
     assert bot.property("lookX") == 0 and abs(eyes.property("x") - rest_x) < 0.01
     for move, part, name in (("nod", "y", "nodBy"), ("shake", "x", "shakeBy")):
         start = head.property(part)
+        seen = _moves(head, part)
         ui.js(f"stagePanel.assistant.{move}()")
-        seen = []
-        for _ in range(40):
-            seen.append(head.property(part) - start)
-            ui.wait(20)
-        assert max(abs(s) for s in seen) > 3, f"the head moved ({move})"
+        _until_true(ui, lambda: any(abs(s - start) > 3 for s in seen) and bot.property(name) == 0)
+        assert max((abs(s - start) for s in seen), default=0) > 3, f"the head moved ({move})"
         assert bot.property(name) == 0 and abs(head.property(part) - start) < 0.01, "and came back"
     assert head.property("y") == rest_y and ui.warnings == []
 
@@ -243,12 +241,11 @@ def test_after_a_fill_the_assistant_offers_what_applies(ui, monkeypatch):
         "is_lead": False, "can_learn": False, "kept": 0, "boxes": 0, "added_rows": 0, "left": [],
         "filled": [{"label": "First name", "value": "Alex", "kind": "detail", "check": ""}],
         "say": "I opened the form from boards.example.net in a tab of its own. I filled in 1 field on boards.example.net."})
+    moved = _moves(ui.find("assistantBot"), "shakeBy")
     ui.js('assistantDialog.ask("fill the form")')
-    moved = []
-    for _ in range(60):
-        moved.append(abs(ui.find("assistantBot").property("shakeBy")))
-        ui.wait(20)
-    assert max(moved) > 3, "it shook its head"
+    _until_true(ui, lambda: any(abs(m) > 3 for m in moved))
+    assert max((abs(m) for m in moved), default=0) > 3, "it shook its head"
+    _wait_idle(ui, dialog)
     assert dialog.property("canOpenForm") and not dialog.property("canLearn") and ui.find("asOpenForm").property("visible")
     assert ui.find("asOpenForm").property("text") == "Open the form in its own tab and fill it in"
     ui.js('assistantDialog.act("open_form", assistantDialog.last.frame, "Open the form in its own tab and fill it in")')

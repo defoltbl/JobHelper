@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QObject, QUrl  # noqa: E402
+from PySide6.QtCore import SIGNAL, QObject, QUrl  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine, QQmlExpression, qmlContext  # noqa: E402
 from PySide6.QtQuick import QQuickItem  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
@@ -158,6 +158,14 @@ def _until_open(ui, name, most_ms=4000):
     while dialog.property("opened") is not True and waited < most_ms:
         ui.wait(50); waited += 50
     assert dialog.property("opened") is True
+
+
+def _moves(item, name: str) -> list[float]:
+    """Every value this property takes from now on. A look every 20 ms misses the top of a short move on a busy Mac;
+    an animation writes the end of each of its steps, however few pictures are drawn."""
+    seen: list[float] = []
+    assert QObject.connect(item, SIGNAL(f"{name}Changed()"), lambda: seen.append(item.property(name)))
+    return seen
 
 
 def _until_true(ui, check, most_ms=4000):
