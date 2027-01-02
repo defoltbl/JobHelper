@@ -55,9 +55,9 @@ class Ui:
         return obj
 
     def seen(self, root="statusPanel"):
-        """Every item drawn under a part of the window, rows made by a Repeater included
+        """Every item drawn under a part of the window (its name, or the item itself), rows made by a Repeater included
         (those are children on screen but not children of the object tree, so find() misses them)."""
-        todo, out = [self.win.findChild(QQuickItem, root)], []
+        todo, out = [self.win.findChild(QQuickItem, root) if isinstance(root, str) else root], []
         while todo:
             item = todo.pop()
             out.append(item)

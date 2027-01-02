@@ -848,7 +848,9 @@ data/                your data; only the *.example.* files are in git
   The preparation is saved BEFORE the check, and a stop leaves `PrepFacts.FAILED`. When Claude named details and none
   of them can be kept, the sheet counts as not compared, never as clean. Every text the check reads is in the editor too
   (`interview_prep.parts`), so the person can change what the card names. The card "Check before the interview"
-  stands first in the sheet and also shows the `checks` of plain code, which stood only in the Word files. Held-out set
+  stands first in the sheet and also shows the `checks` of plain code, which stood only in the Word files. What a line is
+  (heading, item, note) comes with its words from the back end (`KeptFacts.rows_of`): a list of bare texts made the heading
+  look like an item, and "Copy all" had left the card out. Held-out set
   `tests/fixtures/prep_fact_evals.json` (batches p201 and p202, 64 cases each, 24 of them hard negatives, blind writers; p201,
   1 Jan 2027: a second blind writer made unclear negatives clear and added parts of the other kinds, before any live run). For a preparation a detail also counts as found when several quotes
   inside it hold 60 % of its words together. Limits of the set:

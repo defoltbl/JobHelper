@@ -141,8 +141,8 @@ class InterviewService:
     def interview_prep(self, job_id):
         j = store.find(store.load_jobs(), job_id) or {}
         prep = j.get("interview_prep") or {}
-        return dict(prep, id=j.get("id", ""), company=j.get("company", ""), title=j.get("title", ""),
-                    check_lines=interview_prep.check_lines(prep)) if prep else {}
+        return dict(interview_prep.for_window(prep), id=j.get("id", ""), company=j.get("company", ""),
+                    title=j.get("title", "")) if prep else {}
 
     def make_interview_prep(self, job_id):
         """Ask Claude for likely questions and CV-based answers (one or two calls), keep them with the job, then

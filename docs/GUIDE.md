@@ -1930,7 +1930,7 @@ Table 13.3 lists the buttons of the interview sheet.
 | Button | What it does |
 |---|---|
 | **Edit** | Lets you rewrite any part in your own words |
-| **Copy all** | Copies the whole sheet as text |
+| **Copy all** | Copies the whole sheet as text, with the lines to check |
 | **Open as documents** | Makes the two Word files, for HR and for a specialist, and opens them |
 | **Show in folder** | Shows the two Word files in Finder |
 

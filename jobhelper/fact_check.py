@@ -54,7 +54,7 @@ class FactCheck:
     MOST_ITEMS = 8        # at most this many items kept (the first ones)
     LEAST_QUOTE = 8       # characters; a shorter quote ("I", "cut") names no detail and is dropped
     MOST_QUOTE = 300      # characters; a longer quote is dropped
-    MOST_WHY = 200        # characters; a longer "why" is cut at a word boundary and ends with "…"
+    MOST_WHY = 600        # characters, far more than the one sentence asked for; a longer "why" is cut at a word and ends with "…"
     MOST_CV = config.MAX_CV_IN_PROMPT     # characters of the CV in the prompt, as the writing calls give it
     answer: Any = None    # the last answer as Claude gave it, before it was read (None: there was none)
 
@@ -105,19 +105,30 @@ class KeptFacts:
     """The result of a check as it is kept with a job, and in words. A subclass names its texts and its item's keys."""
 
     FOUND = FAILED = ""
+    HEADING, ITEM, NOTE = "heading", "item", "note"     # what a line is, for who shows it
     KEYS = ("quote", "why", "kind")
     MOST_ITEMS = FactCheck.MOST_ITEMS
     NOT_RUN = {"ok": False, "items": []}
 
     @classmethod
-    def lines_of(cls, result: Any) -> list[str]:
-        """A check's result in words: the "could not compare" line, or the heading and one line for each detail."""
+    def rows_of(cls, result: Any) -> list[dict[str, str]]:
+        """A check's result in words, each line with what it is: the "could not compare" line (`NOTE`), or the heading
+        (`HEADING`) and one line for each detail (`ITEM`)."""
         if not isinstance(result, dict):
             return []
         if not result.get("ok"):
-            return [cls.FAILED]
+            return [cls.row(cls.FAILED, cls.NOTE)]
         items = cls._tidy(result)["items"]
-        return [cls.FOUND] + [cls._line(item) for item in items] if items else []
+        return [cls.row(cls.FOUND, cls.HEADING)] + [cls.row(cls._line(item)) for item in items] if items else []
+
+    @classmethod
+    def row(cls, text: str, kind: str = ITEM) -> dict[str, str]:
+        return {"text": text, "kind": kind}
+
+    @classmethod
+    def lines_of(cls, result: Any) -> list[str]:
+        """The words of `rows_of` alone."""
+        return [row["text"] for row in cls.rows_of(result)]
 
     @classmethod
     def _line(cls, item: dict[str, str]) -> str:
