@@ -35,8 +35,10 @@ from . import details, email_client, form_answers, form_sensitive, mailhosts, pl
 
 MAX_FIELDS = 200
 MAX_HEADINGS, MAX_HEADING = 4, 160           # the headings over a field that a page script reports, and their length
-MAX_LINES = 12                               # the lines over a group of radio buttons that a page script reports
+MAX_NAMES = 4                                # the long names of one field that a page script reports
+MAX_LINES, MAX_LONG = 12, 3                  # the lines over a group of radio buttons that a page script reports: short, and over MAX_QUESTION
 MAX_QUESTION = 200                           # more words than this are no question of a group of radio buttons
+MAX_WHOLE = 1000                             # a long text the privacy rule reads: of a longer one its start and its end
 _MARK = re.compile(r"__([A-Z]+)__")          # where a script takes a value
 
 
@@ -346,6 +348,13 @@ _ASKED = r"""
     parts.forEach(function (part) { if (part) whole = whole.replace(part, ' '); });
     return clean(whole);
   }
+  var BESIDE = 160;                              // more words than this beside a field are not its label
+  // all the words of a part or a text, where `text` and `label` cut them or drop them: only for the privacy rule
+  function whole(what) {
+    var said = typeof what === 'string' ? what : (what.nodeType === 3 ? what.data : what.innerText || what.textContent);
+    said = String(said || '').replace(/\s+/g, ' ').trim();
+    return said.length > __WHOLE__ ? said.slice(0, __WHOLE__ / 2 - 2) + ' \u2026 ' + said.slice(2 - __WHOLE__ / 2) : said;
+  }
   // what a person fills in; typed rich text is an answer, never the words of a question
   var FIELD = 'input:not([type=hidden]), select, textarea, [contenteditable]:not([contenteditable=false]), [role=textbox]';
   var named_as = new Map(), texts = new Map();
@@ -409,15 +418,56 @@ _ASKED = r"""
     }
     return seen;
   }
-  // the lines above a group of choices, past a hint in their own box ("Choose one option"): only for the privacy rule too. They
-  // end at the page's own title (h1, often the name of the job); a long text, such as the reason for the question, is passed by
+  // the words in `node` that are not the field's own (a list's 250 countries are not its name); with `most` up to that many
+  // characters and not cut, with `ahead` only those that stand before the field
+  function beside(node, el, most, ahead) {
+    var walker = el.ownerDocument.createTreeWalker(node, 4, null), out = '', t;
+    while ((t = walker.nextNode()) && out.length < (most || 400)) {
+      var p = t.parentElement;
+      if (ahead && !el.contains(t) && (el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+      if (!p || el.contains(t) || /^(OPTION|OPTGROUP|SELECT|SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName) || p.closest('button') || !p.getClientRects().length) continue;
+      out += ' ' + t.nodeValue;
+    }
+    return most ? out : clean(out);
+  }
+  // the long names of a field, whole: its label, its name for screen readers, the legend of its choices, or with none of
+  // these the words before it. A private word can stand behind the cut, and a long text beside a field is no label at all
+  function spelled(el) {
+    var FAR = 20 * __WHOLE__;                    // the most words of a part that are read: of a longer part the end is not seen
+    var radio = el.type === 'radio', set = radio ? el.closest('fieldset') : null, root = el.getRootNode(), said = [];
+    var of = radio ? el.closest('[role=radiogroup]') : el;                        // a radio button's own label is an answer
+    function add(parts) {                        // together, as a name can be given in parts, then each alone
+      parts = parts.filter(Boolean).map(function (part) { return whole(part.contains(el) ? beside(part, el, FAR) : part); });
+      said.push(whole(parts.join(' ')));
+      if (parts.length > 1) said.push.apply(said, parts);
+    }
+    if (set) add([first(set, 'legend')]);
+    if (of) {
+      add(Array.prototype.slice.call(of.labels || []));
+      add((of.getAttribute('aria-labelledby') || '').split(/\s+/).map(function (id) { return id && root.getElementById ? root.getElementById(id) : null; }));
+      said.push(whole(of.getAttribute('aria-label') || ''));
+    }
+    // with a short name already (a placeholder, "In a few words"), a long text counts only when it asks something: an
+    // employer's words about itself over a box are not its question. Never as far as the whole page or its title
+    var short_name = !!el.getAttribute('placeholder');
+    for (var node = el.parentElement, up = 0; !radio && !said.some(Boolean) && node && up < 3; node = node.parentElement, up++) {
+      if (is(node, 'main, body, [role=main]') || first(node, 'h1')) break;
+      if (Array.prototype.some.call(all(node, FIELD), function (f) { return f !== el && !el.contains(f) && f.getClientRects().length; })) break;
+      var words = whole(beside(node, el, FAR, true));
+      if (words.length <= BESIDE) short_name = short_name || !!words;
+      else if (!short_name || /[?\uFF1F\u061F]/.test(words)) said.push(words);
+    }
+    return said.filter(function (words) { return words.length > BESIDE; }).slice(0, __NAMES__);
+  }
+  // the lines above a group of choices, past a hint in their own box ("Choose one option"): only for the privacy rule too,
+  // and of the long ones the nearest. They end at the page's own title (h1, often the name of the job)
   function above(el, root) {
-    var found = [], mine = choices(root, el), TITLE = 'h1, [role=heading][aria-level="1"]';
+    var found = [], longs = 0, mine = choices(root, el), TITLE = 'h1, [role=heading][aria-level="1"]';
     before(mine[0], alike(root, el.name), 15).some(function (b) {      // from the first choice, also when READ passes by it (disabled)
       if (b.nodeType === 1 && (is(b, TITLE) || first(b, TITLE))) return true;
-      var words = line(b);
-      if (words && words.length <= __QUESTION__) found.push(words);
-      return found.length >= __LINES__;
+      var words = whole(b);                      // long ones have a count of their own: they never push out a short line
+      if (words && (words.length <= __QUESTION__ || ++longs <= __LONG__)) found.push(words);
+      return found.length - Math.min(longs, __LONG__) >= __LINES__;
     });
     return found;
   }
@@ -443,7 +493,8 @@ _ASKED = r"""
     var near = clean(before(inner, mine, 5, true).reverse().map(line).join(' '));
     return near.length <= __QUESTION__ ? near : '';
   }
-""".replace("__HEADINGS__", str(MAX_HEADINGS)).replace("__HEADING__", str(MAX_HEADING)).replace("__LINES__", str(MAX_LINES)).replace("__QUESTION__", str(MAX_QUESTION))
+""".replace("__HEADINGS__", str(MAX_HEADINGS)).replace("__HEADING__", str(MAX_HEADING)).replace("__LINES__", str(MAX_LINES)).replace("__QUESTION__", str(MAX_QUESTION)) \
+    .replace("__WHOLE__", str(MAX_WHOLE)).replace("__NAMES__", str(MAX_NAMES)).replace("__LONG__", str(MAX_LONG))
 
 _READ = r"""
 (function (host) {
@@ -473,7 +524,7 @@ _READ = r"""
       if (!node) break;
       if (others(node, el)) break;                // further out the words belong to other fields as well
       var around = beside(node, el);
-      if (around.length > 160) break;
+      if (around.length > BESIDE) break;
       if (around) return around;
     }
     return '';
@@ -493,15 +544,6 @@ _READ = r"""
     var all = node.querySelectorAll('input:not([type=hidden]), select, textarea');
     for (var i = 0; i < all.length; i++) if (all[i] !== el && !el.contains(all[i]) && all[i].getClientRects().length) return true;
     return false;
-  }
-  function beside(node, el) {                    // the words in `node` that are not the field's own: a list's 250 countries are not its name
-    var walker = el.ownerDocument.createTreeWalker(node, 4, null), out = '', t;
-    while ((t = walker.nextNode()) && out.length < 400) {
-      var p = t.parentElement;
-      if (!p || el.contains(t) || /^(OPTION|OPTGROUP|SELECT|SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName) || p.closest('button') || !p.getClientRects().length) continue;
-      out += ' ' + t.nodeValue;
-    }
-    return clean(out);
   }
   __ASKED__
   // what READ does not read this time (a frame out of sight, the rest of the page past the most fields): no mark a page planted
@@ -545,7 +587,7 @@ _READ = r"""
           var now = text(el);
           n++;
           stamp(el, MARK, String(n));
-          fields.push({n: n, type: 'menu', name: '', id: clean(el.id).slice(0, 80), auto: '', label: label(el, root), hint: '', under: headings(el),
+          fields.push({n: n, type: 'menu', name: '', id: clean(el.id).slice(0, 80), auto: '', label: label(el, root), spelled: spelled(el), hint: '', under: headings(el),
                        required: el.getAttribute('aria-required') === 'true', most: 0, options: [], combo: false,
                        filled: !!now && !/^(select|choose|please|pick|none|-|\u2014|\.)/i.test(now)});
         } else if (role === 'listbox' || role === 'radio' || role === 'checkbox' || role === 'switch') boxes++;
@@ -575,7 +617,7 @@ _READ = r"""
         if (!group) {
           n++;
           var wide = around(el, root);
-          group = asked[el.name] = {n: n, type: 'radio', name: clean(el.name).slice(0, 80), id: '', auto: '', label: question(el, root, wide), around: wide, above: above(el, root),
+          group = asked[el.name] = {n: n, type: 'radio', name: clean(el.name).slice(0, 80), id: '', auto: '', label: question(el, root, wide), around: wide, above: above(el, root), spelled: spelled(el),
                                      hint: '', under: headings(el), required: !!el.required, filled: false, most: 0, options: [], combo: false};
           fields.push(group);
         }
@@ -609,7 +651,7 @@ _READ = r"""
       if (tag === 'SELECT' && filled && options.length >= 10 && options.filter(function (o) { return /\+\d{1,4}\b/.test(o); }).length > options.length * 0.7)
         code = (clean(el.options[el.selectedIndex].text).match(/\+\d{1,4}\b/) || [''])[0];
       fields.push({n: n, type: type, name: clean(el.name).slice(0, 80), id: clean(el.id).slice(0, 80),
-                   auto: clean(el.getAttribute('autocomplete')).slice(0, 60), label: called,
+                   auto: clean(el.getAttribute('autocomplete')).slice(0, 60), label: called, spelled: type === 'file' ? [] : spelled(el),
                    hint: hint, accept: type === 'file' ? clean(el.getAttribute('accept')).slice(0, 200) : '', bare: bare, code: code, part: part, group: group.slice(0, 120), under: headings(el),
                    required: !!(el.required || el.getAttribute('aria-required') === 'true'),
                    filled: filled, most: el.maxLength > 0 ? el.maxLength : 0, options: options,
@@ -992,17 +1034,8 @@ REVIEW = r"""
     if (el.labels && el.labels.length && text(el.labels[0])) return text(el.labels[0]);
     if (el.getAttribute('aria-label')) return clean(el.getAttribute('aria-label'));
     var node = el;
-    for (var i = 0; i < 3; i++) { node = node.parentElement; if (!node) break; var t = beside(node, el); if (t.length > 160) break; if (t) return t; }
+    for (var i = 0; i < 3; i++) { node = node.parentElement; if (!node) break; var t = beside(node, el); if (t.length > BESIDE) break; if (t) return t; }
     return clean(el.getAttribute('placeholder') || el.name || el.id);
-  }
-  function beside(node, el) {                    // the words around a field without any list's own entries (250 countries are not a name)
-    var walker = el.ownerDocument.createTreeWalker(node, 4, null), out = '', t;
-    while ((t = walker.nextNode()) && out.length < 400) {
-      var p = t.parentElement;
-      if (!p || el.contains(t) || /^(OPTION|OPTGROUP|SELECT|SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName) || p.closest('button') || !p.getClientRects().length) continue;
-      out += ' ' + t.nodeValue;
-    }
-    return clean(out);
   }
   function walk(root) {
     var all = root.querySelectorAll('*');
@@ -1017,7 +1050,7 @@ REVIEW = r"""
         if (!el.name) continue;
         var asked = of_form(seen, el, root);
         if (!asked[el.name]) {
-          asked[el.name] = {label: (question(el, root) || el.name).slice(0, 200), around: around(el, root), above: above(el, root), value: '', required: !!el.required, kind: 'radio', options: [],
+          asked[el.name] = {label: (question(el, root) || el.name).slice(0, 200), around: around(el, root), above: above(el, root), spelled: spelled(el), value: '', required: !!el.required, kind: 'radio', options: [],
                             name: String(el.name).slice(0, 100), id: '', hint: '', under: headings(el), auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)};
           out.push(asked[el.name]);
         }
@@ -1030,7 +1063,7 @@ REVIEW = r"""
       var value = tag === 'SELECT' ? (chosen(el) ? clean(el.options[el.selectedIndex].text) : '') : String(el.value || '');
       var options = [];
       if (tag === 'SELECT') for (var k = 0; k < el.options.length && k < 300; k++) options.push(clean(el.options[k].text).slice(0, 80));
-      out.push({label: name(el).slice(0, 200), value: value.slice(0, 3000), required: !!(el.required || el.getAttribute('aria-required') === 'true'), kind: type, options: options,
+      out.push({label: name(el).slice(0, 200), spelled: spelled(el), value: value.slice(0, 3000), required: !!(el.required || el.getAttribute('aria-required') === 'true'), kind: type, options: options,
                 name: String(el.name || '').slice(0, 100), id: String(el.id || '').slice(0, 100),
                 hint: clean(el.getAttribute('placeholder') || el.getAttribute('aria-label') || '').slice(0, 200),
                 under: headings(el), auto: String(el.getAttribute('autocomplete') || '').slice(0, 100)});
@@ -1049,8 +1082,14 @@ def _texts(raw: dict[str, Any], key: str, most: int, longest: int) -> list[str]:
 
 
 def _over(raw: dict[str, Any]) -> dict[str, list[str]]:
-    """What the page scripts found over a field, checked (`headings` and `above` in `_ASKED`)."""
-    return {"under": _texts(raw, "under", MAX_HEADINGS, MAX_HEADING), "above": _texts(raw, "above", MAX_LINES, MAX_QUESTION)}
+    """What the page scripts found over a field, checked (`headings`, `above` and `spelled` in `_ASKED`)."""
+    above, longs = [], 0
+    for line in _texts(raw, "above", MAX_LINES + MAX_LONG, MAX_WHOLE):
+        longs += len(line) > MAX_QUESTION
+        if len(line) <= MAX_QUESTION or longs <= MAX_LONG:
+            above.append(line)
+    return {"under": _texts(raw, "under", MAX_HEADINGS, MAX_HEADING), "above": above,
+            "spelled": _texts(raw, "spelled", MAX_NAMES, MAX_WHOLE)}
 
 
 def _asked_before(field: dict[str, Any], first: dict[str, dict[str, Any]]) -> None:
@@ -1061,6 +1100,7 @@ def _asked_before(field: dict[str, Any], first: dict[str, dict[str, Any]]) -> No
     if before is not field:
         field["above"] = [*field["above"], *filter(None, (before["label"], before["around"])), *before["above"]]
         field["under"] = [*field["under"], *before["under"]]
+        field["spelled"] = [*field["spelled"], *before["spelled"]]
         if _private({"auto": before.get("auto")}):       # only then: "country" of one form says nothing of the next question
             field["auto"] = before["auto"]
 
@@ -1946,13 +1986,14 @@ def _private_heading(text: str) -> bool:
 
 
 def _by_around(field: dict[str, Any]) -> list[dict[str, Any]]:
-    """A group of radio buttons read by the wider words the page script gave, each in place of its question: all the words
-    around it (`around` in `_ASKED`), and each line above it, alone ("About the role" says nothing of the next line) and
-    together (`above`). The question is the nearest words and can be a hint ("Choose one"), so what is private or a consent
-    is looked for in the wider texts too. They are never shown as the question: they hold other words of the page."""
+    """A field read by the wider words the page script gave, each in place of its question. For a group of radio buttons: all
+    the words around it (`around` in `_ASKED`), and each line above it, alone ("About the role" says nothing of the next
+    line) and together (`above`). For every field: its long names, whole (`spelled`). The question is the nearest words,
+    cut, and can be a hint ("Choose one"), so what is private or a consent is looked for in the wider texts too. They are
+    never shown as the question: they hold other words of the page."""
     lines = field.get("above") or []
-    wider = dict.fromkeys([str(field.get("around") or ""), " ".join(reversed(lines)), *lines])
-    return [{**field, "label": words, "around": "", "above": []} for words in wider if words]
+    wider = dict.fromkeys([str(field.get("around") or ""), " ".join(reversed(lines)), *lines, *(field.get("spelled") or [])])
+    return [{**field, "label": words, "around": "", "above": [], "spelled": []} for words in wider if words]
 
 
 def _private(field: dict[str, Any]) -> bool:

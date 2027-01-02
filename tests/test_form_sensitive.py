@@ -285,14 +285,14 @@ def test_area_a_hint_in_the_box_of_the_choices_hides_no_private_question(tmp_pat
 
 
 def test_area_a_hint_in_the_box_of_the_choices_keeps_an_ordinary_question_open(tmp_path):
-    """The words above are judged, never shown, and they end at a field and at the page's title; a long text says nothing."""
+    """The words above are judged, never shown, and they end at a field and at the page's title."""
     hint = "<div><p>Choose one option</p>[R]</div>"
     ordinary = {
         "move": f"{TOWN}<p>Are you willing to relocate?</p>{hint}",
         "a remark above": f"{TOWN}<p>We read every application ourselves.</p><p>Can you work at weekends?</p>{hint}",
         "another field": f"<p>What is your religion?</p>{TOWN}<p>Can you work at weekends?</p>{hint}",
         "the title": f'{TOWN}<p>Religion</p><h1>Apply as a church administrator</h1><p>Can you work at weekends?</p>{hint}',
-        "a long text": f"{TOWN}<p>What is your religion? {'We ask everyone this. ' * 10}</p><p>Can you work at weekends?</p>{hint}",
+        "a long text": f"{TOWN}<p>{'We ask everyone this. ' * 15}</p><p>Can you work at weekends?</p>{hint}",
         "a hidden line": f'{TOWN}<p style="display:none">What is your religion?</p><p>Can you work at weekends?</p>{hint}',
     }
     for name, (label, kind, chosen) in _groups(tmp_path, ordinary).items():
@@ -438,9 +438,143 @@ def test_area_the_lines_above_a_group_are_few_and_the_nearest_first(tmp_path):
     for fields in _on_a_page(tmp_path, body):
         above = next(f["above"] for f in fields if f["name"] == "q")
         assert above == [f"Line {n}" for n in range(19, 19 - form_fill.MAX_LINES, -1)]
-    assert form_fill._over({"above": ["x" * 500] * 99})["above"] == ["x" * form_fill.MAX_QUESTION] * form_fill.MAX_LINES
+    assert form_fill._over({"above": ["x" * 5000] * 99})["above"] == ["x" * form_fill.MAX_WHOLE] * form_fill.MAX_LONG
+    assert form_fill._over({"above": ["x" * 5000] * 9 + ["Your religion"]})["above"][-1] == "Your religion"
+    assert form_fill._over({"spelled": ["x" * 5000] * 99})["spelled"] == ["x" * form_fill.MAX_WHOLE] * form_fill.MAX_NAMES
     for wrong in (None, 7, "religion", {"0": "religion"}):
-        assert form_fill._over({"above": wrong})["above"] == []
+        assert form_fill._over({"above": wrong, "spelled": wrong}) == {"under": [], "above": [], "spelled": []}
+
+
+FILL = "We put this question to every applicant in the same way. " * 7                 # 399 signs: over every cut of a label
+HINT = "<div><p>Choose one option</p>[R]</div>"
+
+
+def _long(words: str) -> list[str]:
+    """A long text that says these words first, in the middle and last."""
+    return [f"{words} {FILL}", f"{FILL} {words} {FILL}", f"{FILL} {words}"]
+
+
+LONG_GROUPS = {"a line above a hint": f"{TOWN}<p>[Q]</p>{HINT}", "a line, no hint": f"{TOWN}<p>[Q]</p><div>[R]</div>",
+               "a legend": f"{TOWN}<fieldset><legend>[Q]</legend>{HINT}</fieldset>",
+               "a group's name": f'{TOWN}<div role="radiogroup" aria-label="[Q]">{HINT}</div>',
+               "a group named by a part": f'<p id="[N]">[Q]</p>{TOWN}<div role="radiogroup" aria-labelledby="[N]">{HINT}</div>',
+               "a question that only points up": f"{TOWN}<p>[Q]</p><p>Does this apply to you?</p>{HINT}"}
+
+
+@pytest.mark.parametrize("shape", LONG_GROUPS)
+def test_area_a_long_private_question_over_choices_is_left_to_the_person(tmp_path, shape):
+    """A text of more than 200 signs was passed by: only the hint below it was read, and the choice went to Claude."""
+    asked = [*_long("Do you have a disability?"), *_long("Do you agree to the processing of your personal data?")]
+    pages = {f"q{n}": LONG_GROUPS[shape].replace("[Q]", words).replace("[N]", f"t{n}") for n, words in enumerate(asked)}
+    for name, (_, kind, chosen) in _groups(tmp_path, pages).items():
+        assert (kind, chosen) == ("", ""), (shape, asked[int(name[1:])])
+
+
+def test_area_a_long_ordinary_question_over_choices_stays_as_it_was(tmp_path):
+    """The long words are judged, never shown: the question on the screen and the answers stay the same."""
+    pages = {f"q{n}": f"{TOWN}<p>{words}</p>{HINT}" for n, words in enumerate(_long("Are you willing to relocate?"))}
+    assert set(_groups(tmp_path, pages).values()) == {("Choose one option", "choice", "Aaa")}
+
+
+def test_area_long_texts_never_push_out_a_short_private_line(tmp_path):
+    """Long texts have a count of their own, the nearest first; a private line further up than they are is still read."""
+    short = [f"<p>Line {n}</p>" for n in range(form_fill.MAX_LINES - 1)]
+    texts = [f"<p>{n} {FILL}</p>" for n in range(form_fill.MAX_LINES + 2)]
+    body = f"{TOWN}<p>What is your religion?</p>{''.join(short)}{''.join(texts)}<div>{R}</div>"
+    for fields in _on_a_page(tmp_path, body):
+        above = next(f["above"] for f in fields if f["name"] == "q")
+        last = form_fill.MAX_LINES + 1
+        assert [words.split()[0] for words in above] == [str(last - n) for n in range(form_fill.MAX_LONG)] + ["Line"] * len(short) + ["What"]
+
+
+LONG_BOXES = {"a label": '<label for="[N]">[Q]</label><textarea id="[N]" name="[N]">Words</textarea>',
+              "a label around it": '<label>[Q] <input name="[N]" value="Words"></label>',
+              "a name for screen readers": '<textarea name="[N]" aria-label="[Q]">Words</textarea>',
+              "a part that names it": '<p id="p[N]">[Q]</p><input name="[N]" aria-labelledby="p[N]" value="Words">',
+              "words beside it": '<div><p>[Q]</p><small>In a few words</small><textarea name="[N]">Words</textarea></div>',
+              "a list": '<div><p>[Q]</p><select name="[N]"><option value="">-</option><option selected>Words</option></select></div>'}
+
+
+def test_area_a_long_private_question_of_a_box_is_left_to_the_person(tmp_path):
+    """REVIEW cut a label at 200 signs and READ at 300, and a long text beside a box was no label at all, so a private word
+    behind the cut was not seen and what the person had typed went to Claude."""
+    asked = {f"q{n}": (shape, words) for n, (shape, words) in enumerate((s, w) for s in LONG_BOXES for w in
+             (*_long("Do you have a disability?"), f"{FILL} Are you willing to relocate?"))}
+    body = "".join(f"<div>{LONG_BOXES[shape].replace('[Q]', words).replace('[N]', name)}</div>" for name, (shape, words) in asked.items())
+    read, review = test_assistant._in_page(form_fill.READ, form_fill.REVIEW, page=_page(tmp_path, body))
+    private = {f["name"]: form_fill._private(f) for f in form_fill.read_answer(read)["fields"]}
+    values = [row["value"] for row in form_fill.review_answer(review)["fields"]]
+    assert private == {name: "disability" in words for name, (_, words) in asked.items()}
+    assert values == ["" if "disability" in words else "Words" for _, words in asked.values()]
+
+
+def _boxes(tmp_path, pages: dict[str, str]) -> dict[str, tuple[bool, str]]:
+    """Each page's one box: whether READ leaves it to the person, and the value REVIEW hands on."""
+    got = {}
+    for name, body in pages.items():
+        read, review = test_assistant._in_page(form_fill.READ, form_fill.REVIEW, page=_page(tmp_path, body))
+        (field,), (row,) = form_fill.read_answer(read)["fields"], form_fill.review_answer(review)["fields"]
+        got[name] = (form_fill._private(field), row["value"])
+    return got
+
+
+def test_area_a_private_question_in_parts_is_found(tmp_path):
+    """Each part of a name was measured alone: a long first part hid the short private one. A short hint beside a box hid
+    the long question over it."""
+    asks = "<p id='z'>Do you have a disability?</p>"
+    assert set(_boxes(tmp_path, {
+        "two named parts": f"<p id='i'>{FILL}</p>{asks}<textarea aria-labelledby='i z'>Words</textarea>",
+        "a private part in the middle": f"<p id='a'>{FILL * 2}</p><p id='b'>{FILL} Do you have a disability? {FILL * 2}</p>"
+                                        "<textarea aria-labelledby='a b'>Words</textarea>",
+        "two labels": f"<label for='b'>{FILL}</label><label for='b'>Do you have a disability?</label><textarea id='b'>Words</textarea>",
+        "a hint beside the box": f"<div><p>{FILL} Do you have a disability?</p><div><small>In a few words</small><textarea>Words</textarea></div></div>",
+    }).values()) == {(True, "")}
+
+
+def test_area_long_words_that_are_no_question_leave_an_ordinary_box_alone(tmp_path):
+    """The words of a footer, of the employer or of a list's own entries are not the question of the box."""
+    about = f"<p>{FILL} We offer health insurance and look at no religion or disability.</p>"
+    notice = "<input placeholder='Notice period' value='Words'>"
+    entries = "<option value=''>-</option><option selected>Words</option>" + "".join(
+        f"<option>{name}</option>" for name in [f"Newspaper number {n}" for n in range(20)] + ["Health insurance company"])
+    assert set(_boxes(tmp_path, {
+        "a footer": f"<main><div>{notice}</div></main><footer>{about}</footer>",
+        "words after the box": f"<div>{notice}{about}</div>",
+        "words after a box with no name": f"<div><input name='q1' value='Words'>{about}</div>",
+        "the employer over the box": f"<section>{about}<div>{notice}</div></section>",
+        "the employer in the main part": f"<main>{about}<div><input name='q1' value='Words'></div></main>",
+        "a short name over the box": f"<section>{about}<div><p>Notice period</p><input value='Words'></div></section>",
+        "under the page's title": f"<div><h1>Nurse</h1>{about}<div><input name='q1' value='Words'></div></div>",
+        "a label around a list": f"<label>How did you hear about us? <select>{entries}</select></label>",
+        "a list that names itself": f"<p id='a'>How did you hear about us?</p><select id='b' aria-labelledby='a b'>{entries}</select>",
+    }).values()) == {(False, "Words")}
+
+
+def test_area_of_a_very_long_text_the_start_and_the_end_are_read(tmp_path):
+    body = f'<div><p>First {FILL * 6} Last</p><textarea name="q"></textarea></div>'
+    for fields in _on_a_page(tmp_path, body):
+        (words,) = next(f["spelled"] for f in fields if f["name"] == "q")
+        assert words.startswith("First We put") and words.endswith("Last") and " \u2026 " in words
+        assert form_fill.MAX_WHOLE - 10 < len(words) <= form_fill.MAX_WHOLE
+
+
+def test_area_the_second_form_is_judged_by_the_long_name_of_the_first(tmp_path):
+    """One question in two forms: the second part does not show it, so it is judged by the long words of the first too."""
+    half = '<label><input type="radio" name="q" [C]> Aaa</label><label><input type="radio" name="q"> Bbb</label>'
+    first = f'<form><div role="radiogroup" aria-label="{FILL} Do you have a disability?">{half}</div></form>'
+    body = f"{first}<form><p>Choose one</p>{half.replace('[C]', 'checked')}</form>"
+    groups, chosen = _asked(tmp_path, body)
+    assert [kind for _, kind, _ in groups] == ["", ""] and chosen == ["", ""]
+
+
+def test_many_long_texts_are_read_at_once():
+    """The rules stay quick on a page full of long texts."""
+    page = {"url": "https://x.example/apply", "title": "Apply", "fields": [
+        {"label": "Choose one", "name": f"q{n}", "kind": "radio", "value": "A", "above": [f"{n} {i} {FILL * 2}" for i in range(form_fill.MAX_LONG)],
+         "spelled": [FILL * 2]} for n in range(20)]}
+    started = time.perf_counter()
+    assert all(row["value"] == "A" for row in form_fill.review_answer(json.dumps(page))["fields"])
+    assert at_once(started, 4.0)
 
 
 def test_area_a_hint_too_far_for_the_words_around_is_no_question(tmp_path):

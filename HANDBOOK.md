@@ -1071,14 +1071,34 @@ data/                your data; only the *.example.* files are in git
   field with such a name stands in front of the form's own function.
   **A hint in the same box as the choices** hid the question above that box (up to 1.5.5). So both scripts also give
   `above`: up to 12 lines between the field before and the choices, up to 15 parts out, the nearest first. They end at the
-  page's title, and a text over 200 characters is passed by. `_private` and `_consent` judge each line alone and all
+  page's title. `_private` and `_consent` judge each line alone and all
   together (`_by_around`); they are never the question either. A part with `display: contents` counts in `above` only:
   joined to the question, a long text or a script in it hid the question or changed it. Of 1,500 generated pages with a
   private question all were kept back (before: 358 when filling, 333 when checking), and of 3,000 with an ordinary one none
   was lost. The price, chosen on purpose: a sentence about a private matter or consent above an ordinary question, with no
   field between, leaves that question to the person (of 1,500 pages made with such a sentence, 419 more when filling and
-  541 more when checking). Still open, as before: a question after its choices, one of over 200 characters, one with
-  another field, the page's title or 12 lines between it and the choices, and one outside the choices' shadow root.
+  541 more when checking). Still open, as before: a question after its choices, one with another field, the page's title or
+  12 lines between it and the choices, and one outside the choices' shadow root.
+  **A long question was cut or passed by** (up to 1.6.2): `above` dropped a text over 200 characters, REVIEW cut a label
+  at 200 and READ at 300, and a text over 160 beside a box was no label at all. So a private word behind the cut was not
+  seen, and the two scripts could judge one question differently. Now `above` keeps the three nearest long texts besides
+  its 12 short lines (a count of their own: they never push out a short line), and `spelled` gives the names of a field
+  that are longer than 160 characters (at most four; of the words before a box the first 20,000 characters). A name in
+  parts (two labels, two ids in `aria-labelledby`) is read together and each part alone. With no name, only words BEFORE
+  the box count, never as far as `main`, `body` or the part with the h1, and beside a placeholder or a short line only a
+  long text that asks something ("?"): a footer or "We offer health insurance" over a box named "Notice period" made that
+  box private in the first version, and the generated pages had no such page until then. Only `_private` and `_consent`
+  read them; the question that is shown has not changed. Of a text over 1,000 characters (`MAX_WHOLE`) only the start and
+  the end are read: the limits keep the rules quick on a hostile page (100 groups under 12 long texts each: 2.7 s).
+  Measured on generated pages with a long private question: all 600 groups of radio buttons are kept back (before: 366
+  when filling, 173 when checking) and all 600 boxes and lists (before: 347 and 211); of 1,200 pages with a long ordinary
+  question and 600 with a long text about a private matter near a box named by its placeholder none was newly left to the
+  person. The price is the one above, now for long texts too: a long text about a private matter in front of an ordinary
+  question leaves it to the person (all 600 such groups, before 99 when filling and none when checking; 122 of 600 boxes
+  and lists, before none). Still open: a private word in the middle of a text over 1,000 characters, a question further up
+  than three other long texts, a long text without "?" over a box that has a placeholder or a short line, a long question
+  directly in `main`, in `body` or beside the h1, and a question over a box with a short label of its own ("Your answer"),
+  which is older than this change.
   **Measured** with "blind_4", labels no one had used before, once: 26 of 135 on main and 121 with the rule in the five
   kinds, 54 and 65 of 72 in the others; 6 of its 252 ordinary labels were newly left empty. The misses were repaired
   afterwards, so all four blind batches in `tests/fixtures/private_labels.json` are known cases and the next change needs
