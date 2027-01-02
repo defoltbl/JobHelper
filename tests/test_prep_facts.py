@@ -51,8 +51,9 @@ def test_making_a_preparation_compares_it_once_and_the_window_shows_what_it_foun
     prep = api.interview_prep("a")
     assert prep["facts"] == {"ok": True, "items": [{"quote": SAVED_TIME, "why": "The CV states no such result.", "kind": "effect",
                                                     "where": 'The answer to "What do you do today?"'}]}
-    assert prep["check_lines"] == [PrepFacts.FOUND, f"“{SAVED_TIME}” – The CV states no such result. "
-                                                    "(The answer to \"What do you do today?\")"]
+    assert prep["check_rows"] == [{"text": PrepFacts.FOUND, "kind": "heading"},
+                                  {"text": f"“{SAVED_TIME}” – The CV states no such result. (The answer to \"What do you do today?\")",
+                                   "kind": "item"}]
 
 
 def test_the_check_gets_everything_said_in_your_voice_and_its_sources_as_data(api, monkeypatch):
@@ -73,7 +74,7 @@ def test_a_check_that_cannot_run_keeps_the_preparation_and_says_so(api, monkeypa
     _claude(monkeypatch, stop)
     assert api.make_interview_prep("a") == {"ok": True}
     prep = api.interview_prep("a")
-    assert prep["questions"][0]["answer"].startswith("I write the shift reports") and prep["check_lines"] == [PrepFacts.FAILED]
+    assert prep["questions"][0]["answer"].startswith("I write the shift reports") and prep["check_rows"] == [{"text": PrepFacts.FAILED, "kind": "note"}]
 
 
 def test_the_preparation_is_saved_before_it_is_compared(api, monkeypatch):
@@ -240,7 +241,7 @@ def test_an_edit_makes_no_call_and_drops_only_the_detail_that_is_gone(api, monke
 def test_an_older_preparation_says_nothing_about_a_check_it_never_had(api):
     old = ip.Preparation.from_reply(REPLY).as_dict()
     api.editor.change("a", lambda jobs, j: j.update(interview_prep=old), render=False)
-    assert api.interview_prep("a")["check_lines"] == []
+    assert api.interview_prep("a")["check_rows"] == []
     assert api.save_prep_parts("a", [{"key": "pitch", "text": "I am a nurse."}]) == {"ok": True, "to_check": 0}
     assert "facts" not in store.load_jobs()[0]["interview_prep"]
 
@@ -249,6 +250,43 @@ def test_an_older_preparation_says_nothing_about_a_check_it_never_had(api):
 def test_a_hand_changed_file_never_breaks_the_lines(facts):
     prep = {**ip.Preparation.from_reply(REPLY).as_dict(), "facts": facts}
     assert all(isinstance(line, str) for line in ip.check_lines(prep)) and ip.to_check(prep) >= 0
+
+
+def test_the_copied_sheet_says_first_what_to_check(api):
+    """"Copy all" left out the card "Check before the interview" and the note under an answer."""
+    prep = {**ip.Preparation.from_reply(REPLY).as_dict(), "checks": ["A plain note."]}
+    ip.keep_facts(prep, {"ok": True, "items": [{"quote": SAVED_TIME, "why": "No source.", "kind": "effect"}]})
+    prep["questions"][0]["check"] = "Kafka"
+    api.editor.change("a", lambda jobs, j: j.update(interview_prep=prep), render=False)
+    text, shown = api.prep_text("a"), api.interview_prep("a")
+    title, note = shown["check_title"].upper(), shown["questions"][0]["note"]
+    assert title == "CHECK BEFORE THE INTERVIEW" and "Kafka" in note
+    assert f"{title}\n\n- A plain note.\n{PrepFacts.FOUND}\n- “{SAVED_TIME}” – No source." in text
+    assert text.index(title) < text.index(prep["questions"][0]["question"]) < text.index(f"{prep['questions'][0]['answer']}\n{note}\n")
+    assert text.count("Check this answer") == 1
+
+
+@pytest.mark.parametrize("questions, shown", [(["x", None, {"question": "Why us?", "check": "Kafka"}], 1), ("ab", 0), (3, 0), (None, 0)])
+def test_a_preparation_changed_by_hand_still_opens(questions, shown):
+    assert len(ip.for_window({"questions": questions})["questions"]) == shown
+
+
+def test_a_sheet_with_nothing_to_check_copies_no_empty_heading(api):
+    prep = ip.Preparation.from_reply(REPLY).as_dict()
+    api.editor.change("a", lambda jobs, j: j.update(interview_prep=prep), render=False)
+    assert ip.CHECK_TITLE.upper() not in api.prep_text("a") and "Check this answer" not in api.prep_text("a")
+    prep["facts"] = {"ok": False, "items": []}
+    api.editor.change("a", lambda jobs, j: j.update(interview_prep=prep), render=False)
+    assert f"CHECK BEFORE THE INTERVIEW\n\n{PrepFacts.FAILED}\n\n" in api.prep_text("a")      # a sentence, no list item
+
+
+def test_a_reason_of_some_sentences_is_shown_whole(api, monkeypatch):
+    """A reason of more than 200 characters was cut in the middle and ended with "…"."""
+    why = " ".join(["The CV names the reports but it says nothing about the time they saved."] * 6)
+    assert 400 < len(why) < PrepFactCheck.MOST_WHY
+    _claude(monkeypatch, _items((SAVED_TIME, why, "effect")))
+    api.make_interview_prep("a")
+    assert why in api.interview_prep("a")["check_rows"][1]["text"]
 
 
 def test_the_documents_show_the_same_lines(isolate_data, tmp_path):

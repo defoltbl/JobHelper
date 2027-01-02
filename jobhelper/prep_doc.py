@@ -77,12 +77,12 @@ def build(job: dict[str, Any], prep: dict[str, Any], out_path: Path, contact: st
             p.add_run(str(item)).font.size = Pt(10.5)
             p.paragraph_format.space_after = Pt(2)
 
-    def qa(question: str, answer: str, check: str = ""):
+    def qa(question: str, answer: str, note: str = ""):
         q = para(question, bold=True, after=1, before=4)
         q.paragraph_format.keep_with_next = True
         para(answer, after=2)
-        if check:
-            para(f"Check this answer before you say it. It mentions {check}. Your CV does not show this.", size=9.5, italic=True, after=4)
+        if note:
+            para(note, size=9.5, italic=True, after=4)
 
     company, role = job.get("company") or "The company", job.get("title") or "the role"
     para(f"{company} – Interview preparation: {TITLES[audience]}", 17, bold=True, after=2)
@@ -195,7 +195,7 @@ def build(job: dict[str, Any], prep: dict[str, Any], out_path: Path, contact: st
         heading("4. Questions " + ("HR may ask you" if hr else "a specialist may ask you"))
         para(NOTES[audience], size=9.5, italic=True, after=3)
         for q in sorted(asked, key=lambda q: list(KIND_TITLES).index(q.get("kind", "about you")) if q.get("kind") in KIND_TITLES else 0):
-            qa(q["question"], q["answer"], q.get("check", ""))
+            qa(q["question"], q["answer"], interview_prep.answer_note(q))
     if not hr:
         if prep.get("concepts"):
             subheading("Concepts to explain")

@@ -12,7 +12,7 @@ pytestmark = pytest.mark.xdist_group("test_window_jobs")
 
 from PySide6.QtCore import QMetaObject, QObject, QPointF  # noqa: E402
 
-from jobhelper import api_core, config, cover_letter, store, ui_api  # noqa: E402
+from jobhelper import api_core, config, cover_letter, interview_prep, store, ui_api  # noqa: E402
 from tests.conftest import ROOT  # noqa: E402
 from tests.window_harness import (Ui, _border_with_focus, _open, _open_job, _until, _until_closed, _until_open, _until_shown, _until_true, qml_source)  # noqa: E402
 
@@ -1184,9 +1184,10 @@ def test_a_picture_in_a_posting_is_never_fetched(ui):
 def test_the_sheet_shows_first_what_your_cv_does_not_back(ui, monkeypatch):
     """#149: the general notes stood only in the Word files, and nothing compared the sheet with the CV."""
     monkeypatch.setattr(api_core.CvSource, "text", lambda self: "Alex Novak\nPython, Docker.")
-    found = {"quote": "saved my colleagues time every day", "why": "The CV states no such result.", "kind": "effect", "where": ""}
+    found = {"quote": "saved my colleagues time every day", "why": "The CV states no such result: " + "x" * 300, "kind": "effect", "where": ""}
     prep = {"made": "2026-10-08", "summary": "They will ask about Python.", "pitch": "My scripts saved my colleagues time every day.",
-            "questions": [{"audience": "hr", "kind": "about you", "question": "Tell me about yourself.", "why": "", "answer": "I am a developer.", "check": ""}],
+            "questions": [{"audience": "hr", "kind": "about you", "question": "Tell me about yourself.", "why": "", "answer": "I am a developer.", "check": "Kafka" + "a" * 300},
+                          {"audience": "hr", "kind": "about you", "question": "Why us?", "why": "", "answer": "I like the work.", "check": ""}],
             "ask_hr": ["What are the next steps?"], "ask_technical": [], "ask_them": [],
             "checks": ["The opening pitch mentions Kafka as experience, which is not in your CV."], "facts": {"ok": True, "items": [found]}}
     ui.bridge._api.editor.change("app", lambda jobs, j: j.update(interview_prep=dict(prep)), render=False)
@@ -1194,8 +1195,18 @@ def test_the_sheet_shows_first_what_your_cv_does_not_back(ui, monkeypatch):
     _until_open(ui, "prepDialog")
     card = ui.find("prepChecks")
     _until_true(ui, lambda: card.property("visible") is True and card.property("height") > 60)
-    lines = ui.js("prepDialog.prep.check_lines.join('|')")
-    assert lines.startswith("The opening pitch mentions Kafka") and "“saved my colleagues time every day”" in lines
+    rows = sorted((item for item in ui.seen("prepChecks") if item.objectName() == "prepCheck"), key=lambda item: item.y())
+    texts = [row.property("text") for row in rows]
+    assert texts[0].startswith("•  The opening pitch mentions Kafka") and texts[1].startswith("Claude found details")
+    assert texts[2].startswith("•  “saved my colleagues time every day”")
+    # the heading of Claude's list does not look like one of its items, and a word longer than the line stays in the card
+    assert [row.property("font").bold() for row in rows] == [False, True, False]
+    assert rows[1].property("font").pixelSize() > rows[2].property("font").pixelSize()
+    assert all(row.property("contentWidth") <= row.property("width") <= card.property("width") for row in rows)
+    # the note stands under the answer it belongs to, and nowhere else
+    notes = [item for item in ui.seen(ui.find("askHr").parentItem()) if item.objectName() == "prepNote" and item.isVisible()]
+    assert [note.property("text") for note in notes] == [interview_prep.answer_note(prep["questions"][0])]
+    assert notes[0].property("contentWidth") <= notes[0].property("width")
     # the editor counts what is left to look at, and says where
     ui.js('prepEditDialog.show("app")')
     _until_open(ui, "prepEditDialog")

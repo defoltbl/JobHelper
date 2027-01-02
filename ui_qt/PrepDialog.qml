@@ -51,12 +51,16 @@ Dialog {
             ColumnLayout {
                 id: prepCol
                 x: 16; y: 14; width: prepFlick.width - 32; spacing: 12
-                // what the back end found that your CV does not show (interview_prep.check_lines), before anything you would say
-                DetailCard { heading: "Check before the interview"; objectName: "prepChecks"; visible: (prepDialog.prep.check_lines || []).length > 0
+                // what the back end found that your CV does not show (interview_prep.check_rows), before anything you would say
+                DetailCard { heading: prepDialog.prep.check_title || ""; objectName: "prepChecks"; visible: (prepDialog.prep.check_rows || []).length > 0
                     border.color: theme.warn
-                    Repeater { model: prepDialog.prep.check_lines || []
-                        PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.warn; font.pixelSize: 12; lineHeight: 1.2
-                            text: modelData } } }
+                    Repeater { model: prepDialog.prep.check_rows || []
+                        // a quote can hold a word longer than the line (an address): it breaks anywhere then
+                        PlainText { objectName: "prepCheck"; Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                            readonly property bool title: modelData.kind === "heading"
+                            Layout.topMargin: title && index > 0 ? 6 : 0
+                            color: theme.warn; font.pixelSize: title ? 13 : 12; font.bold: title; lineHeight: 1.2
+                            text: (modelData.kind === "item" ? "•  " : "") + modelData.text } } }
                 DetailCard { heading: "What to expect"; visible: !!prepDialog.prep.summary
                     PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 13; lineHeight: 1.25
                         text: prepDialog.prep.summary || "" } }
@@ -100,7 +104,7 @@ Dialog {
                             text: modelData.kind; color: theme.accent; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.4
                             font.capitalization: Font.AllUppercase; Layout.topMargin: index === 0 ? 0 : 6 }
                         Rectangle { Layout.fillWidth: true; radius: 12; color: theme.surface2; border.width: 1
-                            border.color: modelData.check ? theme.warn : theme.line
+                            border.color: modelData.note ? theme.warn : theme.line
                             implicitHeight: qaCol.implicitHeight + 24
                             ColumnLayout { id: qaCol; x: 14; y: 12; width: parent.width - 28; spacing: 6
                                 PlainText { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.ink; font.pixelSize: 14; font.bold: true
@@ -109,9 +113,9 @@ Dialog {
                                     text: "Why they ask: " + (modelData.why || "") }
                                 TextEdit { Layout.fillWidth: true; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
                                     text: modelData.answer; color: theme.ink; font.pixelSize: 13; selectionColor: theme.accent }
-                                PlainText { visible: !!modelData.check; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                                PlainText { objectName: "prepNote"; visible: !!modelData.note; Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                     color: theme.warn; font.pixelSize: 11; font.bold: true
-                                    text: "Check this answer: it talks about " + (modelData.check || "") + ", which is not in your CV. Say only what is true." }
+                                    text: modelData.note || "" }
                             }
                         }
                     }

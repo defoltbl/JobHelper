@@ -512,10 +512,32 @@ def keep_facts(prep: dict[str, Any], result: Any) -> None:
     PrepFacts.put_on(prep, result, Preparation(prep).voice())
 
 
+CHECK_TITLE = "Check before the interview"
+
+
+def check_rows(prep: dict[str, Any]) -> list[dict[str, str]]:
+    """Everything to look at before the interview, in words and with what each line is (`KeptFacts.row`): what plain code
+    found outside the answers (those are marked at each answer), then what Claude's comparison with the CV found."""
+    return [PrepFacts.row(str(c)) for c in prep.get("checks") or []] + PrepFacts.rows_of(prep.get(PrepFacts.KEY))
+
+
 def check_lines(prep: dict[str, Any]) -> list[str]:
-    """Everything to look at before the interview, in words: what plain code found outside the answers (those are marked
-    at each answer), then what Claude's comparison with the CV found."""
-    return [str(c) for c in prep.get("checks") or []] + PrepFacts.lines_of(prep.get(PrepFacts.KEY))
+    """The words of `check_rows` alone."""
+    return [row["text"] for row in check_rows(prep)]
+
+
+def answer_note(question: dict[str, Any]) -> str:
+    """What to say under an answer that names something the CV does not show ("" = nothing to check)."""
+    named = question.get("check")
+    return f"Check this answer before you say it. It mentions {named}. Your CV does not show this." if named else ""
+
+
+def for_window(prep: dict[str, Any]) -> dict[str, Any]:
+    """A saved preparation as the window shows it: with the lines of its check card and the note under each answer.
+    A question that a file changed by hand spoils is left out."""
+    asked = prep.get("questions")
+    return {**prep, "check_title": CHECK_TITLE, "check_rows": check_rows(prep),
+            "questions": [{**q, "note": answer_note(q)} for q in asked if isinstance(q, dict)] if isinstance(asked, list) else []}
 
 
 def to_check(prep: dict[str, Any]) -> int:
@@ -531,6 +553,9 @@ def _clean(data: Any) -> dict[str, Any]:
 def as_text(job: dict[str, Any], prep: dict[str, Any]) -> str:
     """The whole preparation as plain text (for copying or printing)."""
     lines = [f"Interview preparation: {job.get('title', '')} at {job.get('company', '')}", ""]
+    rows = check_rows(prep)
+    if rows:
+        lines += [CHECK_TITLE.upper(), ""] + [("- " if row["kind"] == PrepFacts.ITEM else "") + row["text"] for row in rows] + [""]
     if prep.get("summary"):
         lines += [prep["summary"], ""]
     if prep.get("projects"):
@@ -546,7 +571,7 @@ def as_text(job: dict[str, Any], prep: dict[str, Any]) -> str:
         if audience != who:
             who = audience
             lines += [AUDIENCE_TITLES.get(who, str(who)).upper(), ""]
-        lines += [f"{n}. {q['question']}", q["answer"], ""]
+        lines += [f"{n}. {q['question']}", q["answer"]] + [note for note in [answer_note(q)] if note] + [""]
     for key, title in (("ask_hr", "QUESTIONS TO ASK HR OR THE RECRUITER"), ("ask_technical", "QUESTIONS TO ASK THE PEOPLE YOU WOULD WORK WITH OR THE MANAGER"),
                        ("ask_them", "QUESTIONS TO ASK THEM")):
         if prep.get(key):
